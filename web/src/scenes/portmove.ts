@@ -7,6 +7,16 @@ const PM_W = 96;
 const PM_LAST = P_MAP_W - 2;
 const pmClamp = (v: number): number => (v < 0 ? 0 : v > P_VIEW_MAX ? P_VIEW_MAX : v);
 
+const PM_DX = [0, 1, 0, -1] as const;
+const PM_DY = [-1, 0, 1, 0] as const;
+const pmSeen = new Uint8Array(PM_W * PM_W);
+const pmOpenDoor = new Uint8Array(PM_W * PM_W);
+const pmQueue = new Int32Array(PM_W * PM_W);
+const pmGuardX = new Int32Array(4);
+const pmGuardY = new Int32Array(4);
+const pmTargetX = new Int32Array(12);
+const pmTargetY = new Int32Array(12);
+
 export class PortMove {
   static enabled(ctx: GameContext): boolean { return !!ctx.portMove; }
   static label(): string { return "港内移动"; }
@@ -32,42 +42,88 @@ export class PortMove {
     return g;
   }
 
-  // 能否从主角目前位置走到入口 k (4 方向 BFS; 主角每步只走上下左右一格, 被挡住时也只横移一格)
-  static reachable(p: PortScene, k: number): boolean {
-    const G = PortMove.guards(p);
-    const tx = p.entrance(k)[0];
-    const rawTy = p.entrance(k)[1];
-    const ty = p.doorEntryY ? p.doorEntryY(rawTy) : rawTy;
-    const nearGuard = (x: number, y: number): boolean => G.some(n => n.x - 1 <= x && n.x + 1 >= x && n.y - 1 <= y && n.y + 1 >= y);
-    const openDoor = new Set<number>();
-    for (let j = 0; j < 12; j++) {
-      if (j !== k && PortMove.present(p, j) && p.isOpen(j)) {
-        const oy = p.doorEntryY ? p.doorEntryY(p.entrance(j)[1]) : p.entrance(j)[1];
-        openDoor.add(oy * PM_W + p.entrance(j)[0]);
+  // 一次 4 方向 BFS 计算当前可走达的全部 12 个建筑入口掩码 (bit k 表示第 k 号建筑可达)
+  static reachableMask(p: PortScene): number {
+    let gCount = 0;
+    if (!p.night()) {
+      for (let b = 4; b < 8; b++) {
+        const n = p.npc(b);
+        if (n.d === 2 && n.x !== PORT_NPC_HIDDEN) {
+          pmGuardX[gCount] = n.x;
+          pmGuardY[gCount] = n.y;
+          gCount++;
+        }
       }
     }
-    if (!PortMove.walkable(p, tx, ty) || nearGuard(tx, ty)) return false;
+    const isNearGuard = (x: number, y: number): boolean => {
+      for (let g = 0; g < gCount; g++) {
+        if (pmGuardX[g] - 1 <= x && pmGuardX[g] + 1 >= x && pmGuardY[g] - 1 <= y && pmGuardY[g] + 1 >= y) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    pmOpenDoor.fill(0);
+    let presentMask = 0;
+    for (let j = 0; j < 12; j++) {
+      if (!PortMove.present(p, j)) continue;
+      presentMask |= 1 << j;
+      const ox = p.entrance(j)[0];
+      const rawOy = p.entrance(j)[1];
+      const oy = p.doorEntryY ? p.doorEntryY(rawOy) : rawOy;
+      pmTargetX[j] = ox;
+      pmTargetY[j] = oy;
+      if (p.isOpen(j) && ox >= 0 && ox < PM_W && oy >= 0 && oy < PM_W) {
+        pmOpenDoor[oy * PM_W + ox] = 1;
+      }
+    }
+    if (!presentMask) return 0;
+
     const sx = p.hx + p.vx;
     const sy = p.hy + p.vy;
-    if (sx === tx && sy === ty) return true;
-    const seen = new Uint8Array(PM_W * PM_W);
-    const q = [sy * PM_W + sx];
-    seen[q[0]] = 1;
-    for (let h = 0; h < q.length; h++) {
-      const x = q[h] % PM_W;
-      const y = Math.trunc(q[h] / PM_W);
-      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
-        const nx = x + dx;
-        const ny = y + dy;
-        const i = ny * PM_W + nx;
-        if (!PortMove.walkable(p, nx, ny) || seen[i] || nearGuard(nx, ny)) continue;
-        if (nx === tx && ny === ty) return true;
-        seen[i] = 1;
-        if (openDoor.has(i)) continue;                                 // 踩到营业中的门会直接进去 (出来时回到门下一格)
-        q.push(i);
+    const startIdx = sy * PM_W + sx;
+    pmSeen.fill(0);
+    let head = 0;
+    let tail = 0;
+    if (sx >= 0 && sx < PM_W && sy >= 0 && sy < PM_W) {
+      pmSeen[startIdx] = 1;
+      pmQueue[tail++] = startIdx;
+    }
+
+    while (head < tail) {
+      const idx = pmQueue[head++];
+      const x = idx % PM_W;
+      const y = (idx / PM_W) | 0;
+      for (let d = 0; d < 4; d++) {
+        const nx = x + PM_DX[d];
+        const ny = y + PM_DY[d];
+        const ni = ny * PM_W + nx;
+        if (!PortMove.walkable(p, nx, ny) || pmSeen[ni] || isNearGuard(nx, ny)) continue;
+        pmSeen[ni] = 1;
+        if (pmOpenDoor[ni] === 0) {
+          pmQueue[tail++] = ni;
+        }
       }
     }
-    return false;
+
+    let mask = 0;
+    for (let k = 0; k < 12; k++) {
+      if (!(presentMask & (1 << k))) continue;
+      const tx = pmTargetX[k];
+      const ty = pmTargetY[k];
+      if (!PortMove.walkable(p, tx, ty) || isNearGuard(tx, ty)) continue;
+      if (pmSeen[ty * PM_W + tx] === 1) {
+        mask |= 1 << k;
+      }
+    }
+    return mask;
+  }
+
+  // 能否从主角目前位置走到入口 k (4 方向 BFS; 主角每步只走上下左右一格, 被挡住时也只横移一格)
+  static reachable(p: PortScene, k: number): boolean {
+    if (k < 0 || k >= 12) return false;
+    return (PortMove.reachableMask(p) & (1 << k)) !== 0;
   }
 
   // 瞬移到入口 k: 主角座标 = 入口, 窗口照进港的规则; 然后清缓存、画地图、主角朝下。之后由调用端照原版进门

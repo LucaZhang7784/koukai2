@@ -65,14 +65,19 @@ export const motionMethods = {
     rawMap?.clear();
     const m = this.m;
     const heroFl = fleetByRef(m, this.fleet);
+    const heroRaw = this._rawFleetCoord(heroFl);
     targetMap.set(this.fleet, this._exactFleetCoord(heroFl));
-    rawMap?.set(this.fleet, this._rawFleetCoord(heroFl));
+    rawMap?.set(this.fleet, heroRaw);
+    const heroWx = heroRaw[0];
+    const heroWy = heroRaw[1];
     for (let k = 0; k < WorldConst.TOTAL_FLEETS; k++) {
       const fl = m.fleet(k);
       if (fl.ref === this.fleet) continue;
       if ((fl.flags & FleetFlag.IN_PORT) || !(fl.flags & FleetFlag.AT_SEA)) continue;
-      targetMap.set(fl.ref, this._exactFleetCoord(fl));
-      rawMap?.set(fl.ref, this._rawFleetCoord(fl));
+      const raw = this._rawFleetCoord(fl);
+      const nearHero = Math.abs(wrapDeltaX(heroWx, raw[0])) <= 40 && Math.abs(raw[1] - heroWy) <= 30;
+      targetMap.set(fl.ref, nearHero ? this._exactFleetCoord(fl) : [raw[0], raw[1]]);
+      rawMap?.set(fl.ref, raw);
     }
   },
 

@@ -3,7 +3,6 @@ import { NAVIGATION_STEPS } from "../../data/sea_rules.ts";
 import { FleetFlag, GameConst, SeaFlag2, Weather, PortRegion, DiscoveryFlag, ShipFlag } from "../../model/flags.ts";
 import { WorldConst, fleetByRef, fleetShipSlot, getSeaEnv } from "../../model/world_helpers.ts";
 import { VIEW_W, VIEW_H } from "../../platform/view.ts";
-import { getGraphicsQualityProfile } from "../../platform/graphics_quality.ts";
 import type { Screen } from "../screen.ts";
 import type { FleetView, WorldModel } from "../../model/schema_views.ts";
 import type { SeaScene } from "../../scenes/sea.ts";
@@ -15,7 +14,7 @@ import { SEA_WORLD_W, SEA_WORLD_H, SEA_BUF_SIZE, SeaTile, SEA_CELL, SEA_CELL_COL
 
 const curDriftBox = { x: 0, y: 0, vx: 0, vy: 0, lastMs: 0 };
 
-function evalSmoothOceanCurrent(m: WorldModel, tNow: number, paused: boolean): { cur: [number, number]; drift: [number, number] } {
+function evalSmoothOceanDrift(m: WorldModel, tNow: number, paused: boolean): [number, number] {
   const { curDir, curStr } = getSeaEnv(m);
   const mag = curStr > 0 && curDir < 8 ? Math.min(1, curStr / 5) : 0;
   const ang = ((curDir & 7) * Math.PI) / 4;
@@ -30,8 +29,10 @@ function evalSmoothOceanCurrent(m: WorldModel, tNow: number, paused: boolean): {
     curDriftBox.x = (curDriftBox.x + curDriftBox.vx * dt * 42) % 69120;
     curDriftBox.y = (curDriftBox.y + curDriftBox.vy * dt * 42) % 69120;
   }
-  return { cur: [curDriftBox.vx, curDriftBox.vy], drift: [curDriftBox.x, curDriftBox.y] };
+  return [curDriftBox.x, curDriftBox.y];
 }
+
+const seaDiscSigCache = { st: null as unknown, key: "", sig: -1, frame: 0 };
 
 function calcSeaDiscoverySig(m: WorldModel): number {
   let sig = 0;
@@ -317,7 +318,21 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
 
   // 若新发现港口或发现物则自动失效海域块缓存，确保海面立即显示新发现的港口与遗迹
   const m = seaScene.st.model;
-  const discSig = calcSeaDiscoverySig(m);
+  const F = seaScene.fleet;
+  const heroFl = fleetByRef(m, F);
+  const discCacheKey = `${m.globals.daysAtSea}|${seaScene.c?.rt?.time ?? m.globals.time}|${heroFl.x}|${heroFl.y}|${m.globals.discoveryId ?? -1}`;
+  seaDiscSigCache.frame = (seaDiscSigCache.frame + 1) % 12;
+  if (
+    seaDiscSigCache.st !== seaScene.st ||
+    seaDiscSigCache.key !== discCacheKey ||
+    seaDiscSigCache.frame === 0 ||
+    seaDiscSigCache.sig < 0
+  ) {
+    seaDiscSigCache.st = seaScene.st;
+    seaDiscSigCache.key = discCacheKey;
+    seaDiscSigCache.sig = calcSeaDiscoverySig(m);
+  }
+  const discSig = seaDiscSigCache.sig;
   if (discSig !== seaChunkDiscSigBox.v) {
     seaChunkCache.clear();
     seaChunkDiscSigBox.v = discSig;
@@ -325,8 +340,6 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
   }
 
   const WORLD_W = SEA_WORLD_W;
-  const F = seaScene.fleet;
-  const heroFl = fleetByRef(m, F);
 
   const sys = seaScene.c?.sys;
   const tNow = sys?._frameDriverActive && typeof sys.lastFrameMs === "number" ? sys.lastFrameMs : nowMs();
@@ -419,15 +432,23 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
     const sh = Math.round(TILE * 2);
     const dx = sx;
     const dy = sy;
-    visibleSprites.push({ spriteIdx: idx, xPx: dx, yPx: dy, w: sw, h: sh, sortY: sy + TILE * 2, isHero });
+    visibleSprites.push({ spriteIdx: idx, xPx: dx, yPx: dy, w: sw, h: sh, sortY: sy + TILE * 2 });
   };
 
   if (w === 0 || w === 2) {
     for (let k = 0; k < WorldConst.TOTAL_FLEETS; k++) {
       const fl = m.fleet(k);
       if (fl.flags & FleetFlag.IN_PORT || !(fl.flags & FleetFlag.AT_SEA)) continue;
-      if (seaScene.landAt(seaScene.wx(fl.ref), seaScene.wy(fl.ref))) continue;
-      pushFleetSprite(fl, k, fl.ref === F);
+      const isHero = fl.ref === F;
+      const rawWx = seaScene.wx(fl.ref);
+      const rawWy = seaScene.wy(fl.ref);
+      if (!isHero) {
+        const rfx = wrapSignedDelta(rawWx - baseWX, WORLD_W);
+        const rfy = rawWy - baseWY;
+        if (rfx < -5 || rfx > viewCols + 4 || rfy < -5 || rfy > viewRows + 4) continue;
+      }
+      if (seaScene.landAt(rawWx, rawWy)) continue;
+      pushFleetSprite(fl, k, isHero);
     }
   } else {
     pushFleetSprite(heroFl, 0, true);
@@ -484,15 +505,14 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
           heroMoveDir = [Math.sin(ang), -Math.cos(ang)];
         }
       }
-      const { cur: oceanCurrent, drift: oceanDrift } = evalSmoothOceanCurrent(m, tNow, paused);
-      const q = getGraphicsQualityProfile();
+      const oceanDrift = evalSmoothOceanDrift(m, tNow, paused);
       const baseRw = scr?.canvas?.width || vw;
       const baseRh = scr?.canvas?.height || vh;
       const glOut = glLive.render({
         vw,
         vh,
-        rw: Math.max(1, Math.round(baseRw * q.stageScale)),
-        rh: Math.max(1, Math.round(baseRh * q.stageScale)),
+        rw: baseRw,
+        rh: baseRh,
         mapBytes: seaBuf,
         mapW: padW,
         mapH: padH,
@@ -500,7 +520,6 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
         camPxY: offPxYF + 2 * TILE,
         tilePx: TILE,
         timeSec: tNow * 0.001,
-        gameTime: seaTime,
         mode,
         fade,
         heroScreenX,
@@ -519,7 +538,6 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
         worldOriginPx: [camWX * TILE, camWY * TILE],
         stormMix: w === 1 ? 1.0 : w === 2 ? 0.35 : 0.0,
         heroMoveDir,
-        oceanCurrent,
         oceanDrift,
         imgUrls: {
           alb: albS.url,
@@ -533,9 +551,11 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
         lastSeaReadyBox.v = true;
         seaWaitStartMsBox.v = 0;
         evictUploadedGlImages(art, [albS, nrmS, matS, shipsAlbS, shipsNrmS]);
-        ctx.imageSmoothingEnabled = glOut.width !== baseRw || glOut.height !== baseRh;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(glOut, 0, 0, glOut.width, glOut.height, 0, 0, vw, vh);
+        if (!scr?.presentGlCanvas?.(glOut)) {
+          ctx.imageSmoothingEnabled = glOut.width !== baseRw || glOut.height !== baseRh;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(glOut, 0, 0, glOut.width, glOut.height, 0, 0, vw, vh);
+        }
         drawFloatingHud(seaScene, true);
         return;
       }
@@ -545,6 +565,8 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
       if (!lastSeaReadyBox.v) {
         ctx.fillStyle = "#082040";
         ctx.fillRect(0, 0, vw, vh);
+      } else {
+        scr?.keepGlCanvas?.();
       }
       drawFloatingHud(seaScene, true);
       return;

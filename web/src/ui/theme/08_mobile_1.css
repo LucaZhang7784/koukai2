@@ -31,11 +31,10 @@ body[data-uw2-dialog-choice="open"] .uw2-touch-hud {
   padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid rgba(200, 162, 88, 0.52);
-  background: rgba(9, 19, 34, 0.72);
+  background: rgba(9, 19, 34, 0.84);
   color: var(--uw2-parchment);
   font-size: 12px;
   font-weight: 600;
-  backdrop-filter: blur(4px);
   touch-action: manipulation;
 }
 

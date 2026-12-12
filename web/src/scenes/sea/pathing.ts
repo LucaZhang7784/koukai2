@@ -60,7 +60,6 @@ export const pathingMethods = {
     let head = 0, tail = 1; Q[0] = ti;
     if (buf[sy * 72 + sx] === 0) { this._lastPathCost = 0; this._lastPathEntryCell = ti; return 1; }
     buf[sy * 72 + sx] = 0x800;
-    const fix = this.navFixEnabled();
     while (head !== tail) {
       const cur = Q[head], x = cur % 72, y = Math.floor(cur / 72), d = buf[cur];
       for (let k = 0; k < 8; k++) {
@@ -74,11 +73,10 @@ export const pathingMethods = {
         const n = ny * 72 + nx;
         if (buf[n] !== 0x800) continue;
         if (!allowNarrow1x1) {
-          if (fix) {
-            if ((nx + 1 < 72 && buf[n + 1] === 0x801) || (ny + 1 < 72 && buf[n + 72] === 0x801) || (nx + 1 < 72 && ny + 1 < 72 && buf[n + 73] === 0x801)) continue;
-          } else {
-            if (buf[n + 1] === 0x801 || buf[n + 72] === 0x801 || buf[n + 73] === 0x801) continue;
-          }
+          // 右缘和下缘的相邻格在缓冲区外，直接加索引会误读下一行或未初始化的格子。
+          if (nx + 1 === 72 || ny + 1 === 72) {
+            if (this.landAt(left + nx, top + ny)) continue;
+          } else if (buf[n + 1] === 0x801 || buf[n + 72] === 0x801 || buf[n + 73] === 0x801) continue;
         }
         buf[n] = d + D[k].cost;
         let slot = tail, prev = tail - 1;

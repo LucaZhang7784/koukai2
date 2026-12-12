@@ -7,6 +7,8 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
 import { testPortEconomy } from "./port_economy_regressions.mjs";
+import { testShipyardTransactions } from "./shipyard_regressions.mjs";
+import { testTreasureAndReports } from "./treasure_regressions.mjs";
 
 const ROOT = process.cwd();
 const ENTRY = path.join(ROOT, "tools/work/building_workbenches_test_entry.ts");
@@ -30,13 +32,19 @@ export { Market } from "../../web/src/scenes/market.ts";
 export { Palace } from "../../web/src/scenes/palace.ts";
 export { Office } from "../../web/src/scenes/office.ts";
 export { House } from "../../web/src/scenes/house.ts";
+export { Land } from "../../web/src/scenes/land.ts";
+export { seaNegotiate } from "../../web/src/scenes/negotiate.ts";
+export { discardInventorySlot } from "../../web/src/domain/inventory.ts";
 export { Bank } from "../../web/src/scenes/bank.ts";
 export { ItemShop } from "../../web/src/scenes/itemshop.ts";
 export { Gamble } from "../../web/src/scenes/gamble.ts";
 export { GameUI } from "../../web/src/ui/presenter.ts";
 export { decodeUw2EndingParams } from "../../web/src/ui/ending_player/script.ts";
 export { GameConst, ShipSlotFlag, SkillFlag, NobleFlag, ItemFlag, OptionFlag } from "../../web/src/model/flags.ts";
-export { heroFleet, fleetShipSlot } from "../../web/src/model/world_helpers.ts";
+export { ItemId, DiscoveryFlag, MenuId } from "../../web/src/model/flags.ts";
+export { WorldConst } from "../../web/src/model/world_helpers.ts";
+export { heroFleet, fleetShipSlot, heroOrDockSlot, fleetStrength } from "../../web/src/model/world_helpers.ts";
+export { canCaptureSave } from "../../web/src/game/save_guard.ts";
 export { writeStoryValue } from "../../web/src/model/story/progress.ts";
 export { getWorkState } from "../../web/src/model/story/business.ts";
 `,
@@ -164,6 +172,11 @@ function withFakeDom(fn) {
         if (idx >= 0) children.splice(idx, 0, n); else children.push(n);
         n.parentNode = el;
         return n;
+      },
+      replaceWith(n) {
+        if (!el.parentNode) return;
+        el.parentNode.insertBefore(n, el);
+        el.remove();
       },
       replaceChildren(...nodes) {
         children.splice(0, children.length);
@@ -425,6 +438,8 @@ async function loadTestSnapshot(h, snapshot) {
 }
 
 await testPortEconomy({ M, test, withFakeDom, createBuildingHarness, loadTestSnapshot });
+await testShipyardTransactions({ M, test, withFakeDom, createBuildingHarness, loadTestSnapshot });
+await testTreasureAndReports({ M, test, withFakeDom, createBuildingHarness, loadTestSnapshot });
 
 for (const [name, room, existingDebt, expected] of [
   ["ordinary credit limit", 12500, 245, 10755],
@@ -602,7 +617,11 @@ await test("Foreign palace enables 免税证 (disables 私掠许可证), grants 
 // Royal treasure commission: check the real office workbench, not just the picker.
 async function exerciseTreasureOffice({ fakeBody, findAll }, opts) {
   const { b, c, m, st } = createBuildingHarness(fakeBody);
-  const g = m.globals, targetItem = 0x50, map = targetItem - 10;
+  const g = m.globals, targetItem = M.ItemId.TREASURE_DISCOVERY_BASE, map = M.ItemId.TREASURE_MAP_FIRST;
+  const site = m.discovery(81);
+  m.item(map).power = 81;
+  site.item = targetItem;
+  site.flags = M.DiscoveryFlag.FOUND;
   g.commonChap = 11; g.commonSec = 2; g.port = 0;
   m.heroPerson().fleet = 0;
   const common = m.runtime.story.common, wk = M.getWorkState(m);
@@ -647,6 +666,7 @@ async function exerciseTreasureOffice({ fakeBody, findAll }, opts) {
     await new Promise(r => setTimeout(r, 0));
     assert.equal(b.money, start - (opts.award ? 1000 : 0));
     assert.equal(Array.from({ length: M.GameConst.INV_SLOTS }, (_, i) => m.inventory(i)).includes(map), !!opts.award);
+    assert.equal(Boolean(site.flags & M.DiscoveryFlag.KNOWN), !!opts.award);
     assert.equal(g.commonChap, 11, "buying the map does not skip finding the treasure");
     assert.equal(Boolean(button("购买藏宝图（1,000 金）")), !opts.award);
   }

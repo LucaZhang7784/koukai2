@@ -252,7 +252,7 @@ export class LiveSeaCutsceneStage {
 
     const animPhase = Math.floor(tSec * 4) & 1;
     const shipScale = 1.28;
-    const visibleSprites: StageSprite[] = [];
+    const visibleSprites: Array<StageSprite & { isHero?: boolean }> = [];
     let heroScreenX = vw * 0.5;
     let heroScreenY = vh * 0.5;
     let heroMoveDir: [number, number] = [0, 0];
@@ -304,12 +304,11 @@ export class LiveSeaCutsceneStage {
             seaBuf[rowOff + c] = this.getGlobalSeaTile(baseWX - 2 + c, wy);
           }
         }
-        const q = getGraphicsQualityProfile();
         const glOut = glRenderer.render({
           vw,
           vh,
-          rw: Math.max(1, Math.round(pw * q.stageScale)),
-          rh: Math.max(1, Math.round(ph * q.stageScale)),
+          rw: pw,
+          rh: ph,
           mapBytes: seaBuf,
           mapW: padW,
           mapH: padH,
@@ -317,7 +316,6 @@ export class LiveSeaCutsceneStage {
           camPxY: offPxY + 2 * T,
           tilePx: T,
           timeSec: tSec,
-          gameTime: 32,
           mode: "day",
           fade: 1.0,
           heroScreenX,

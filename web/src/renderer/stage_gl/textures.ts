@@ -1,39 +1,34 @@
 // renderer/stage_gl/textures.ts — StagePortRenderer: 渲染目标、贴图缓存与地图贴图同步
 // 这组方法由 stage_gl.ts 的 mixinMethods 挂到 StagePortRenderer.prototype 上； 方法里的 this 即 StagePortRenderer（ThisType）。
 import type { StagePortRenderer } from "../stage_gl.ts";
-import { createRgbaTex, createLitTarget } from "./util.ts";
+import { createRgbaTex, createLitTarget, createShadowTarget } from "./util.ts";
 import type { StageImageSource } from "./types.ts";
 
 export const texturesMethods = {
 
-  ensureTargets(vw: number, vh: number) {
-    if (this.vw === vw && this.vh === vh && this.fboGbuf) return;
+  ensureTargets(vw: number, vh: number, needPostFx = false) {
+    const sizeChanged = this.vw !== vw || this.vh !== vh;
+    if (!sizeChanged && (!needPostFx || this.fboLit)) return;
     const gl = this.gl;
-    this.vw = vw;
-    this.vh = vh;
-    this.canvas.width = vw;
-    this.canvas.height = vh;
+    if (sizeChanged) {
+      this.vw = vw;
+      this.vh = vh;
+      this.canvas.width = vw;
+      this.canvas.height = vh;
+    }
 
     const delTex = (t: WebGLTexture | null) => { if (t) gl.deleteTexture(t); };
     const delFbo = (f: WebGLFramebuffer | null) => { if (f) gl.deleteFramebuffer(f); };
-    delTex(this.texGCol); delTex(this.texGNrm); delTex(this.texGMat); delFbo(this.fboGbuf);
-    delTex(this.texLit); delFbo(this.fboLit);
-    delTex(this.texBloomA); delFbo(this.fboBloomA);
-    delTex(this.texBloomB); delFbo(this.fboBloomB);
-
-    this.texGCol = createRgbaTex(gl, vw, vh, true);
-    this.texGNrm = createRgbaTex(gl, vw, vh, true);
-    this.texGMat = createRgbaTex(gl, vw, vh, true);
-    this.fboGbuf = gl.createFramebuffer()!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboGbuf);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texGCol, 0);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.texGNrm, 0);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, this.texGMat, 0);
+    if (sizeChanged || !needPostFx) {
+      delTex(this.texLit); delFbo(this.fboLit); this.texLit = null; this.fboLit = null;
+      delTex(this.texBloomA); delFbo(this.fboBloomA); this.texBloomA = null; this.fboBloomA = null;
+      delTex(this.texBloomB); delFbo(this.fboBloomB); this.texBloomB = null; this.fboBloomB = null;
+    }
+    if (!needPostFx) return;
 
     const litTarget = createLitTarget(gl, vw, vh);
     this.texLit = litTarget.tex;
     this.fboLit = litTarget.fbo;
-    this.litIsFloat = litTarget.isFloat;
 
     const bw = Math.max(64, Math.floor(vw / 4));
     const bh = Math.max(64, Math.floor(vh / 4));
@@ -47,6 +42,30 @@ export const texturesMethods = {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboBloomB);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texBloomB, 0);
 
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  },
+
+  ensureShadowTargets(tw: number, th: number, hw = tw, hh = th) {
+    const sw = Math.max(64, Math.round(tw));
+    const sh = Math.max(64, Math.round(th));
+    const hW = Math.max(64, Math.round(hw));
+    const hH = Math.max(64, Math.round(hh));
+    if (this.shW === sw && this.shH === sh && this.shHW === hW && this.shHH === hH && this.fboHeight && this.fboShadow) return;
+    const gl = this.gl;
+    if (this.texHeight) gl.deleteTexture(this.texHeight);
+    if (this.fboHeight) gl.deleteFramebuffer(this.fboHeight);
+    if (this.texShadow) gl.deleteTexture(this.texShadow);
+    if (this.fboShadow) gl.deleteFramebuffer(this.fboShadow);
+    this.shW = sw;
+    this.shH = sh;
+    this.shHW = hW;
+    this.shHH = hH;
+    const hTgt = createShadowTarget(gl, hW, hH, false);
+    this.texHeight = hTgt.tex;
+    this.fboHeight = hTgt.fbo;
+    const sTgt = createShadowTarget(gl, sw, sh, true);
+    this.texShadow = sTgt.tex;
+    this.fboShadow = sTgt.fbo;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   },
 
@@ -162,11 +181,14 @@ export const texturesMethods = {
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      // 不透明地面/海面高频图集开启受限层级 Mipmap，彻底消除 1x/低 DPR 横向滚动时的地砖摩尔纹与法线闪烁，同时避免跨象限渗色
+      // 不透明地面/海面/大型建筑与高清精灵图集开启受限层级 Mipmap，降低移动端纹理缓存未命中与带宽抖动，同时避免跨象限渗色
       const mipMaxLevel =
         !linear ? 0
           : key === "ground_alb" || key === "ground_nrm" ? 3
-            : key === "sea_alb" || key === "sea_nrm" || key === "sea_mat" ? 2
+            : key === "sea_alb" || key === "sea_nrm" || key === "sea_mat" ||
+              key === "bld_alb" || key === "bld_nrm" || key === "bld_mat" ||
+              key === "port_props_alb" || key === "port_props_nrm" ||
+              key === "chAlb" || key === "chNrm" || key === "sea_chAlb" || key === "sea_chNrm" ? 2
               : 0;
       if (mipMaxLevel > 0) {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);

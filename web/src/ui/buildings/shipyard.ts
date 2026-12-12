@@ -6,9 +6,10 @@ import { cleanText, singleLine } from "../../text/text_util.ts";
 import { createScrollMemory } from "../modal_base/stack.ts";
 import { getBuildingArtUrl, syncTabButtons } from "../modal_base/navigation.ts";
 import type { Buildings } from "../../scenes/buildings.ts";
+import { shipyardFunds, type ShipyardLeftovers } from "../../scenes/shipyard.ts";
 import type { ShipTypeView, ShipView } from "../../model/schema_views.ts";
 import { capMsg, createWorkbenchShell, fmtMoneyPill, renderUnifiedInvestPane } from "./shared.ts";
-import { mountNegotiateAndNameBox, mountShipDesignControls, renderShipHeader, runDomLeftoversModal, type ShipyardDesignState, type ShipyardHaggleState } from "./shipyard_parts.ts";
+import { mountNegotiateAndNameBox, mountShipDesignControls, renderShipHeader, runDomLeftoversModal, SHIPYARD_CASH_LIMIT, type ShipyardDesignState, type ShipyardHaggleState } from "./shipyard_parts.ts";
 
 const SHIPYARD_TABS = ["造新船", "买旧船", "修理", "卖船", "改造", "工业投资"] as const;
 const SHIPYARD_DOCK_FULL = "所属舰队以外的船只，最多三十艘。";
@@ -122,7 +123,7 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
   const scrollMem = createScrollMemory();
 
   for (;;) {
-    let pendingLeftovers: null | { goods: (number | null)[]; amt: number[] } = null;
+    let distributing: Promise<unknown> | null = null;
     let kickedOut = false;
 
     await new Promise<void>(resolve => {
@@ -134,6 +135,12 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
         scrollMem.save();
         shell.h.close();
         resolve();
+      };
+
+      // 在本次交易回调中启动余货的存档保护，避免等到下一轮异步续执行才生效。
+      const distribute = (left: ShipyardLeftovers) => {
+        done();
+        distributing = b.leftovers(left);
       };
 
       const shell = createWorkbenchShell(`${portName} · 造船厂`, b.money, done, getBuildingArtUrl(c, 2, b.p));
@@ -253,7 +260,11 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
             row.className = `uw2-row-card ${idx === selIdx ? "selected" : ""}`;
             row.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
             row.innerHTML = `<span class="uw2-item-name">${cleanText(ship.name)}</span><span class="uw2-item-meta">火炮 ${slotView.guns}/${ship.maxGuns}</span>`;
-            row.addEventListener("click", () => { selIdx = idx; render(); });
+            row.addEventListener("click", () => {
+              if (selIdx !== idx) { designState.crew = -1; designState.guns = -1; }
+              selIdx = idx;
+              render();
+            });
             list.appendChild(row);
           });
           remodelLeft.appendChild(list);
@@ -425,12 +436,15 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
               if (cost > b.money) { notice = capMsg(c, 0xcf); render(); return; }
               const nextCargo = Math.max(0, stype.capacity - designState.crew - designState.guns);
               if (b.cargoUsed(slot) > nextCargo) { notice = capMsg(c, 0x14); render(); return; }
-              b.money = (b.money - cost) | 0;
-              ship.maxCargo = nextCargo;
-              ship.maxCrew = designState.crew;
-              ship.maxGuns = designState.guns;
-              slotView.crew = Math.min(slotView.crew, ship.maxCrew);
-              slotView.guns = Math.min(slotView.guns, ship.maxGuns);
+              const edited = b.editableShip(slot);
+              if (!edited) { notice = "没有空闲的船只记录，未改造或扣款。"; render(); return; }
+              b.money -= cost;
+              edited.maxCargo = nextCargo;
+              edited.maxCrew = designState.crew;
+              edited.maxGuns = designState.guns;
+              slotView.crew = Math.min(slotView.crew, edited.maxCrew);
+              slotView.guns = Math.min(slotView.guns, edited.maxGuns);
+              if (!slotView.guns) slotView.flags &= ~ShipSlotFlag.CANNON_MASK;
               m.crewSlot(slot).loadTotal = b.loadTotal(slot);
               b.p.panels();
               notice = `${cleanText(ship.name)}：载货 ${nextCargo} · 水手 ${designState.crew} · 火炮 ${designState.guns}`;
@@ -451,7 +465,9 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
             btn.addEventListener("click", () => {
               const nv = singleLine(inp.value);
               if (!nv) return;
-              ship.name = nv;
+              const edited = b.editableShip(slot);
+              if (!edited) { notice = "没有空闲的船只记录，未改名。"; render(); return; }
+              edited.name = nv;
               b.p.panels();
               notice = nv;
               render();
@@ -555,16 +571,17 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
                   capId = m.crewSlot(replaceSlot).captain;
                 }
                 if (targetSlot < 0) return;
+                const balance = shipyardFunds(b, tradeIn);
+                if (balance > GameConst.MAX_CASH) { notice = SHIPYARD_CASH_LIMIT; render(); return; }
                 const S = heroOrDockSlot(m, buildSlot), M = m.crewSlot(buildSlot);
                 const newShipRec = m.ship(S.ship);
                 S.flags = (S.flags & ~ShipSlotFlag.BUILDING) | ShipSlotFlag.ACTIVE;
                 M.captain = capId;
                 eco.data.buildDays = null;
 
-                let hasLeftovers = false;
-                const leftData = { goods: new Array<number | null>(9).fill(null), amt: new Array<number>(9).fill(0) };
+                let leftData: ShipyardLeftovers | null = null;
                 if (tradeIn >= 0) {
-                  // Swap 后 buildSlot 会变成被折抵旧船、targetSlot 为新船；先按原版 transfer(1) 把旧船炮/水手/物资转至新船
+                  // 先交接船上人员和物资，换位后再移除旧船。
                   const oldSlotView = heroOrDockSlot(m, tradeIn), oldCrewSlot = m.crewSlot(tradeIn);
                   S.guns = Math.min(oldSlotView.guns, newShipRec.maxGuns);
                   S.flags &= ~ShipSlotFlag.CANNON_MASK;
@@ -583,32 +600,18 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
                   } else {
                     M.water = oldCrewSlot.water % 10;
                     M.food = oldCrewSlot.food % 10;
-                    let lc = 0;
-                    const pushLeft = (g: number, a: number) => { leftData.goods[lc] = g; leftData.amt[lc] = a; lc++; };
-                    const w = Math.trunc(oldCrewSlot.water / 10); if (w) pushLeft(0x80, w);
-                    const f = Math.trunc(oldCrewSlot.food / 10); if (f) pushLeft(0x81, f);
-                    if (oldCrewSlot.material) pushLeft(0x82, oldCrewSlot.material);
-                    if (oldCrewSlot.ammo) pushLeft(0x83, oldCrewSlot.ammo);
-                    for (let k = 0; k < GameConst.CARGO_SLOTS; k++) {
-                      const g = oldCrewSlot.getCargoGoods(k);
-                      if (g !== null) pushLeft(g, oldCrewSlot.getCargoAmts(k));
-                    }
-                    hasLeftovers = lc > 0;
+                    leftData = b.shipLeftovers(tradeIn);
                   }
                 }
 
                 M.loadTotal = b.loadTotal(buildSlot);
                 if (targetSlot !== buildSlot) b.swapSlots(buildSlot, targetSlot);
-                if (tradeIn >= 0) {
-                  b.tradeSlot = buildSlot;
-                  b.captainSwapSlot = null;
-                  b.sellDone();
-                }
+                if (tradeIn >= 0) b.sellDone(buildSlot, balance);
                 b.compactSlots();
                 m.person(capId).role = capId !== m.globals.hero ? 2 : 1;
                 b.fleetRecalc();
                 b.p.panels();
-                if (hasLeftovers) { pendingLeftovers = leftData; done(); return; }
+                if (leftData) { distribute(leftData); return; }
                 notice = capMsg(c, 0xfa);
                 replaceSlot = -1;
                 render();
@@ -675,9 +678,7 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
                 onCommit: (offer, avail, nameTxt) => {
                   const record = findShipRecord(m);
                   if (record < 0) { notice = "没有空闲的船只记录，未签约或扣款。"; render(); return; }
-                  b.money = (avail - offer) | 0;
-                  b.tradeSlot = GameConst.EMPTY_SLOT;
-                  b.deliverySlot = buildSlot;
+                  b.money = avail - offer;
                   b.deliveryCaptain = b.port | GameConst.DOCKED_CAPTAIN;
                   const { S, M, ship: rec } = allocShipRecord(record, buildSlot, t, tmpl, stype, false, b.port | GameConst.DOCKED_CAPTAIN, shipNameOr(nameTxt, tmpl.name));
                   S.flags = ShipSlotFlag.BUILDING;
@@ -786,18 +787,15 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
                 if (capId < 0) return;
                 const record = findShipRecord(m, needReplace ? targetSlot : -1);
                 if (record < 0) { notice = "没有空闲的船只记录，未购船或扣款。"; render(); return; }
-                b.money = (avail - offer) | 0;
-                b.tradeSlot = needReplace ? replaceSlot : GameConst.EMPTY_SLOT;
-                b.deliverySlot = targetSlot;
+                b.money = avail - offer;
                 b.deliveryCaptain = capId;
-                const leftData = { goods: new Array<number | null>(9).fill(null), amt: new Array<number>(9).fill(0) };
-                if (b.tradeSlot !== GameConst.EMPTY_SLOT) b.transfer(0, leftData);
-                allocShipRecord(record, targetSlot, u.type, tmpl, stype, b.tradeSlot !== GameConst.EMPTY_SLOT, capId, shipNameOr(nameTxt, tmpl.name));
+                const leftData = needReplace ? b.shipLeftovers(targetSlot) : null;
+                allocShipRecord(record, targetSlot, u.type, tmpl, stype, needReplace, capId, shipNameOr(nameTxt, tmpl.name));
                 m.person(capId).role = capId === m.globals.hero ? 1 : 2;
                 m.usedShipCache(0).setShipTypes(u.cacheIdx, null);
                 b.fleetRecalc();
                 b.p.panels();
-                if (leftData.goods[0] !== null) { pendingLeftovers = leftData; done(); return; }
+                if (leftData) { distribute(leftData); return; }
                 notice = cleanText(tmpl.name);
                 replaceSlot = -1;
                 render();
@@ -862,6 +860,7 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
               slotView.durability = maxDur;
               slotView.turn = stype.turn;
               slotView.propulsion = stype.propulsion;
+              b.fleetRecalc();
               b.p.panels();
               notice = capMsg(c, 0xcc);
               render();
@@ -870,7 +869,7 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
           }
           right.appendChild(box);
         } else if (tab === 3) {
-          // ---- 3. 卖船（全部就地完成，零弹窗） ----
+          // ---- 3. 卖船 ----
           if (selIdx >= fleetSlots.length) selIdx = Math.max(0, fleetSlots.length - 1);
           const lt = document.createElement("div");
           lt.className = "uw2-pane-title";
@@ -937,13 +936,18 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
             sellBtn.style.alignSelf = "flex-start";
             sellBtn.textContent = `${tabLabels[3]}（${val.toLocaleString()} 金币）`;
             sellBtn.addEventListener("click", () => {
-              b.tradeSlot = slot;
-              b.captainSwapSlot = isHeroShip ? replaceSlot : null;
-              b.sellDone();
+              const balance = shipyardFunds(b, slot);
+              if (balance > GameConst.MAX_CASH) { notice = SHIPYARD_CASH_LIMIT; render(); return; }
+              const receiver = isHeroShip ? replaceSlot : fleetSlots.find(s => m.crewSlot(s).captain === m.globals.hero);
+              if (receiver === undefined || receiver === slot || !fleetSlots.includes(receiver)) return;
+              const leftData = b.shipLeftovers(slot, receiver);
+              b.sellDone(slot, balance, isHeroShip ? replaceSlot : null);
               b.compactSlots();
               b.fleetRecalc();
+              b.p.panels();
               selIdx = 0;
               replaceSlot = -1;
+              if (leftData) { distribute(leftData); return; }
               render();
             });
             box.appendChild(sellBtn);
@@ -999,8 +1003,8 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
       await b.closeTalk();
       break;
     }
-    if (!pendingLeftovers) break;
-    await b.leftovers(pendingLeftovers);
+    if (!distributing) break;
+    await distributing;
     b.after();
     if (m.globals.dailyFlags & DailyFlag.SHIPYARD_ANGRY) break;
   }

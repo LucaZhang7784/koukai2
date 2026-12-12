@@ -8,6 +8,7 @@ import { FleetFlag, GameConst, ShipSlotFlag, TreatyFlag, PersonFleet, PersonFace
 import type { CountryView, PortView, ShipSlotView, WorldModel } from "../model/schema_views.ts";
 import { getUI } from "../ports/protocol.ts";
 import {
+  capRivalInfluence,
   fleetByRef,
   fleetShipSlot,
   getCountryExtra,
@@ -75,9 +76,8 @@ export class Monthly {
   // 银行利息 (存款 3%、借款 10%)
   interest(): void {
     const g = this.m.globals;
-    const q0 = g.bankQuotient;
-    const bal = 100 * q0 + g.bankRem;
-    let nb = bal + Math.trunc(bal * (q0 >= 0 ? 3 : 10) / 100);
+    const bal = g.bankBalance;
+    let nb = bal + Math.trunc(bal * (bal >= 0 ? 3 : 10) / 100);
     if (nb > 1000000) nb = 1000000;
     else if (nb < -1000000) nb = -1000000;
     const q = nb >= 0 ? Math.trunc(nb / 100) : Math.trunc((nb - 99) / 100);
@@ -258,7 +258,7 @@ export class Monthly {
     const cls = Math.trunc(pi / 2) > pj ? 0 : Math.trunc(pj / 2) > pi ? 1 : pj < pi ? 2 : 3;
     const f = ci.getTreaties(j);
     const fc = f & TreatyFlag.ALLY ? 0 : f & TreatyFlag.BLOCKADE ? 1 : 2;
-    const rel = ci.getRelations(j);
+    const rel = Math.min(100, ci.getRelations(j));
     let v: number = DIPLOMACY_OUTCOMES[Math.trunc((rel + 9) / 40)]?.[cls]?.[fc] ?? 0;
     switch (v) {
       case 7: v = this.rnd(100) < rel ? 3 : 0; break;
@@ -274,9 +274,10 @@ export class Monthly {
     const m = this.m;
     const ci = m.country(i);
     const cj = m.country(j);
-    const f = ci.getTreaties(j);
+    // 同盟、封锁与本月行动共用一格。只读行动位，保留条约。
+    const f = ci.getTreaties(j) & TreatyFlag.REL_MASK;
     if (f === 1) {
-      const v = cj.getRelations(i) + this.rnd(5) + 3;
+      const v = Math.min(100, cj.getRelations(i) + this.rnd(5) + 3);
       cj.setRelations(i, v);
       ci.setRelations(j, v);
     } else if (f === 4) {
@@ -294,7 +295,9 @@ export class Monthly {
       const port = m.port(p);
       if ((port.region & PortRegion.OWNER_MASK) !== j || capJ === p) continue;
       port.region = (port.region & ~PortRegion.OWNER_MASK) | i;
-      m.portEconomy(p).setInfluence(i, this.rnd(10) + 80);
+      const eco = m.portEconomy(p);
+      eco.setInfluence(i, this.rnd(10) + 80);
+      capRivalInfluence(eco, i);
       getCountryMonthlyExtra(m.country(i)).setCapturedPort(i, p);
       return;
     }

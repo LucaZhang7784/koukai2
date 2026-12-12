@@ -145,7 +145,10 @@ export const discoveryMethods = {
         return 1;
       case 8: {
         const i = other(); if (i < 0) return 0;
-        const S = heroShipSlot(m, i); S.durability >>= 1; this.fleetDurability(heroFleet(m));
+        // 鲸群撞击只损伤船体。避免把耐久 1 的现役船变成无法参战的零耐久船。
+        const S = heroShipSlot(m, i);
+        S.durability = Math.max(1, S.durability >> 1);
+        this.fleetDurability(heroFleet(m));
         return 1;
       }
       case 9: { const P = m.heroPerson(), v = P.getStats(7); P.setStats(7, v - Math.min(v, 30)); return 1; }

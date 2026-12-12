@@ -24,8 +24,10 @@ export function calcDepositLimit(bankQuotient: number, bankRem: number, cash: nu
   return max > cash ? cash : max;
 }
 
-export function canTakeLoan(rank: number, bankQuotient: number): boolean {
-  return (rank * rank * (-100) - 10) < bankQuotient;
+export function canTakeLoan(rank: number, bankQuotient: number, bankRem = 0): boolean {
+  // 旧账本的整百借款也可能带有 100 的余数，须先还原实际欠款。
+  const balance = 100 * bankQuotient + bankRem;
+  return balance <= 0 && calcLoanLimit(rank, balance) > 0;
 }
 
 export function calcLoanLimit(rank: number, balance: number): number {

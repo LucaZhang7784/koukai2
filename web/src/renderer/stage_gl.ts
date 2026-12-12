@@ -1,8 +1,4 @@
-// renderer/stage_gl.ts — WebGL2 实时光影与材质引擎
-// 管线结构：
-//   Pass 1 (MRT G-Buffer): 2.5D 微距透视地形查表 + 无溢出 64x64 贴图采样 + 立体主角/NPC 公告板与脚底软影
-//   Pass 2 (PBR 光照与水面): 切线空间凹凸法线、屏幕空间太阳方向投影、Contact AO、动态波纹/平面水面倒影/高光闪烁、黄昏/夜窗暖灯火溢光、体积光柱与飘浮微尘粒子
-//   Pass 3 & 4 (Bloom + Tilt-Shift): 1/4 分辨率 HDR 泛光提取与双向高斯模糊 + 上下移轴景深微距虚化 + ACES 电影级色调映射
+// renderer/stage_gl.ts — WebGL2 1-Pass 前向实时光影与材质引擎
 // 类壳（字段 / 构造）在这里，方法按主题分在 renderer/stage_gl/*.ts，GLSL 源码在 stage_gl/shaders.ts。
 import { mixinMethods } from "../platform/mixin.ts";
 import type { TexEntry, PendingProgram, ProgramSpec } from "./stage_gl/types.ts";
@@ -20,22 +16,26 @@ export class StagePortRenderer {
   spriteVao!: WebGLVertexArrayObject;
   spriteVbo: WebGLBuffer | null = null;
 
-  progTerrain!: WebGLProgram;
-  progSprite!: WebGLProgram;
-  progBld!: WebGLProgram;
-  progLight!: WebGLProgram;
+  progSea!: WebGLProgram;
+  progPortGround!: WebGLProgram;
+  progEntity!: WebGLProgram;
+  progHeight!: WebGLProgram;
+  progShadowMask!: WebGLProgram;
   progBloomExt!: WebGLProgram;
   progBloomBlur!: WebGLProgram;
   progFinal!: WebGLProgram;
 
-  fboGbuf: WebGLFramebuffer | null = null;
-  texGCol: WebGLTexture | null = null;
-  texGNrm: WebGLTexture | null = null;
-  texGMat: WebGLTexture | null = null;
+  fboHeight: WebGLFramebuffer | null = null;
+  texHeight: WebGLTexture | null = null;
+  fboShadow: WebGLFramebuffer | null = null;
+  texShadow: WebGLTexture | null = null;
+  shW = 0;
+  shH = 0;
+  shHW = 0;
+  shHH = 0;
 
   fboLit: WebGLFramebuffer | null = null;
   texLit: WebGLTexture | null = null;
-  litIsFloat = false;
 
   fboBloomA: WebGLFramebuffer | null = null;
   texBloomA: WebGLTexture | null = null;
@@ -45,6 +45,7 @@ export class StagePortRenderer {
   texMap!: WebGLTexture;
   texGroundMap!: WebGLTexture;
   texDummy: WebGLTexture | null = null;
+  texNoise: WebGLTexture | null = null;
   mapHash = 0;
   groundHash = 0;
   imgTexCache = new Map<string, TexEntry>();
@@ -67,7 +68,6 @@ export class StagePortRenderer {
       antialias: false,
       depth: false,
       stencil: false,
-      powerPreference: "high-performance",
     });
     if (!gl) throw new Error("WebGL2 unavailable");
     this.gl = gl;

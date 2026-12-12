@@ -38,21 +38,21 @@ export function runDomBankWorkbench(bank: Bank): Promise<void> {
 
     const getLimitAndBlock = (): { max: number; blockMsg: string } => {
       const bal = bank.bal;
-      const q = g.bankQuotient;
       if (tab === 0) {
         if (bank.money <= 1000) return { max: 0, blockMsg: capMsg(c, 0x64) };
-        if (q >= 10000) return { max: 0, blockMsg: capMsg(c, 0x65) };
-        if (q < 0) return { max: 0, blockMsg: capMsg(c, 0x66) };
+        if (bal >= 1000000) return { max: 0, blockMsg: capMsg(c, 0x65) };
+        if (bal < 0) return { max: 0, blockMsg: capMsg(c, 0x66) };
         return { max: calcDepositLimit(g.bankQuotient, g.bankRem, bank.money), blockMsg: "" };
       }
       if (tab === 1) {
         if (bal <= 0) return { max: 0, blockMsg: capMsg(c, 0x68) };
-        if (bank.money > GameConst.MAX_CASH - 100) return { max: 0, blockMsg: capMsg(c, 0x6b) };
-        return { max: bal, blockMsg: "" };
+        const room = GameConst.MAX_CASH - bank.money;
+        if (room <= 0) return { max: 0, blockMsg: capMsg(c, 0x6b) };
+        return { max: Math.min(bal, room), blockMsg: "" };
       }
       if (tab === 2) {
         if (bal > 0) return { max: 0, blockMsg: capMsg(c, 0x6f) };
-        if (!canTakeLoan(m.heroInfo().rank, g.bankQuotient)) return { max: 0, blockMsg: capMsg(c, 0x71) };
+        if (!canTakeLoan(m.heroInfo().rank, g.bankQuotient, g.bankRem)) return { max: 0, blockMsg: capMsg(c, 0x71) };
         const room = GameConst.MAX_CASH - bank.money;
         if (room <= 0) return { max: 0, blockMsg: "持有现金已达上限，不能再贷款。" };
         return { max: Math.min(room, calcLoanLimit(m.heroInfo().rank, bal)), blockMsg: "" };
@@ -169,27 +169,26 @@ export function runDomBankWorkbench(bank: Bank): Promise<void> {
         okBtn.style.alignSelf = "flex-start";
         okBtn.textContent = `确认${tabLabels[tab]}`;
         okBtn.addEventListener("click", () => {
-          if (amt <= 0) return;
+          if (settled || !Number.isSafeInteger(amt) || amt <= 0) return;
+          // 确认时以实时余额与现金为准，避免旧金额覆盖另一笔已完成的交易。
+          const limit = getLimitAndBlock();
+          if (bank.bal !== bal || amt > limit.max) {
+            notice = limit.blockMsg || "可办理金额已变化，请重新确认。";
+            render();
+            return;
+          }
           if (tab === 0) {
             const nb = (bal + amt) | 0;
             bank.store(nb, "normal");
             bank.money = (bank.money - amt) | 0;
             notice = capMsg(c, 0x6a, amt);
           } else if (tab === 1) {
-            if (bank.money + amt > GameConst.MAX_CASH) { notice = capMsg(c, 0x6d); render(); return; }
             const nb = (bal - amt) | 0;
             bank.store(nb, "normal");
             bank.money = (bank.money + amt) | 0;
             notice = capMsg(c, 0x6e, amt);
           } else if (tab === 2) {
-            // A stale draft must never create debt for cash that cannot be received.
-            const limit = getLimitAndBlock();
-            if (amt > limit.max) {
-              notice = limit.blockMsg || "可借金额已变化，请重新确认。";
-              render();
-              return;
-            }
-            const nb = (bank.bal - amt) | 0;
+            const nb = (bal - amt) | 0;
             bank.store(nb, "loan");
             bank.money = (bank.money + amt) | 0;
             notice = capMsg(c, 0x74, amt);

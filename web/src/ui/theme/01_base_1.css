@@ -446,11 +446,23 @@ input[type="range"]:disabled {
 }
 
 #uw2-stage canvas#screen {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+#uw2-stage canvas.uw2-gl-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
 }
 
 #uw2-overlay {

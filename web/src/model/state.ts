@@ -35,6 +35,7 @@ export class GameState {
     copyNamedFields(session.runtime, snapshot.runtime, "runtime");
     copyNamedFields(this.session, session);
     copyNamedFields(this.records, records);
+    this._model?.clearViewCaches();
     this.setCampaign(snapshot.campaign);
     this.saveProjections.clear();
     this.extraTradeLogs = [];

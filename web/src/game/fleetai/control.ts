@@ -111,14 +111,18 @@ export const controlMethods = {
   },
 
   // 同组在海上 (非 +29 bit4) 的舰队够多: 商船 (k%10 = 1..4) ≥ 2 支、0 / 5..6 组 (5, 6 号) ≥ 1、7..9 组 ≥ 1
-  groupBusy(): number {
+  groupBusy(k?: number): number {
+    const kf = k ?? this.v.curFleet;
     const m = this.m;
-    const k = this.v.curFleet;
-    const sub = k % 10;
-    const base = k - sub;
+    const sub = kf % 10;
+    const base = kf - sub;
     const cnt = (a: number, b: number): number => {
       let n = 0;
-      for (let j = a; j < b; j++) if (!(m.fleet(base + j).flags & FleetFlag.IN_PORT)) n++;
+      for (let j = a; j < b; j++) {
+        if (base + j === kf) continue;
+        const flags = m.fleet(base + j).flags;
+        if ((flags & FleetFlag.AT_SEA) && !(flags & FleetFlag.IN_PORT)) n++;
+      }
       return n;
     };
     if (sub >= 1 && sub < 5) return cnt(1, 5) >= 2 ? 1 : 0;
@@ -157,7 +161,7 @@ export const controlMethods = {
       fl.destX = port.x;
       fl.destY = port.y;
     }
-    if (!(fl.flags & FleetFlag.SCENARIO) && this.groupBusy() && a) return this.idle(fl);
+    if (!(fl.flags & FleetFlag.SCENARIO) && this.groupBusy(fl.id) && a) return this.idle(fl);
     if (!this.leavePort(fl)) return this.idle(fl);
     if (a !== GameConst.EMPTY_SLOT) fl.mission = a;
     fl.target = portId;
@@ -173,11 +177,11 @@ export const controlMethods = {
     if (this.fixPirateChaseEnabled && !(fl.flags & FleetFlag.SCENARIO) && targetFl.admiral === this.hero && this.isHeroDocked()) {
       return this.sendFleetHome(fl);
     }
-    if (!(fl.flags & FleetFlag.SCENARIO) && this.groupBusy()) return this.idle(fl);
-    if (!(targetFl.flags & FleetFlag.AT_SEA)) return this.goPort(0, fl.homePort, fl);
+    if (!(fl.flags & FleetFlag.SCENARIO) && this.groupBusy(fl.id)) return this.idle(fl);
+    if (!(targetFl.flags & FleetFlag.AT_SEA) || targetFl.admiral === null || targetFl.id === fl.id) return this.sendFleetHome(fl);
     if (!this.leavePort(fl)) return this.idle(fl);
     if (a !== GameConst.EMPTY_SLOT) fl.mission = a;
-    fl.target = targetFl.admiral!;
+    fl.target = targetFl.admiral;
     fl.destX = targetFl.x;
     fl.destY = targetFl.y;
     fl.routeFlags = RouteFlag.NEEDS_ROUTE;
@@ -194,7 +198,10 @@ export const controlMethods = {
       if (this.heroRank) this.chaseFleet(GameConst.EMPTY_SLOT, m.heroPerson().fleet, fl);
       return;
     }
-    this.chaseFleet(GameConst.EMPTY_SLOT, m.person(fl.target).fleet, fl);
+    // 剧情暂停期间目标可能失去指挥权。不能把他的新雇主当成原追击对象。
+    const target = this.targetFleet(fl.target);
+    if (!target) return this.sendFleetHome(fl);
+    this.chaseFleet(GameConst.EMPTY_SLOT, target.id, fl);
   },
 
   // 追击对象必须仍是提督。解散后的人物可能已经在玩家船上任职。

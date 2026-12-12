@@ -467,9 +467,8 @@
   gap: 6px;
   padding: 5px 8px;
   border-radius: 10px;
-  background: rgba(14, 24, 42, 0.72);
+  background: rgba(14, 24, 42, 0.86);
   border: 1px solid rgba(196, 156, 76, 0.55);
-  backdrop-filter: blur(4px);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
   pointer-events: auto;
 }
@@ -481,9 +480,8 @@
   gap: 6px;
   padding: 6px 8px;
   border-radius: 10px;
-  background: rgba(14, 24, 42, 0.72);
+  background: rgba(14, 24, 42, 0.86);
   border: 1px solid rgba(196, 156, 76, 0.55);
-  backdrop-filter: blur(4px);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
   pointer-events: auto;
 }

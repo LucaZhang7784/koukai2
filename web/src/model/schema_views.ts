@@ -669,31 +669,93 @@ export class WorldModel {
   readonly st: StateBuffer;
   readonly globals: GlobalsView;
   readonly gaidenExt: GaidenExtView;
+  private _countries: CountryView[] = [];
+  private _heroData: HeroDataView[] = [];
+  private _persons: PersonView[] = [];
+  private _nobles: NobleView[] = [];
+  private _barmaids: BarmaidView[] = [];
+  private _fleets: FleetView[] = [];
+  private _crewSlots: CrewSlotView[] = [];
+  private _ships: ShipView[] = [];
+  private _shipTypes: ShipTypeView[] = [];
+  private _ports: PortView[] = [];
+  private _portEconomies: PortEconomyView[] = [];
+  private _regionPrices: RegionPriceView[] = [];
+  private _usedShipCaches: UsedShipCacheView[] = [];
+  private _discoveries: DiscoveryView[] = [];
+  private _items: ItemView[] = [];
   constructor(st: StateBuffer) {
     this.st = st;
     this.globals = new GlobalsView(st);
     this.gaidenExt = new GaidenExtView(st);
   }
+  clearViewCaches(): void {
+    this._countries.length = 0;
+    this._heroData.length = 0;
+    this._persons.length = 0;
+    this._nobles.length = 0;
+    this._barmaids.length = 0;
+    this._fleets.length = 0;
+    this._crewSlots.length = 0;
+    this._ships.length = 0;
+    this._shipTypes.length = 0;
+    this._ports.length = 0;
+    this._portEconomies.length = 0;
+    this._regionPrices.length = 0;
+    this._usedShipCaches.length = 0;
+    this._discoveries.length = 0;
+    this._items.length = 0;
+  }
   get records(): WorldRecords { return this.st.records; }
   get runtime(): WorldRuntime { return this.st.session.runtime; }
   get party(): PartyState { return this.st.session.party; }
   get isGaiden(): boolean { return this.st.campaign === "gaiden"; }
-  country(i: number): CountryView { return new CountryView(this.st, i); }
-  heroData(i: number): HeroDataView { return new HeroDataView(this.st, i); }
-  person(i: number): PersonView { return new PersonView(this.st, i); }
-  noble(i: number): NobleView { return new NobleView(this.st, i); }
-  barmaid(i: number): BarmaidView { return new BarmaidView(this.st, i); }
-  fleet(i: number): FleetView { return new FleetView(this.st, i); }
-  crewSlot(i: number): CrewSlotView { return new CrewSlotView(this.st, i); }
+  country(i: number): CountryView {
+    return i >= 0 && i < this.st.records.countries.length ? (this._countries[i] ??= new CountryView(this.st, i)) : new CountryView(this.st, i);
+  }
+  heroData(i: number): HeroDataView {
+    return i >= 0 && i < this.st.records.heroData.length ? (this._heroData[i] ??= new HeroDataView(this.st, i)) : new HeroDataView(this.st, i);
+  }
+  person(i: number): PersonView {
+    return i >= 0 && i < this.st.records.persons.length ? (this._persons[i] ??= new PersonView(this.st, i)) : new PersonView(this.st, i);
+  }
+  noble(i: number): NobleView {
+    return i >= 0 && i < this.st.records.nobles.length ? (this._nobles[i] ??= new NobleView(this.st, i)) : new NobleView(this.st, i);
+  }
+  barmaid(i: number): BarmaidView {
+    return i >= 0 && i < this.st.records.barmaids.length ? (this._barmaids[i] ??= new BarmaidView(this.st, i)) : new BarmaidView(this.st, i);
+  }
+  fleet(i: number): FleetView {
+    return i >= 0 && i < this.st.records.fleets.length ? (this._fleets[i] ??= new FleetView(this.st, i)) : new FleetView(this.st, i);
+  }
+  crewSlot(i: number): CrewSlotView {
+    return i >= 0 && i < this.st.records.crewSlots.length ? (this._crewSlots[i] ??= new CrewSlotView(this.st, i)) : new CrewSlotView(this.st, i);
+  }
   dockSlot(i: number): ShipSlotView { return new ShipSlotView(this.st, 701 + i); }
-  ship(i: number): ShipView { return new ShipView(this.st, i); }
-  shipType(i: number): ShipTypeView { return new ShipTypeView(this.st, i); }
-  port(i: number): PortView { return new PortView(this.st, i); }
-  portEconomy(i: number): PortEconomyView { return new PortEconomyView(this.st, i); }
-  regionPrice(i: number): RegionPriceView { return new RegionPriceView(this.st, i); }
-  usedShipCache(i: number): UsedShipCacheView { return new UsedShipCacheView(this.st, i); }
-  discovery(i: number): DiscoveryView { return new DiscoveryView(this.st, i); }
-  item(i: number): ItemView { return new ItemView(this.st, i); }
+  ship(i: number): ShipView {
+    return i >= 0 && i < this.st.records.ships.length ? (this._ships[i] ??= new ShipView(this.st, i)) : new ShipView(this.st, i);
+  }
+  shipType(i: number): ShipTypeView {
+    return i >= 0 && i < this.st.records.shipTypes.length ? (this._shipTypes[i] ??= new ShipTypeView(this.st, i)) : new ShipTypeView(this.st, i);
+  }
+  port(i: number): PortView {
+    return i >= 0 && i < this.st.records.ports.length ? (this._ports[i] ??= new PortView(this.st, i)) : new PortView(this.st, i);
+  }
+  portEconomy(i: number): PortEconomyView {
+    return i >= 0 && i < this.st.records.portEconomy.length ? (this._portEconomies[i] ??= new PortEconomyView(this.st, i)) : new PortEconomyView(this.st, i);
+  }
+  regionPrice(i: number): RegionPriceView {
+    return i >= 0 && i < this.st.records.regionPrices.length ? (this._regionPrices[i] ??= new RegionPriceView(this.st, i)) : new RegionPriceView(this.st, i);
+  }
+  usedShipCache(i: number): UsedShipCacheView {
+    return i >= 0 && i < this.st.records.usedShipCache.length ? (this._usedShipCaches[i] ??= new UsedShipCacheView(this.st, i)) : new UsedShipCacheView(this.st, i);
+  }
+  discovery(i: number): DiscoveryView {
+    return i >= 0 && i < this.st.records.discoveries.length ? (this._discoveries[i] ??= new DiscoveryView(this.st, i)) : new DiscoveryView(this.st, i);
+  }
+  item(i: number): ItemView {
+    return i >= 0 && i < this.st.records.items.length ? (this._items[i] ??= new ItemView(this.st, i)) : new ItemView(this.st, i);
+  }
   shipSlotByRef(ref: number): ShipSlotView { return new ShipSlotView(this.st, ref); }
   /** 目前主角的人物记录 */
   heroPerson(): PersonView { return this.person(this.globals.hero); }

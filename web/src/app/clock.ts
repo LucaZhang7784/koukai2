@@ -17,7 +17,7 @@ import { mainEnding } from "./endgame.ts";
 import { runGaidenEnding } from "../game/gaiden_ending.ts";
 import { completePendingStoryCrew } from "../model/story/crew.ts";
 import type { FleetView, WorldModel } from "../model/schema_views.ts";
-import { getPortEcoExtra } from "../model/world_helpers.ts";
+import { capRivalInfluence, getPortEcoExtra, WorldConst } from "../model/world_helpers.ts";
 import { getUI } from "../ports/protocol.ts";
 import type { GameState } from "../model/state.ts";
 import { warnOnce } from "../platform/warn_once.ts";
@@ -45,7 +45,13 @@ export class GameClock {
     if (this.c.noFleetAI) return;
     const ai = this.portScene.ai;
     ai.v.curFleet = k;
-    await ai.daily(this.m.fleet(k));
+    // 数个时刻一起跳过时，按逐刻行动的时刻判定各舰队的昼夜与任务。
+    await ai.daily(this.m.fleet(k), k + 1);
+  }
+
+  private async advanceFleets(start: number, end: number): Promise<void> {
+    const limit = Math.min(end, WorldConst.TOTAL_FLEETS);
+    for (let k = start; k < limit; k++) await this.fleetDaily(k);
   }
 
   // 中止标志 (月/日/时刻 >= F0)
@@ -158,8 +164,9 @@ export class GameClock {
     }
     palette.selectTimePalette(this.rt.time, false, g.weather);
     await palette.fadeToTarget();
-    this.rt.time = this.rt.time + await this.portScene.action();
-    if (this.abort()) return;
+    const elapsed = await this.portScene.action();
+    if (this.abort() || palette.ending) return;
+    this.rt.time += elapsed;
     if (this.portScene._pendingTeleportSea) {
       this.portScene._pendingTeleportSea = undefined;
       await this.portScene.enterSea({ fromPort: true });
@@ -180,16 +187,28 @@ export class GameClock {
     const m = this.m;
     const g = m.globals;
     const palette = this.c.palette!;
-    if (g.port === null && !this.c.noEvents) {
+    // 正常过夜时运行时钟还停在前一日末。等月末、年末都结清再推进起床前的舰队。
+    // 读档时运行时钟已经在存档时刻，之前的行动已经包含在存档中。
+    if (this.rt.time >= DAY_TICKS && !this.abort()) await this.advanceFleets(0, g.time);
+    this.rt.time = g.time;
+    if (g.port === null && !this.c.noEvents && g.time === 0 && !(g.dailyFlags & DailyFlag.WEATHER_APPLIED)) {
       const sc = (this.c.events ??= new StorySession(this.c));
       sc.scene = this.portScene;
-      if (await sc.check(ENV_HERO, 0xa0, m.globals.daysAtSea)) {
-        await sc.run(ENV_HERO);
-        await palette.fadeToTarget();
-      }
+      await withSaveBlocked(this.c, async () => {
+        if (await sc.check(ENV_HERO, 0xa0, g.daysAtSea)) {
+          await sc.run(ENV_HERO);
+          await palette.fadeToTarget();
+        }
+      });
+      if (palette.ending || this.abort()) return;
     }
-    // 旧档可能正处于旅馆淡出。已经就寝时跳过剩余操作，直接结算当天。
-    let t = g.dailyFlags & DailyFlag.SLEPT_AT_INN ? DAY_TICKS : g.time;
+    // 旧档可能正处于旅馆淡出。跳过剩余玩家操作，但仍要结算尚未行动的舰队。
+    let t = g.time;
+    if (g.dailyFlags & DailyFlag.SLEPT_AT_INN) {
+      this.rt.time = DAY_TICKS;
+      await this.advanceFleets(t, DAY_TICKS);
+      t = DAY_TICKS;
+    }
     while (!palette.ending) {
       this.rt.time = t;
       if (t >= DAY_TICKS) break;
@@ -200,9 +219,10 @@ export class GameClock {
         g.dailyFlags |= DailyFlag.WEATHER_APPLIED;
       }
       await this.slot();
-      if (this.abort()) return;
+      if (this.abort() || palette.ending) return;
       if (this.rt.time !== t) g.dailyFlags &= ~DailyFlag.WEATHER_APPLIED;
-      for (; t < this.rt.time; t++) if (t < DAY_TICKS - 2) await this.fleetDaily(t);
+      await this.advanceFleets(t, this.rt.time);
+      t = this.rt.time;
       if (!palette.ending && g.port === null) {
         await this.portScene.seaTick();
         if (this.abort() || palette.ending) return;
@@ -211,7 +231,6 @@ export class GameClock {
     }
     if (palette.ending) return;
     await this.dayEnd();
-    for (t = 0; t < g.time; t++) if (t < DAY_TICKS - 2) await this.fleetDaily(t);
   }
 
   // 一天结束
@@ -244,6 +263,9 @@ export class GameClock {
     for (let p = 0; p < 100; p++) {
       const port = m.port(p);
       const eco = m.portEconomy(p);
+      // 旧档可能保留了夺港前后的两份多数支持，先按当前属国消除超额。
+      const owner = port.region & PortRegion.OWNER_MASK;
+      if (owner < WorldConst.TOTAL_COUNTRIES && eco.getInfluence(owner) >= 75) capRivalInfluence(eco, owner);
       for (let i = 0; i < 6; i++) {
         const nat = port.region & PortRegion.OWNER_MASK;
         if (eco.getInfluence(i) >= 75) {

@@ -1,11 +1,10 @@
 // StagePortRenderer 各方法组共用的类型
 
 
-// renderer/stage_gl/types.ts — WebGL2 实时光影与材质引擎
+// renderer/stage_gl/types.ts — WebGL2 1-Pass 前向实时光影与材质引擎
 // 管线结构：
-//   Pass 1 (MRT G-Buffer): 2.5D 微距透视地形查表 + 无溢出 64x64 贴图采样 + 立体主角/NPC 公告板与脚底软影
-//   Pass 2 (PBR 光照与水面): 切线空间凹凸法线、屏幕空间太阳方向投影、Contact AO、动态波纹/平面水面倒影/高光闪烁、黄昏/夜窗暖灯火溢光、体积光柱与飘浮微尘粒子
-//   Pass 3 & 4 (Bloom + Tilt-Shift): 1/4 分辨率 HDR 泛光提取与双向高斯模糊 + 上下移轴景深微距虚化 + ACES 电影级色调映射
+//   1-Pass 前向渲染：按海面 / 港内地形 / 实体拆分为独立轻量 FP16 着色器，零离屏 G-Buffer 拷贝；
+//   可选后处理（仅桌面端）：1/4 分辨率 HDR Bloom + 移轴景深 + ACES 色调映射。
 
 export type StageImageSource = HTMLImageElement | ImageBitmap;
 
@@ -16,7 +15,6 @@ export interface StageSprite {
   w: number;
   h: number;
   sortY: number;
-  isHero: boolean;
 }
 
 export interface StageBuilding {
@@ -40,7 +38,6 @@ export interface StageRenderParams {
   camPxY: number;
   tilePx: number;
   timeSec: number;
-  gameTime: number;
   mode: string;
   fade: number;
   heroScreenX: number;
@@ -78,7 +75,6 @@ export interface StageRenderParams {
   worldOriginPx?: [number, number];
   stormMix?: number;
   heroMoveDir?: [number, number];
-  oceanCurrent?: [number, number];
   oceanDrift?: [number, number];
 }
 
@@ -88,13 +84,13 @@ export interface TexEntry {
   url?: string;
   w?: number;
   h?: number;
-  ver?: number;
 }
 export type ProgramField =
-  | "progTerrain"
-  | "progSprite"
-  | "progBld"
-  | "progLight"
+  | "progSea"
+  | "progPortGround"
+  | "progEntity"
+  | "progHeight"
+  | "progShadowMask"
   | "progBloomExt"
   | "progBloomBlur"
   | "progFinal";

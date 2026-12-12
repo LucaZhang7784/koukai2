@@ -59,6 +59,9 @@ export class Screen {
   _battleHudActive?: boolean;
   _duelHudActive?: boolean;
   _wideSeaCam: WideSeaCam | null = null;
+  private glCanvas: HTMLCanvasElement | null = null;
+  private glActiveThisFrame = false;
+  private screenOverlayDirty = true;
 
   constructor(canvas: HTMLCanvasElement | null = null) {
     this.raw = new Uint8Array(48);
@@ -68,7 +71,7 @@ export class Screen {
       this.dpr = typeof window !== "undefined" ? Math.min(maxDpr, Math.max(1, window.devicePixelRatio || 1)) : 1;
       canvas.width = Math.round(VIEW_W * this.dpr);
       canvas.height = Math.round(VIEW_H * this.dpr);
-      this.ctx = canvas.getContext("2d", { alpha: false });
+      this.ctx = canvas.getContext("2d", { alpha: true });
       if (this.ctx) {
         this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
         this.ctx.imageSmoothingEnabled = true;
@@ -163,6 +166,28 @@ export class Screen {
     };
   }
 
+  /** 直接将 WebGL2 渲染画布挂载到主舞台底层，省去每帧整屏 WebGL→2D 拷贝。无 DOM 容器时返回 false 回退拷贝。 */
+  presentGlCanvas(glCanvas: HTMLCanvasElement): boolean {
+    const parent = this.canvas?.parentElement;
+    if (!parent) return false;
+    if (glCanvas.parentElement !== parent) {
+      glCanvas.className = "uw2-gl-stage";
+      parent.insertBefore(glCanvas, this.canvas);
+    }
+    if (glCanvas.style.display !== "block") glCanvas.style.display = "block";
+    this.glCanvas = glCanvas;
+    this.glActiveThisFrame = true;
+    return true;
+  }
+
+  /** 在短暂等待上下文恢复期间保持上一帧已挂载的 WebGL2 画布。 */
+  keepGlCanvas(): boolean {
+    if (!this.glCanvas || !this.glCanvas.isConnected) return false;
+    if (this.glCanvas.style.display !== "block") this.glCanvas.style.display = "block";
+    this.glActiveThisFrame = true;
+    return true;
+  }
+
   present(): void {
     if (!this.ctx) return;
     const vw = this.viewW || VIEW_W, vh = this.viewH || VIEW_H;
@@ -178,7 +203,30 @@ export class Screen {
 
     if (this.wideRenderer) {
       if (this.canvas?.style) this.canvas.style.imageRendering = "auto";
+      this.glActiveThisFrame = false;
       this.wideRenderer(this.ctx, this);
+      if (this.glActiveThisFrame) {
+        this.surfaceHooks?.syncDialog(this.wideArt, this.wideDialog);
+        if (this.wideOverlays.length > 0) {
+          if (this.canvas?.style && this.canvas.style.opacity !== "") this.canvas.style.opacity = "";
+          this.ctx.clearRect(0, 0, vw, vh);
+          for (const fn of this.wideOverlays) fn(this.ctx, this);
+          this.screenOverlayDirty = true;
+        } else {
+          if (this.screenOverlayDirty) {
+            this.ctx.clearRect(0, 0, vw, vh);
+            this.screenOverlayDirty = false;
+          }
+          if (this.canvas?.style && this.canvas.style.opacity !== "0") this.canvas.style.opacity = "0";
+        }
+        this.dirty = false;
+        return;
+      }
+      if (this.canvas?.style && this.canvas.style.opacity !== "") this.canvas.style.opacity = "";
+      if (this.glCanvas && this.glCanvas.style.display !== "none") {
+        this.glCanvas.style.display = "none";
+      }
+      this.screenOverlayDirty = true;
       this.surfaceHooks?.syncDialog(this.wideArt, this.wideDialog);
       for (const fn of this.wideOverlays) fn(this.ctx, this);
       if (bright < 1) {
@@ -188,6 +236,11 @@ export class Screen {
       this.dirty = false;
       return;
     }
+    if (this.canvas?.style && this.canvas.style.opacity !== "") this.canvas.style.opacity = "";
+    if (this.glCanvas && this.glCanvas.style.display !== "none") {
+      this.glCanvas.style.display = "none";
+    }
+    this.screenOverlayDirty = true;
     this.surfaceHooks?.syncDialog(null, null);
     this.surfaceHooks?.hideAllHuds();
     if (this.canvas?.style) this.canvas.style.imageRendering = "";

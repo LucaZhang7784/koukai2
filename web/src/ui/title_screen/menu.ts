@@ -606,9 +606,15 @@ export function runDomTitleMenu(
     };
 
     const startTs = performance.now();
+    let lastDrawMs = -Infinity;
     const renderFrame = (now: number) => {
       rafId = 0;
       if (!ctx || !backdrop.isConnected || settled || backdrop.classList.contains("dimmed")) return;
+      if (now - lastDrawMs < 13.5) {
+        rafId = requestAnimationFrame(renderFrame);
+        return;
+      }
+      lastDrawMs = now;
       const t = (now - startTs) * 0.001;
       const horizonY = ch * 0.56;
       const sunX = cw * 0.72;

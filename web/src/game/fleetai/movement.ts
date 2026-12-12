@@ -25,11 +25,9 @@ export const movementMethods = {
       if (fl.ref === this.heroFleet || !(fl.flags & FleetFlag.AT_SEA)) continue;
       if (this.c.noFleets) continue;                                          // 测试: 原版 改成不处理
       if (fl.flags & FleetFlag.IN_PORT) {
-        if (this.c.rt!.time === 0) this.mission(fl);
-        if (fl.flags & FleetFlag.IN_PORT) {
-          sea.physics?.clearNpc?.(fl.ref);
-          continue;
-        }
+        // 停港任务统一由 daily 结算，航行中途跨区也只能扣一次天数。
+        sea.physics?.clearNpc?.(fl.ref);
+        continue;
       }
       if (this.land(fl.x, fl.y)) {
         sea.physics?.clearNpc?.(fl.ref);

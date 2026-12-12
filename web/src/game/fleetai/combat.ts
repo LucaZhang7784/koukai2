@@ -3,20 +3,20 @@
 import type { FleetAI } from "../fleetai.ts";
 import { FleetFlag, GameConst, ShipSlotFlag, RouteFlag } from "../../model/flags.ts";
 import type { FleetView } from "../../model/schema_views.ts";
-import { fleetShipSlot } from "../../model/world_helpers.ts";
-import { SEA_WORLD_W, SEA_WORLD_H, SEA_BUF_INNER } from "../../data/sea_map.ts";
+import { fleetShipSlot, lowerMutualRelations } from "../../model/world_helpers.ts";
+import { SEA_WORLD_W, SEA_WORLD_H } from "../../data/sea_map.ts";
 
 export const combatMethods = {
 
   // 交战 (只在时刻 0x12..0x35)
-  async fight(target: number, fl: FleetView): Promise<void> {
+  async fight(target: number, fl: FleetView, time?: number): Promise<void> {
+    const t = time ?? this.c.rt!.time;
     const m = this.m;
     const gFl = this.targetFleet(target);
     if (!gFl || gFl.id === fl.id) return this.sendFleetHome(fl);
     const pd = m.person(target);
     let a = Math.trunc(fl.strength / 10);
     const b = Math.trunc(gFl.strength / 10);
-    const t = this.c.rt!.time;
     if (t < 18 || t >= 54) return;
     const home = (): void => this.sendFleetHome(fl);
     if (this.sea.inRegion(fl.x, fl.y)) {
@@ -80,22 +80,7 @@ export const combatMethods = {
     // 任务上下文可能属于上一支舰队，战败提督也可能已离队。舰队编号始终保留所属国家。
     const bd = Math.trunc(fl.id / 10);
     const tn = Math.trunc(gFl.id / 10);
-    let cbd = null;
-    if (bd < 6) {
-      cbd = m.country(bd);
-      const d = this.rnd(2) + 2;
-      const r = cbd.getRelations(tn);
-      cbd.setRelations(tn, r - Math.min(r, d));
-    }
-    if (tn < 6) {
-      const ct = m.country(tn);
-      if (bd < 6) ct.setRelations(bd, cbd!.getRelations(tn));
-      else {
-        const d = this.rnd(2) + 2;
-        const r = ct.getRelations(bd);
-        ct.setRelations(bd, r - Math.min(r, d));
-      }
-    }
+    if (bd !== tn) lowerMutualRelations(m, bd, tn, this.rnd(2) + 2);
   },
 
   // 下一个点
@@ -125,62 +110,11 @@ export const combatMethods = {
   // 一天跳到 T (T 在区域内时停在区域边上的海面入口)
   jump(T: { x: number; y: number }, fl: FleetView): void {
     const sea = this.sea;
-    const rg = sea.region;
-    const left = ((30 * sea.item) + rg % 30) * 24;
-    const top = Math.trunc(rg / 30) * 24;
-    const q = (a: number, b: number, c: number): number => Math.trunc((a * b) / c);
-    const land = (x: number, y: number): number => this.land(x, y);
-    const tx = T.x;
-    const ty = T.y;
-    let newX: number;
-    let y2: number;
-    if (sea.inRegion(T.x, T.y)) {
-      let curX = fl.x;
-      y2 = fl.y;
-      if (Math.abs(fl.x - T.x) >= SEA_WORLD_W / 2) curX = tx > curX ? curX + SEA_WORLD_W : curX - SEA_WORLD_W;
-      if (left > curX) {
-        y2 = y2 + q(ty - y2, left - curX, tx - curX);
-        curX = left;
-        if (land(curX, y2)) {
-          y2 = top;
-          while ((top + SEA_BUF_INNER - 1) > y2 && land(curX, y2)) y2 = y2 + 1;
-        }
-      } else if (!((left + SEA_BUF_INNER) > curX)) {
-        y2 = y2 + q(ty - y2, left - curX + SEA_BUF_INNER - 2, tx - curX);
-        curX = left + SEA_BUF_INNER - 2;
-        if (land(curX, y2)) {
-          y2 = top;
-          while ((top + SEA_BUF_INNER - 1) > y2 && land(curX, y2)) y2 = y2 + 1;
-        }
-      }
-      if (y2 < top) {
-        curX = curX + q(tx - curX, top - y2, ty - y2);
-        y2 = top;
-        if (!land(curX, y2)) newX = curX;
-        else {
-          newX = left;
-          while ((left + SEA_BUF_INNER - 1) > newX && land(newX, y2)) newX = newX + 1;
-        }
-      } else if ((top + SEA_BUF_INNER) > y2) {
-        newX = curX;
-      } else {
-        curX = curX + q(tx - curX, top - y2 + SEA_BUF_INNER - 2, ty - y2);
-        y2 = top + SEA_BUF_INNER - 2;
-        if (!land(curX, y2)) newX = curX;
-        else if (sea.navFixEnabled?.()) {
-          newX = left;
-          while ((left + SEA_BUF_INNER - 1) > newX && land(newX, y2)) newX = newX + 1;
-        } else {
-          newX = left;
-          while ((left + SEA_BUF_INNER - 1) > y2 && land(newX, y2)) newX = newX + 1;   // 原版这里比较的是 y, 不是 si
-        }
-      }
-    } else {
-      newX = tx;
-      y2 = ty;
-    }
-    fl.x = (newX + SEA_WORLD_W) % SEA_WORLD_W;
-    fl.y = (y2 + SEA_WORLD_H) % SEA_WORLD_H;
+    const entry = sea.inRegion(T.x, T.y) ? sea.findRegionEntry(fl, T) : T;
+    if (!entry) return;
+    fl.x = (entry.x + SEA_WORLD_W) % SEA_WORLD_W;
+    fl.y = (entry.y + SEA_WORLD_H) % SEA_WORLD_H;
+    fl.subX = fl.subY = 0;
     if (this.sameDest(fl)) this.atDest(fl, true);
     if (this.sea.inRegion(fl.x, fl.y)) sea.route(fl.ref);
   },
@@ -199,24 +133,24 @@ export const combatMethods = {
       fl.y = pt.y;
     }
     fl.stayDays = this.rnd(8) + 8;
-    this.mission(fl);
   },
 
-  async daily(F: number | FleetView): Promise<void> {
+  async daily(F: number | FleetView, time?: number): Promise<void> {
+    const t = time ?? this.c.rt!.time;
     const m = this.m;
     const fl = this._fv(F);
-    if (!(fl.flags & FleetFlag.AT_SEA)) return;
+    if (!(fl.flags & FleetFlag.AT_SEA) || fl.ref === this.heroFleet) return;
     if (m.globals.port === null && this.sea.inRegion(fl.x, fl.y)) {
-      fl.routeFlags = fl.routeFlags | RouteFlag.TO_MIDPOINT;
+      if (fl.flags & FleetFlag.IN_PORT) this.mission(fl);
+      else fl.routeFlags |= RouteFlag.TO_MIDPOINT;
       return;
     }
-    if (fl.ref === this.heroFleet) return;
     this.retarget(fl);
-    this.decide(fl);
+    this.decide(fl, t);
     const target = this.cellTarget(fl);
     if (target !== GameConst.EMPTY_SLOT) {
       const tFl = m.fleet(m.person(target).fleet);
-      if (!this.sea.inRegion(tFl.x, tFl.y)) await this.fight(target, fl);
+      if (!this.sea.inRegion(tFl.x, tFl.y)) await this.fight(target, fl, t);
       return;
     }
     if (fl.flags & FleetFlag.IN_PORT) {

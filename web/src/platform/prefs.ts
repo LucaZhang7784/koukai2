@@ -42,6 +42,13 @@ export const DEFAULT_PREFS: Readonly<UserPrefs> = Object.freeze({
   ignoredNightlySha: "",
 });
 
+export function isMobileHandheld(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.matchMedia?.("(pointer: coarse)").matches) return true;
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  return /Android|iPhone|iPad|iPod/i.test(ua);
+}
+
 export function createDefaultPrefs(): UserPrefs {
   return { ...DEFAULT_PREFS };
 }
@@ -54,7 +61,16 @@ export function loadPrefs(): UserPrefs {
     try { return localStorage.getItem(PREFS_STORAGE_KEY); } catch { return null; }
   })();
   const raw = nativeRaw ?? lsRaw;
-  if (!raw) return out;
+  if (!raw) {
+    if (isMobileHandheld()) {
+      out.graphicsQuality = "medium";
+      out.graphicsResolution = "1.5";
+      out.graphicsShadow = "low";
+      out.graphicsAtmosphere = "low";
+      out.graphicsPostFx = "low";
+    }
+    return out;
+  }
   try {
     const parsed = JSON.parse(raw) as Partial<UserPrefs>;
     if (parsed.bgmPack === "ps1" || parsed.bgmPack === "cd30") out.bgmPack = parsed.bgmPack;

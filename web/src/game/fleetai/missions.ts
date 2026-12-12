@@ -176,7 +176,8 @@ export const missionsMethods = {
   },
 
   // 任务判断 (+29 bit6 时不做)
-  decide(fl: FleetView): void {
+  decide(fl: FleetView, time?: number): void {
+    const t = time ?? this.c.rt!.time;
     const m = this.m;
     const k = this.v.curFleet;
     const nat = Math.trunc(k / 10);
@@ -198,7 +199,7 @@ export const missionsMethods = {
         }
         if (home) this.goPort(0, fl.homePort, fl);
       } else if (b === 8 || b === 9) {
-        if (this.c.rt!.time % 12 === 0) {
+        if (t % 12 === 0) {
           for (let i = 0; i < 70; i++) {
             const gFl = m.fleet(i);
             if (!(gFl.flags & FleetFlag.AT_SEA) || gFl.ref === fl.ref || gFl.mission < 5 || gFl.mission >= 8) continue;

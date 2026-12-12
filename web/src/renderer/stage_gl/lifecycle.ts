@@ -1,7 +1,19 @@
 // renderer/stage_gl/lifecycle.ts — StagePortRenderer: GL 资源创建、上下文丢失 / 恢复与销毁
 // 这组方法由 stage_gl.ts 的 mixinMethods 挂到 StagePortRenderer.prototype 上； 方法里的 this 即 StagePortRenderer（ThisType）。
 import type { StagePortRenderer } from "../stage_gl.ts";
-import { VS_QUAD, FS_TERRAIN_GBUF, VS_SPRITE, FS_SPRITE, VS_BLD, FS_BLD, FS_SCENE_LIGHT, FS_BLOOM_EXTRACT, FS_BLOOM_BLUR, FS_FINAL } from "../stage_gl/shaders.ts";
+import {
+  VS_QUAD,
+  FS_SEA_FORWARD,
+  FS_PORT_GROUND_FORWARD,
+  VS_ENTITY,
+  FS_ENTITY_FORWARD,
+  FS_HEIGHT,
+  FS_SHADOW_MASK,
+  FS_BLOOM_EXTRACT,
+  FS_BLOOM_BLUR,
+  FS_FINAL,
+} from "../stage_gl/shaders.ts";
+import { createNoiseTex } from "./util.ts";
 
 export const lifecycleMethods = {
 
@@ -9,10 +21,14 @@ export const lifecycleMethods = {
     const gl = this.gl;
     this.uCache.clear();
     this.imgTexCache.clear();
-    this.fboGbuf = null;
-    this.texGCol = null;
-    this.texGNrm = null;
-    this.texGMat = null;
+    this.fboHeight = null;
+    this.texHeight = null;
+    this.fboShadow = null;
+    this.texShadow = null;
+    this.shW = 0;
+    this.shH = 0;
+    this.shHW = 0;
+    this.shHH = 0;
     this.fboLit = null;
     this.texLit = null;
     this.fboBloomA = null;
@@ -20,6 +36,7 @@ export const lifecycleMethods = {
     this.fboBloomB = null;
     this.texBloomB = null;
     this.texDummy = null;
+    this.texNoise = createNoiseTex(gl);
     this.vw = 0;
     this.vh = 0;
     this.mapHash = 0;
@@ -40,13 +57,14 @@ export const lifecycleMethods = {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
 
-    // 按需分帧错峰启动 7 套着色器编译，避免标题界面首帧同步编译导致掉帧卡顿
+    // 按需分帧错峰启动 8 套着色器编译，避免标题界面首帧同步编译导致掉帧卡顿
     this.pendingPrograms = [];
     this.programQueue = [
-      { field: "progTerrain", vs: VS_QUAD, fs: FS_TERRAIN_GBUF },
-      { field: "progSprite", vs: VS_SPRITE, fs: FS_SPRITE },
-      { field: "progBld", vs: VS_BLD, fs: FS_BLD },
-      { field: "progLight", vs: VS_QUAD, fs: FS_SCENE_LIGHT },
+      { field: "progSea", vs: VS_QUAD, fs: FS_SEA_FORWARD },
+      { field: "progPortGround", vs: VS_QUAD, fs: FS_PORT_GROUND_FORWARD },
+      { field: "progEntity", vs: VS_ENTITY, fs: FS_ENTITY_FORWARD },
+      { field: "progHeight", vs: VS_ENTITY, fs: FS_HEIGHT },
+      { field: "progShadowMask", vs: VS_QUAD, fs: FS_SHADOW_MASK },
       { field: "progBloomExt", vs: VS_QUAD, fs: FS_BLOOM_EXTRACT },
       { field: "progBloomBlur", vs: VS_QUAD, fs: FS_BLOOM_BLUR },
       { field: "progFinal", vs: VS_QUAD, fs: FS_FINAL },
@@ -68,8 +86,6 @@ export const lifecycleMethods = {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   },
 
   handleContextLost(): void {
@@ -77,9 +93,14 @@ export const lifecycleMethods = {
     this.lostSinceForegroundMs = (typeof document === "undefined" || !document.hidden) ? performance.now() : 0;
     this.pendingPrograms = [];
     this.programQueue = [];
-    this.texGCol = null;
-    this.texGNrm = null;
-    this.texGMat = null;
+    this.fboHeight = null;
+    this.texHeight = null;
+    this.fboShadow = null;
+    this.texShadow = null;
+    this.shW = 0;
+    this.shH = 0;
+    this.shHW = 0;
+    this.shHH = 0;
     this.fboLit = null;
     this.texLit = null;
     this.fboBloomA = null;
@@ -87,6 +108,7 @@ export const lifecycleMethods = {
     this.fboBloomB = null;
     this.texBloomB = null;
     this.texDummy = null;
+    this.texNoise = null;
     this.vw = 0;
     this.vh = 0;
     this.mapHash = 0;
@@ -145,10 +167,10 @@ export const lifecycleMethods = {
       try {
         this.releaseAllTextures();
         const gl = this.gl;
-        if (this.texGCol) gl.deleteTexture(this.texGCol);
-        if (this.texGNrm) gl.deleteTexture(this.texGNrm);
-        if (this.texGMat) gl.deleteTexture(this.texGMat);
-        if (this.fboGbuf) gl.deleteFramebuffer(this.fboGbuf);
+        if (this.texHeight) gl.deleteTexture(this.texHeight);
+        if (this.fboHeight) gl.deleteFramebuffer(this.fboHeight);
+        if (this.texShadow) gl.deleteTexture(this.texShadow);
+        if (this.fboShadow) gl.deleteFramebuffer(this.fboShadow);
         if (this.texLit) gl.deleteTexture(this.texLit);
         if (this.fboLit) gl.deleteFramebuffer(this.fboLit);
         if (this.texBloomA) gl.deleteTexture(this.texBloomA);
@@ -158,6 +180,7 @@ export const lifecycleMethods = {
         if (this.texMap) gl.deleteTexture(this.texMap);
         if (this.texGroundMap) gl.deleteTexture(this.texGroundMap);
         if (this.texDummy) { gl.deleteTexture(this.texDummy); this.texDummy = null; }
+        if (this.texNoise) { gl.deleteTexture(this.texNoise); this.texNoise = null; }
         if (this.spriteVbo) gl.deleteBuffer(this.spriteVbo);
         if (this.vao) gl.deleteVertexArray(this.vao);
         if (this.spriteVao) gl.deleteVertexArray(this.spriteVao);

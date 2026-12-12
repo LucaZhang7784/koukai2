@@ -3,7 +3,7 @@
 import type { NavalBattle } from "../battle.ts";
 import { MessageId } from "../../text/message_ids.ts";
 import { FleetFlag, GameConst, ShipSlotFlag, PersonFleet, PersonFace, TreatyFlag, Portrait, WorkFlag, Supply, EndingCode } from "../../model/flags.ts";
-import { appendTradeLog, collectAvailableCaptains, inventoryItems, findFreeShipRecords, findShipRecord, fleetByRef, fleetShipSlot, getCountryExtra, getFleetOfficer, heroShipSlot, shipSlotByRef } from "../../model/world_helpers.ts";
+import { appendTradeLog, collectAvailableCaptains, inventoryItems, findFreeShipRecords, findShipRecord, fleetByRef, fleetShipSlot, getCountryExtra, getFleetOfficer, heroShipSlot, lowerMutualRelations, shipSlotByRef } from "../../model/world_helpers.ts";
 import { getWorkState } from "../../model/story/business.ts";
 import type { PrintfArg } from "../../text/printf.ts";
 import type { BattleCaptureShipOpts } from "./types.ts";
@@ -222,10 +222,7 @@ export const resultMethods = {
     const hero = m.globals.hero, H = m.heroPerson();
     const O = m.person(this.combat.fleet(1).admiralId === hero ? this.combat.fleet(2).admiralId : this.combat.fleet(1).admiralId);
     const hn = H.face & PersonFace.NATION_MASK, on = Math.floor(O.fleet / 10);
-    const NH = m.country(hn), NO = m.country(on);
-    const x = Math.min(this.rnd(5) + 3, NH.getRelations(on));
-    NH.setRelations(on, NH.getRelations(on) - x);
-    NO.setRelations(hn, NH.getRelations(on));
+    lowerMutualRelations(m, hn, on, this.rnd(5) + 3);
     const D = m.heroInfo();
     let s: number, w: number;
     switch (this.classify()) {

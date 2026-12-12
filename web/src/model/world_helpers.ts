@@ -27,6 +27,33 @@ export const WorldConst = {
   TOTAL_SHIPS: 40,
 } as const;
 
+/** 夺港后保留新属国的支持度，其余国家按原比例分享剩余额度。逐项扣除份额和分母，避免取整丢失。 */
+export function capRivalInfluence(eco: PortEconomyView, owner: number): void {
+  const own = eco.getInfluence(owner);
+  let room = 100 - own;
+  let total = 0;
+  for (let i = 0; i < WorldConst.TOTAL_COUNTRIES; i++) if (i !== owner) total += eco.getInfluence(i);
+  if (total <= room) return;
+  for (let i = 0; i < WorldConst.TOTAL_COUNTRIES && total > 0; i++) {
+    if (i === owner) continue;
+    const before = eco.getInfluence(i);
+    const retained = Math.round(before * room / total);
+    eco.setInfluence(i, retained);
+    room -= retained;
+    total -= before;
+  }
+}
+
+/** 海盗也参与双边外交，同国交战只影响个人声望。旧档数值不对称时，交战不能让任何一方更友好。 */
+export function lowerMutualRelations(m: WorldModel, a: number, b: number, loss: number): void {
+  if (a === b) return;
+  const first = m.country(a), second = m.country(b);
+  const before = Math.min(100, first.getRelations(b), second.getRelations(a));
+  const after = Math.max(0, before - loss);
+  first.setRelations(b, after);
+  second.setRelations(a, after);
+}
+
 /** 舰队内第 slot 艘船的船位视图 (0..9) */
 export function fleetShipSlot(fleet: FleetView, slot: number): ShipSlotView {
   return fleet.shipSlot(slot);

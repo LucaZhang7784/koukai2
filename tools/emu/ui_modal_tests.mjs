@@ -32,6 +32,7 @@ export { calcLandWaterMatchFood } from "../../web/src/ui/sea_modal.ts";
 export { Land } from "../../web/src/scenes/land.ts";
 export { GameRuntime } from "../../web/src/platform/runtime.ts";
 export { syncDomWorldHud } from "../../web/src/ui/world_hud.ts";
+export { PortMove } from "../../web/src/scenes/portmove.ts";
 export { bindInput } from "../../web/src/app/input.ts";
 export { runDomShipyardWorkbench } from "../../web/src/ui/buildings/shipyard.ts";
 export { runDomWharfWorkbench } from "../../web/src/ui/buildings/wharf.ts";
@@ -76,6 +77,8 @@ export { pickCrewSpeaker, setHeroMoney, setPartySalaryUnit, fleetShipSlot, heroF
 export { GameConst, ShipSlotFlag, SkillFlag } from "../../web/src/model/flags.ts";
 export { playUw2Ending } from "../../web/src/ui/ending_player/uw2.ts";
 export { playGaidenEnding } from "../../web/src/ui/ending_player.ts";
+export { applyGraphicsQuality, getGraphicsQualityProfile, applyGraphicsPresetToPrefs } from "../../web/src/platform/graphics_quality.ts";
+export { Screen } from "../../web/src/renderer/screen.ts";
 `,
   "utf8",
 );
@@ -2953,6 +2956,129 @@ await test("playUw2Ending & playGaidenEnding mount cinema overlay, switch BGM, a
       globalThis.fetch = origFetch;
     }
   });
+});
+
+await test("Graphics quality profile presets and settings modal work without renderer toggle", async () => {
+  const low = M.getGraphicsQualityProfile("low");
+  assert.equal(low.maxCanvasDpr, 1);
+  assert.equal(low.simpleWater, true);
+  assert.equal(low.shadowLevel, 0);
+  assert.equal(low.atmosphereLevel, 0);
+  const med = M.getGraphicsQualityProfile("medium");
+  assert.equal(med.maxCanvasDpr, 1.5);
+  assert.equal(med.simpleWater, false);
+  assert.equal(med.shadowLevel, 1);
+  assert.equal(med.atmosphereLevel, 1);
+  const high = M.getGraphicsQualityProfile("high");
+  assert.equal(high.maxCanvasDpr, 2);
+  assert.equal(high.simpleWater, false);
+  assert.equal(high.shadowLevel, 2);
+  assert.equal(high.atmosphereLevel, 2);
+
+  await withFakeDom(async ({ fakeBody, findAll }) => {
+    const prefs = M.createDefaultPrefs();
+    const ctx = { prefs, scr: { refreshSize() {}, dirty: false } };
+    const p = M.runDomSettings(ctx);
+    assert.equal(findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "2D 轻量").length, 0, "does not render 2D 轻量 option");
+    assert.equal(findAll(fakeBody, el => el.textContent === "渲染引擎").length, 0, "does not render 渲染引擎 setting");
+
+    const closeBtn = findAll(fakeBody, el => el.tagName === "BUTTON" && /关闭|确定/.test(el.textContent))[0];
+    closeBtn.click();
+    await p;
+    M.applyGraphicsQuality(M.createDefaultPrefs());
+  });
+});
+
+await test("Screen.presentGlCanvas mounts glCanvas below #screen, clears 2D layer once, and hides on 2D fallback", async () => {
+  await withFakeDom(async ({ fakeDoc }) => {
+    const stage = fakeDoc.createElement("div");
+    const screenCanvas = fakeDoc.createElement("canvas");
+    const glCanvas = fakeDoc.createElement("canvas");
+    let clears = 0;
+    let overlayDraws = 0;
+    const ctx2d = {
+      setTransform() {},
+      clearRect() { clears++; },
+      fillRect() {},
+      fillStyle: "#000",
+    };
+    screenCanvas.getContext = () => ctx2d;
+    stage.appendChild(screenCanvas);
+
+    const scr = new M.Screen(screenCanvas);
+    scr.raw.fill(15);
+    let mode = "gl";
+    scr.wideRenderer = () => {
+      if (mode === "gl") scr.presentGlCanvas(glCanvas);
+    };
+
+    scr.present();
+    assert.equal(glCanvas.parentElement, stage, "mounts glCanvas into stage");
+    assert.equal(stage.children[0], glCanvas, "places glCanvas before #screen");
+    assert.equal(glCanvas.style.display, "block");
+    assert.equal(clears, 1, "clears #screen once on first GL frame");
+
+    scr.present();
+    assert.equal(clears, 1, "skips redundant clearRect on subsequent clean GL frames");
+
+    scr.wideOverlays.push(() => { overlayDraws++; });
+    scr.present();
+    assert.equal(clears, 2);
+    assert.equal(overlayDraws, 1);
+
+    scr.wideOverlays.length = 0;
+    mode = "2d";
+    scr.present();
+    assert.equal(glCanvas.style.display, "none", "hides glCanvas when switching back to 2D renderer");
+  });
+});
+
+await test("PortMove.reachableMask handles walls, guards, and open-door blocking identically to per-building BFS", async () => {
+  const blocked = new Uint8Array(96 * 96);
+  // Wall off row y=20 except passing through open door 1 at (12, 20), plus guard near door 2 at (18, 12)
+  for (let x = 0; x < 96; x++) blocked[21 * 96 + x] = 1;
+  blocked[21 * 96 + 12] = 0;
+  const entrances = [
+    [10, 10], // 0: direct open area (open)
+    [12, 20], // 1: open door sitting in choke point — itself reachable, but cannot traverse through it!
+    [18, 12], // 2: blocked by standing guard at (19, 12)
+    [12, 22], // 3: behind open door 1 choke point — unreachable because door 1 is open
+    [0, 0],   // 4: absent
+    [25, 10], // 5: closed door, reachable
+  ];
+  const openSet = new Set([0, 1]);
+  const npcs = [
+    { x: 0xffff, y: 0xffff, d: 0 },
+    { x: 0xffff, y: 0xffff, d: 0 },
+    { x: 0xffff, y: 0xffff, d: 0 },
+    { x: 0xffff, y: 0xffff, d: 0 },
+    { x: 19, y: 12, d: 2 }, // guard next to entrance 2
+    { x: 0xffff, y: 0xffff, d: 0 },
+    { x: 0xffff, y: 0xffff, d: 0 },
+    { x: 0xffff, y: 0xffff, d: 0 },
+  ];
+  const fakePort = {
+    vx: 2,
+    vy: 2,
+    hx: 8,
+    hy: 8,
+    night: () => false,
+    entrance: k => entrances[k] ?? [0, 0],
+    isOpen: k => openSet.has(k),
+    blockedAt: idx => blocked[idx] !== 0,
+    npc: b => npcs[b],
+  };
+
+  const mask = M.PortMove.reachableMask(fakePort);
+  assert.equal(Boolean(mask & (1 << 0)), true, "building 0 reachable (hero standing at it)");
+  assert.equal(Boolean(mask & (1 << 1)), true, "open door 1 itself is reachable");
+  assert.equal(Boolean(mask & (1 << 2)), false, "building 2 blocked by adjacent guard");
+  assert.equal(Boolean(mask & (1 << 3)), false, "building 3 behind open door 1 is unreachable");
+  assert.equal(Boolean(mask & (1 << 4)), false, "absent building 4 is unreachable");
+  assert.equal(Boolean(mask & (1 << 5)), true, "closed building 5 is reachable");
+  for (let k = 0; k < 12; k++) {
+    assert.equal(M.PortMove.reachable(fakePort, k), (mask & (1 << k)) !== 0, `reachable(k=${k}) matches mask`);
+  }
 });
 
 console.log(`[ui_modal_tests] passed=${passed} failed=${failed}`);

@@ -1,7 +1,6 @@
 // renderer/world/port.ts — 港口宽屏渲染
 import { ItemFlag } from "../../model/flags.ts";
 import { VIEW_W, VIEW_H } from "../../platform/view.ts";
-import { getGraphicsQualityProfile } from "../../platform/graphics_quality.ts";
 import type { Screen } from "../screen.ts";
 import type { PortScene } from "../../scenes/port.ts";
 import { getSharedStageRenderer } from "../stage_gl.ts";
@@ -58,6 +57,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   const endRow = Math.min(P_MAP_W - 1, Math.floor((camPxY + vh - 1) / TILE));
 
   // 收集角色清单 (先计算平滑位置以便 WebGL2 与 2D 两条路径复用)
+  const SHADOW_CULL_PAD = 48;
   const visibleSprites: StageSprite[] = [];
   if (!portScene.night()) {
     for (let i = 0; i < 8; i++) {
@@ -71,11 +71,11 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const [nx, ny] = evalGridTween(nTw);
       const sx = Math.round(nx * TILE) - camPxX;
       const sy = Math.round(ny * TILE) - camPxY;
-      if (sx < -64 || sx > vw || sy < -64 || sy > vh) continue;
+      if (sx < -64 - SHADOW_CULL_PAD || sx > vw + SHADOW_CULL_PAD || sy < -64 - SHADOW_CULL_PAD || sy > vh + SHADOW_CULL_PAD) continue;
       const anim = i >= 4 ? (portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1)) : (((n.x + n.y) & 1) === 0 ? 1 : 0);
       const localIdx = i >= 4 ? (n.d + 12) * 2 + anim : ((i & 1) * 4 + n.d + 4) * 2 + anim;
       const globalIdx = 48 + Math.max(0, Math.min(23, localIdx - 8));
-      visibleSprites.push({ spriteIdx: globalIdx, xPx: sx, yPx: sy, w: TILE * 2, h: TILE * 2, sortY: sy + TILE * 2, isHero: false });
+      visibleSprites.push({ spriteIdx: globalIdx, xPx: sx, yPx: sy, w: TILE * 2, h: TILE * 2, sortY: sy + TILE * 2 });
     }
   } else {
     portSmoothBox.v.npcs.fill(undefined);
@@ -98,14 +98,14 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   const hxPx = Math.round(visHeroX * TILE) - camPxX;
   const hyPx = Math.round(visHeroY * TILE) - camPxY;
   if (!portScene._hideHeroSprite) {
-    visibleSprites.push({ spriteIdx: heroSpriteIdx, xPx: hxPx, yPx: hyPx, w: TILE * 2, h: TILE * 2, sortY: hyPx + TILE * 2, isHero: true });
+    visibleSprites.push({ spriteIdx: heroSpriteIdx, xPx: hxPx, yPx: hyPx, w: TILE * 2, h: TILE * 2, sortY: hyPx + TILE * 2 });
   }
   if (Array.isArray(portScene._extraCutsceneSprites)) {
     for (const ex of portScene._extraCutsceneSprites) {
       const exPx = Math.round(ex.wx * TILE) - camPxX;
       const eyPx = Math.round(ex.wy * TILE) - camPxY;
-      if (exPx < -64 || exPx > vw || eyPx < -64 || eyPx > vh) continue;
-      visibleSprites.push({ spriteIdx: ex.spriteIdx, xPx: exPx, yPx: eyPx, w: TILE * 2, h: TILE * 2, sortY: eyPx + TILE * 2, isHero: false });
+      if (exPx < -64 - SHADOW_CULL_PAD || exPx > vw + SHADOW_CULL_PAD || eyPx < -64 - SHADOW_CULL_PAD || eyPx > vh + SHADOW_CULL_PAD) continue;
+      visibleSprites.push({ spriteIdx: ex.spriteIdx, xPx: exPx, yPx: eyPx, w: TILE * 2, h: TILE * 2, sortY: eyPx + TILE * 2 });
     }
   }
 
@@ -135,7 +135,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const by = b.y * TILE - camPxY;
       const bw = b.w * TILE;
       const bh = b.h * TILE;
-      if (bx + bw <= 0 || bx >= vw || by + bh <= 0 || by >= vh) continue;
+      if (bx + bw <= -SHADOW_CULL_PAD || bx >= vw + SHADOW_CULL_PAD || by + bh <= -SHADOW_CULL_PAD || by >= vh + SHADOW_CULL_PAD) continue;
       visibleBuildings.push({
         xPx: bx,
         yPx: by,
@@ -160,7 +160,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const shPx = sw;
       const sx = Math.round(sh.x * TILE - sw * 0.5 - camPxX);
       const sy = Math.round(sh.y * TILE - shPx * 0.90 - camPxY);
-      if (sx + sw <= 0 || sx >= vw || sy + shPx <= 0 || sy >= vh) continue;
+      if (sx + sw <= -SHADOW_CULL_PAD || sx >= vw + SHADOW_CULL_PAD || sy + shPx <= -SHADOW_CULL_PAD || sy >= vh + SHADOW_CULL_PAD) continue;
       const col = sh.spriteIdx % scols;
       const row = Math.floor(sh.spriteIdx / scols);
       visiblePortShips.push({
@@ -183,7 +183,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const ph = pw;
       const px = Math.round(pr.x * TILE - pw * 0.5 - camPxX);
       const py = Math.round(pr.y * TILE - ph * 0.95 - camPxY);
-      if (px + pw <= 0 || px >= vw || py + ph <= 0 || py >= vh) continue;
+      if (px + pw <= -SHADOW_CULL_PAD || px >= vw + SHADOW_CULL_PAD || py + ph <= -SHADOW_CULL_PAD || py >= vh + SHADOW_CULL_PAD) continue;
       const item: StageBuilding = {
         xPx: px,
         yPx: py,
@@ -241,14 +241,13 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       chNrmS.ready
     ) {
       const { mode, fade } = calcFadeFactor(scr, portMode);
-      const q = getGraphicsQualityProfile();
       const baseRw = scr?.canvas?.width || vw;
       const baseRh = scr?.canvas?.height || vh;
       const glOut = glLive.render({
         vw,
         vh,
-        rw: Math.max(1, Math.round(baseRw * q.stageScale)),
-        rh: Math.max(1, Math.round(baseRh * q.stageScale)),
+        rw: baseRw,
+        rh: baseRh,
         mapBytes,
         mapW: P_MAP_W,
         mapH: P_MAP_W,
@@ -256,7 +255,6 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
         camPxY,
         tilePx: TILE,
         timeSec: tNow * 0.001,
-        gameTime: portScene.time ?? portScene.m?.globals?.time ?? 30,
         mode,
         fade,
         heroScreenX: hxPx + TILE,
@@ -315,9 +313,11 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
           ...(useGlPortShips ? [portShipsAlbS, portShipsNrmS] : []),
           ...(useGlPortProps ? [propsAlbS, propsNrmS] : []),
         ]);
-        ctx.imageSmoothingEnabled = glOut.width !== baseRw || glOut.height !== baseRh;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(glOut, 0, 0, glOut.width, glOut.height, 0, 0, vw, vh);
+        if (!scr?.presentGlCanvas?.(glOut)) {
+          ctx.imageSmoothingEnabled = glOut.width !== baseRw || glOut.height !== baseRh;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(glOut, 0, 0, glOut.width, glOut.height, 0, 0, vw, vh);
+        }
         if (!scr?._skipHud) drawFloatingHud(portScene, false);
         return;
       }
@@ -329,6 +329,8 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       if (lastPortIdBox.v !== portId || lastPortWBox.v !== vw || lastPortHBox.v !== vh) {
         ctx.fillStyle = "#081424";
         ctx.fillRect(0, 0, vw, vh);
+      } else {
+        scr?.keepGlCanvas?.();
       }
       if (!scr?._skipHud) drawFloatingHud(portScene, false);
       return;

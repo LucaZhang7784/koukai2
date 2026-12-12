@@ -54,6 +54,9 @@
     eq("bank deposit limit capped by 1M", U.calcDepositLimit(9990, 50, 50000), 950);
     eq("bank canTakeLoan rank 0 at q=0", U.canTakeLoan(0, 0), true);
     eq("bank canTakeLoan rank 0 at q=-10", U.canTakeLoan(0, -10), false);
+    eq("bank permits the last coin of credit", U.canTakeLoan(0, -10, 1), true);
+    eq("bank permits 100 remaining even when encoded as a full remainder", U.canTakeLoan(0, -10, 100), true);
+    eq("bank rejects exact limit with a full remainder", U.canTakeLoan(0, -11, 100), false);
     eq("bank loan limit rank 2 bal -500", U.calcLoanLimit(2, -500), 40500);
   }
 

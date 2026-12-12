@@ -93,8 +93,6 @@ export class Buildings {
   mate = 0;
   worship = 0;
   mosque = 0;
-  tradeSlot = 0;
-  captainSwapSlot: number | null = null;
   deliveryCaptain = 0;
   fleetShipCount = 0;
   captainLimit = 0;
@@ -104,7 +102,6 @@ export class Buildings {
   tvA = 0;
   girl = 0;
   aef0 = 0;
-  deliverySlot = 0;
 
   constructor(scene: BuildingsSceneHost) {
     this.p = scene;

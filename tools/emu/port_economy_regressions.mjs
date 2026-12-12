@@ -19,6 +19,56 @@ export async function testPortEconomy({ M, test, withFakeDom, createBuildingHarn
     await check({ ...h, cs, flag, cls, tab, button, read, visit, close, reload });
   }));
 
+  await bench("bank: a partial repayment restores the last coins of credit across reload", async ({ b, m, button, visit, close, reload }) => {
+    const bank = new M.Bank(b);
+    m.heroInfo().rank = 0;
+    b.money = 5000;
+    bank.store(-1000, "loan");
+    for (const amount of [1, 99, 100]) {
+      const before = bank.money;
+      bank.store(bank.bal + amount, "repay");
+      bank.money -= amount;
+      await reload();
+      const v = await visit(8);
+      button("贷款").click();
+      button("全部")?.click();
+      button("确认贷款")?.click();
+      assert.deepEqual([bank.money, bank.bal], [before, -1000], "available credit " + amount);
+      assert.equal(button("确认贷款"), undefined);
+      await close(v);
+    }
+  });
+
+  await bench("bank: withdraw all respects the exact cash limit", async ({ b, button, visit, close, reload }) => {
+    const bank = new M.Bank(b);
+    for (const space of [1, 99, 100, 250]) {
+      bank.money = M.GameConst.MAX_CASH - space;
+      bank.store(5000);
+      const v = await visit(8);
+      button("提款").click();
+      button("全部")?.click();
+      button("确认提款")?.click();
+      await close(v);
+      await reload();
+      assert.deepEqual([bank.money, bank.bal], [M.GameConst.MAX_CASH, 5000 - space]);
+    }
+  });
+
+  for (const [action, initial, changed] of [["存款", 0, 999990], ["提款", 5000, 200], ["还款", -5000, -200]]) {
+    await bench("bank: changed balance before confirmation of " + action, async ({ b, button, visit, close }) => {
+      const bank = new M.Bank(b);
+      bank.money = 10000;
+      bank.store(initial, initial < 0 ? "loan" : "normal");
+      const v = await visit(8);
+      button(action).click();
+      button("全部").click();
+      bank.store(changed, changed < 0 ? "repay" : "normal");
+      button("确认" + action).click();
+      assert.deepEqual([bank.money, bank.bal], [10000, changed]);
+      await close(v);
+    });
+  }
+
   await bench("changing supplies preserves partial barrels and persists the actual load", async ({ b, m, cs, cls, visit, close, reload }) => {
     m.party.waterRation = 50; m.party.foodRation = 50;
     cs.water = 59; cs.food = 57;

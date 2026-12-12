@@ -8,7 +8,10 @@ import { cleanText } from "../../text/text_util.ts";
 import type { ArtRegistry } from "../../data/art_registry.ts";
 import type { ShipTypeView } from "../../model/schema_views.ts";
 import type { Buildings } from "../../scenes/buildings.ts";
+import { shipyardFunds } from "../../scenes/shipyard.ts";
 import { capMsg } from "./shared.ts";
+
+export const SHIPYARD_CASH_LIMIT = "结算后现金将超过上限，请先存款。";
 
 export interface ShipyardDesignState {
   crew: number;
@@ -149,7 +152,7 @@ export function mountNegotiateAndNameBox(opts: {
     state.customShipName = opts.defaultName;
     state.lastNameKey = opts.priceKey;
   }
-  const avail = (b.money + (opts.tradeInSlot >= 0 ? Math.trunc(b.shipPrice(opts.tradeInSlot) / 2) : 0)) | 0;
+  const avail = shipyardFunds(b, opts.tradeInSlot);
   const maxOffer = Math.max(0, Math.min(avail, opts.listPrice));
   if (state.lastPriceKey !== opts.priceKey) {
     state.offerPrice = maxOffer;
@@ -184,6 +187,9 @@ export function mountNegotiateAndNameBox(opts: {
   pInfo.style.color = "var(--uw2-ink)";
 
   const tryCommit = (offer: number) => {
+    if (avail !== shipyardFunds(b, opts.tradeInSlot)) {
+      opts.onNotice("现金或折抵价已变化，请重新确认。"); opts.onRender(); return;
+    }
     if (offer < floor) {
       if (!rng.random(5)) {
         m.globals.dailyFlags |= DailyFlag.SHIPYARD_ANGRY;
@@ -195,6 +201,7 @@ export function mountNegotiateAndNameBox(opts: {
       return;
     }
     if (avail < offer) { opts.onNotice(capMsg(c, 0xef)); opts.onRender(); return; }
+    if (avail - offer > GameConst.MAX_CASH) { opts.onNotice(SHIPYARD_CASH_LIMIT); opts.onRender(); return; }
     opts.onCommit(offer, avail, nameInp.value);
   };
 

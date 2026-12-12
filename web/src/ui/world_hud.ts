@@ -30,10 +30,25 @@ let lastTlKey = "";
 let lastStatusKey = "";
 let lastTrKey = "";
 let lastPmKey = "";
+let lastPmReachScene: any = null;
+let lastPmReachKey = "";
+let lastPmReachMask = 0;
 let lastBlKey = "";
 let lastBlToolsKey = "";
 let lastSeaCtxKey = "";
 let lastSeaBarKey = "";
+let lastSeaTileScene: any = null;
+let lastSeaTileKey = "";
+let cachedDockPid: number | null = null;
+let cachedDockName = "";
+let cachedLandInfo: { landed: boolean; count: number; discoveryName: string } = { landed: false, count: 0, discoveryName: "" };
+let cachedCanDel = false;
+let lastSeaOrdScene: any = null;
+let lastSeaOrdKey = "";
+let cachedOrdSum: { nearFleets: number; isNight: boolean } = { nearFleets: 0, isNight: false };
+let lastBlToolsSurveyKey = "";
+let cachedCanWorldMap = false;
+let cachedSurveyItem: { itemId: number; name: string } | null = null;
 let currentSys: any = null;
 let currentScene: any = null;
 
@@ -522,45 +537,64 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
 
     // 港内建筑一键直达（4×3 固定宫格占位 + 专属图标，保持肌肉记忆位置不变）
     if (PortMove.enabled(c) && scene.entrances) {
-      const items: { k: number; present: boolean; open: boolean; ok: boolean }[] = [];
-      let anyPresent = false;
+      let presentMask = 0;
+      let openMask = 0;
       for (let k = 0; k < 12; k++) {
-        const present = PortMove.present(scene, k);
-        if (present) anyPresent = true;
-        items.push({ k, present, open: present && !!scene.isOpen?.(k), ok: present && PortMove.reachable(scene, k) });
+        if (!PortMove.present(scene, k)) continue;
+        presentMask |= 1 << k;
+        if (scene.isOpen?.(k)) openMask |= 1 << k;
       }
-      const pmKey = `${m.isGaiden ? "G" : "U"}|${P}|${rt.time}|${scene.hx},${scene.hy},${scene.vx},${scene.vy}|` + items.map(x => `${x.present ? 1 : 0}${x.open ? 1 : 0}${x.ok ? 1 : 0}`).join(",");
-      pmEl.style.display = anyPresent ? "grid" : "none";
+      let guardKey = "N";
+      if (!scene.night?.()) {
+        const gParts: string[] = [];
+        for (let b = 4; b < 8; b++) {
+          const n = scene.npc?.(b);
+          if (n && n.d === 2) gParts.push(`${n.x},${n.y}`);
+        }
+        guardKey = gParts.join(";");
+      }
+      const pmReachKey = `${m.isGaiden ? "G" : "U"}|${P}|${presentMask}|${openMask}|${scene.hx},${scene.hy},${scene.vx},${scene.vy}|${guardKey}`;
+      if (scene !== lastPmReachScene || pmReachKey !== lastPmReachKey) {
+        lastPmReachScene = scene;
+        lastPmReachKey = pmReachKey;
+        lastPmReachMask = presentMask ? PortMove.reachableMask(scene) : 0;
+      }
+      const reachMask = lastPmReachMask;
+      const pmKey = `${m.isGaiden ? "G" : "U"}|${P}|${presentMask}|${openMask}|${reachMask}`;
+      pmEl.style.display = presentMask ? "grid" : "none";
       pmEl.style.gridTemplateColumns = "";
       pmEl.style.gap = "";
       if (pmKey !== lastPmKey) {
         lastPmKey = pmKey;
         pmEl.innerHTML = "";
-        for (const it of items) {
+        for (let k = 0; k < 12; k++) {
+          const present = (presentMask & (1 << k)) !== 0;
+          const open = (openMask & (1 << k)) !== 0;
+          const ok = (reachMask & (1 << k)) !== 0;
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = it.present
-            ? `uw2-pm-btn ${it.open ? "open" : "closed"}`
+          btn.className = present
+            ? `uw2-pm-btn ${open ? "open" : "closed"}`
             : "uw2-pm-btn absent";
-          btn.disabled = !it.present || !it.ok;
+          btn.disabled = !present || !ok;
           const bldLabel =
-            it.k === 7 && m.isGaiden
+            k === 7 && m.isGaiden
               ? P === 4
                 ? "海盗总部"
                 : P === 8
                   ? "贝尔蒂家"
-                  : BLD_NAMES[it.k]
-              : BLD_NAMES[it.k] || "";
-          btn.title = it.present ? bldLabel : `${bldLabel}（本港无此设施）`;
-          btn.innerHTML = `${it.present ? `<span class="uw2-pm-dot"></span>` : ""}${BLD_ICONS[it.k] || ""}<span class="uw2-pm-lbl">${bldLabel}</span>`;
+                  : BLD_NAMES[k]
+              : BLD_NAMES[k] || "";
+          btn.title = present ? bldLabel : `${bldLabel}（本港无此设施）`;
+          btn.innerHTML = `${present ? `<span class="uw2-pm-dot"></span>` : ""}${BLD_ICONS[k] || ""}<span class="uw2-pm-lbl">${bldLabel}</span>`;
           btn.addEventListener("pointerdown", e => e.stopPropagation());
           btn.addEventListener("mousedown", e => e.stopPropagation());
-          if (it.present) {
+          if (present) {
             btn.addEventListener("click", e => {
               e.stopPropagation();
               if (isWorldInputLocked()) return;
               if (!currentScene || currentScene.c?.scr?.wideDialog) return;
-              currentScene.pmTarget = it.k;
+              currentScene.pmTarget = k;
             });
           }
           pmEl.appendChild(btn);
@@ -570,6 +604,8 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
       pmEl.style.display = "none";
     }
   } else {
+    lastPmReachScene = null;
+    lastPmReachKey = "";
     const { windDir, windStr, curDir, curStr, daysAtSea: days } = getSeaEnv(m);
     const fl = fleetByRef(m, scene.fleet);
     const headDir = fl.dir;
@@ -679,8 +715,14 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
 
   // 3b. 左下快捷工具（航海图 + 海上背包测位）
   if (blToolsEl) {
-    const canWorldMap = Boolean(getWorkState(m).exploreTotal);
-    const surveyItem = atSea && cm?.findBestSurveyItem ? cm.findBestSurveyItem() : null;
+    const invKey = `${atSea ? 1 : 0}|${m.globals.port ?? -1}|${m.party.inventory.join(",")}|${m.globals.daysAtSea}`;
+    if (invKey !== lastBlToolsSurveyKey) {
+      lastBlToolsSurveyKey = invKey;
+      cachedCanWorldMap = Boolean(getWorkState(m).exploreTotal);
+      cachedSurveyItem = atSea && cm?.findBestSurveyItem ? cm.findBestSurveyItem() : null;
+    }
+    const canWorldMap = cachedCanWorldMap;
+    const surveyItem = cachedSurveyItem;
     const blToolsKey = `${atSea ? 1 : 0}|${canWorldMap ? 1 : 0}|${surveyItem ? `${surveyItem.itemId}:${surveyItem.name}` : ""}`;
     if (blToolsKey !== lastBlToolsKey) {
       lastBlToolsKey = blToolsKey;
@@ -732,6 +774,10 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
   };
   if (seaCtxEl && seaBarEl) {
     if (!atSea) {
+      lastSeaTileScene = null;
+      lastSeaTileKey = "";
+      lastSeaOrdScene = null;
+      lastSeaOrdKey = "";
       if (lastSeaCtxKey !== "PORT") {
         lastSeaCtxKey = "PORT";
         seaCtxEl.style.display = "none";
@@ -743,12 +789,30 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
         seaBarEl.replaceChildren();
       }
     } else {
-      const dockPid: number | null = scene.nearbyDockPort?.() ?? null;
-      const dockName = dockPid !== null ? cleanText(m.port(dockPid).name) : "";
-      const landInfo = scene.nearbyLandInfo?.() ?? { landed: false, count: 0, discoveryName: "" };
+      const fl = fleetByRef(m, scene.fleet);
+      const hasSeaInterp = Boolean(scene._seaInterp);
+      const seaTileKey = `${fl.x}|${fl.y}|${m.globals.seaFlags}|${m.globals.seaFlags2}|${m.globals.time}|${m.globals.weather}`;
+      if (!hasSeaInterp || scene !== lastSeaTileScene || seaTileKey !== lastSeaTileKey) {
+        lastSeaTileScene = hasSeaInterp ? scene : null;
+        lastSeaTileKey = seaTileKey;
+        cachedDockPid = scene.nearbyDockPort?.() ?? null;
+        cachedDockName = cachedDockPid !== null ? cleanText(m.port(cachedDockPid).name) : "";
+        cachedLandInfo = scene.nearbyLandInfo?.() ?? { landed: false, count: 0, discoveryName: "" };
+        cachedCanDel = Boolean(scene.canDelegate?.());
+      }
+      const ordBucket = Math.floor((scene._seaInterp?.seq ?? 0) / 3);
+      const seaOrdKey = `${fl.x}|${fl.y}|${m.globals.time}|${ordBucket}`;
+      if (!hasSeaInterp || scene !== lastSeaOrdScene || seaOrdKey !== lastSeaOrdKey) {
+        lastSeaOrdScene = hasSeaInterp ? scene : null;
+        lastSeaOrdKey = seaOrdKey;
+        cachedOrdSum = cm?.orderSummary ? cm.orderSummary() : { nearFleets: 0, isNight: false };
+      }
+      const dockPid = cachedDockPid;
+      const dockName = cachedDockName;
+      const landInfo = cachedLandInfo;
       const isStopped = Boolean(m.globals.seaFlags2 & SeaFlag2.STOPPED);
-      const canDel = Boolean(scene.canDelegate?.());
-      const ordSum = cm?.orderSummary ? cm.orderSummary() : { nearFleets: 0, isNight: false };
+      const canDel = cachedCanDel;
+      const ordSum = cachedOrdSum;
 
       const seaCtxKey = `D${dockPid ?? -1}:${dockName}|L${landInfo.landed ? "E" : landInfo.count}:${landInfo.discoveryName}`;
       if (seaCtxKey !== lastSeaCtxKey) {

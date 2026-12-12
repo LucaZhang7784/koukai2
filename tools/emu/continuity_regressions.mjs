@@ -4,6 +4,7 @@ import { buildSync } from "esbuild";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { testCalendar } from "./calendar_regressions.mjs";
 
 const sources = [
   "model/state", "model/flags", "model/world_helpers", "model/story/crew", "platform/sys", "platform/prefs",
@@ -23,6 +24,7 @@ const mod = { exports: {} };
 new Function("module", code)(mod);
 const M = mod.exports;
 const base = "web/assets";
+const presetFiles = fs.readdirSync(base + "/presets").filter(name => /_c\d+\.json$/.test(name)).sort();
 const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
 globalThis.fetch = async url => {
   const file = String(url).replace(/^\.\/assets\//, base + "/");
@@ -106,7 +108,7 @@ async function story(a, env, building) {
 }
 
 await test("各开局首船由主角接管，出港后的载重与港内一致", () => {
-  for (const file of fs.readdirSync(base + "/presets").filter(name => /_c\d+\.json$/.test(name))) {
+  for (const file of presetFiles) {
     const a = session(file.slice(0, -5)), b = a.sea.b;
     const slots = b.fleetSlots();
     if (!slots.length) {
@@ -305,37 +307,7 @@ await test("外传资源加载失败保留本篇与当前日期，重试会重�
   }
 });
 
-await test("旅馆淡出不能覆盖完整存档，跨天后保留自选起床时间，港内不增加出海天数", async () => {
-  const { sea, g, c, clock } = session();
-  g.time = c.rt.time = 40;
-  g.daysAtSea = 7;
-  const last = await snapshot(c);
-  c.palette.fadeBlack = () => assert.equal(M.saveEmergencyAutoSnapshot(c), false);
-  sea.action = async () => {
-    await sea.b.innSleep(3);
-    assert.equal(M.canCaptureSave(c), false);
-    return 2;
-  };
-  await clock.day();
-  assert.deepEqual(M.parseSaveJson(mirror).autoSave, last);
-  assert.equal(g.daysAtSea, 7);
-  assert.equal(g.time, 9);
-  c.rt.day++;
-  c.rt.time = g.time;
-  assert.equal((await restore(await snapshot(c))).c.rt.time, 9);
-  sea.teleportToSeaNear(118, 358);
-  assert.equal(g.daysAtSea, 0);
-});
-
-await test("旧档已在旅馆就寝时直接结算到次日，不再额外行动", async () => {
-  const { sea, g, c, clock } = session();
-  g.time = c.rt.time = 40;
-  g.dailyFlags |= M.DailyFlag.SLEPT_AT_INN;
-  sea.action = () => assert.fail("已就寝不应再请求一次港内操作");
-  await clock.day();
-  assert.equal(g.time, 24);
-  assert.equal(g.dailyFlags, 0);
-});
+await testCalendar({ M, session, depart, snapshot, restore, readAuto: () => M.parseSaveJson(mirror).autoSave, noop, presetFiles });
 
 await test("暴风雨结算后的手动和自动存档不会在同一时刻再次扣耐久", async () => {
   const a = session();
@@ -467,6 +439,21 @@ await test("奥托换船按编队船位分配独立记录，保留船长和港�
   assert.equal(b.m.ship(2).name, "在建船");
 });
 
+await test("鲸群撞击只减半耐久，濒危船重读后仍能参战", async () => {
+  const a = session();
+  await depart(a);
+  extraShip(a);
+  a.ship(1).durability = 5;
+  for (const expected of [2, 1, 1]) {
+    assert.equal(a.sea.seaEventFn(8), 1);
+    assert.equal(a.ship(1).durability, expected);
+    assert.equal(a.F.strength, M.fleetStrength(a.F));
+  }
+  const b = await restore(await snapshot(a.c));
+  assert.deepEqual(b.sea.b.fleetSlots(), [0, 1]);
+  assert.equal(b.ship(1).durability, 1);
+});
+
 await test("海上遇难后清空货舱、释放个人记录并重算战力，船长仍在队", async () => {
   const a = session();
   await depart(a);
@@ -554,7 +541,7 @@ await test("月末对手追级最多升到 100，能力只成长实际获得的�
 });
 
 await test("载入预设时按现役船耐久补齐各国舰队的战力，保留已设定的值", () => {
-  for (const file of fs.readdirSync(base + "/presets").filter(name => /_c\d+\.json$/.test(name))) {
+  for (const file of presetFiles) {
     const { m } = session(file.slice(0, -5));
     for (let id = 0; id < M.WorldConst.TOTAL_FLEETS; id++) {
       const f = m.fleet(id);
@@ -587,9 +574,15 @@ await test("原提督已在酒馆加入我方，追兵不得把玩家当作普�
   assert.equal(ai.hasHeroEncounterCooldown(pursuer), false);
   c.rt.time = 22; ai.v.curFleet = pursuer.id;
   const before = a.ship(0).durability;
-  for (const action of ["contact", "cellTarget", "retarget", "fight"]) {
+  for (const action of ["contact", "cellTarget", "retarget", "fight", "resume"]) {
     pursuer.mission = 5; pursuer.target = target; pursuer.x = F.x; pursuer.y = F.y;
     if (action === "fight") await ai.fight(target, pursuer);
+    else if (action === "resume") {
+      ai.v.curFleet = 70;
+      pursuer.flags |= M.FleetFlag.SCENARIO;
+      ai.resume(pursuer.ref);
+      assert.equal(pursuer.target, pursuer.homePort);
+    }
     else if (action === "retarget") ai.retarget(pursuer);
     else assert.equal(ai[action](pursuer), M.GameConst.EMPTY_SLOT);
     assert.equal(pursuer.mission, 0);
@@ -944,56 +937,6 @@ await test("海图点选港口也会绕行，不能只按直线追踪隔岸的�
   await voyage(38, 35, false, 600, true);
   await voyage(14, 103, false, 1500, true);
 });
-
-if (process.argv.includes("--years")) {
-  const presets = ["uw2_h0", "uw2_h1", "uw2_h2", "uw2_h3", "uw2_h4", "uw2_h5", "gaiden_h0", "gaiden_h1"];
-  for (const [index, hero] of presets.entries()) {
-    await test(hero + " 连续三年在港，逐日核对提督归属、舰队战力、等级和外交关系", async () => {
-      const { c, m, g, sea, clock, F } = session(hero + "_c01");
-      c.sys.rng = new M.Rng(42 + index);
-      c.noFleetAI = c.noFleets = false;
-      assert.notEqual(g.port, null);
-      await sea.enter({ immediate: true });
-      // 仅替代玩家操作和画面刷新。交给主循环推进日期、每日舰队行动、月底和年底结算。
-      sea.action = async () => 1;
-      sea.redraw = noop;
-      const start = { ...c.rt }, day = clock.day.bind(clock);
-      let days = 0;
-      clock.day = async () => {
-        const { year, month, day: date } = c.rt;
-        const tag = hero + " day " + days;
-        const party = new Set([g.hero, ...M.partyMembers(m)]);
-        for (let i = 0; i < M.WorldConst.TOTAL_FLEETS; i++) {
-          const f = m.fleet(i);
-          if (!(f.flags & M.FleetFlag.AT_SEA)) continue;
-          const where = tag + " fleet " + i;
-          assert.notEqual(f.admiral, null, where);
-          assert.equal(m.person(f.admiral).fleet, i, where);
-          assert.equal(party.has(f.admiral), i === F.id, where);
-          assert.equal(f.strength, M.fleetStrength(f), where);
-        }
-        for (let i = 0; i < M.WorldConst.TOTAL_PERSONS; i++) {
-          const p = m.person(i);
-          if (party.has(i)) assert.equal(p.fleet, F.id, tag);
-          else if (p.fleet < M.WorldConst.TOTAL_FLEETS) assert.equal(m.fleet(p.fleet).admiral, i, tag);
-          assert.ok(p.navLevel <= 100 && p.battleLevel <= 100, tag);
-        }
-        for (let i = 0; i < M.WorldConst.TOTAL_COUNTRIES; i++) {
-          assert.equal(m.country(i).getRelations(i), 100, tag);
-          for (let j = 0; j < i; j++) assert.equal(m.country(i).getRelations(j), m.country(j).getRelations(i), tag);
-        }
-        if (year === start.year + 3 && month === start.month && date === start.day) {
-          c.palette.ending = M.EndingCode.QUIT_TO_TITLE;
-          return;
-        }
-        assert.ok(++days <= 1096, tag);
-        await day();
-      };
-      await clock.mainLoop();
-      assert.equal(days, 1095);
-    });
-  }
-}
 
 if (process.argv.includes("--routes")) {
   await test("全海图每个斜向窄口双向斜切，船身不压岸、跳格或在重建船位时漂移", () => {

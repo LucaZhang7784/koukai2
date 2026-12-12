@@ -124,8 +124,51 @@ export const routingMethods = {
   },
 
   inRegion(x: number, y: number): 0 | 1 {
+    // 靠港后地图已切成港内布局。上一片海域的坐标不能继续参与舰队寻路。
+    if (this.port !== null) return 0;
     const dx = x - (this.item * SEA_PAGE_W + this.bufOriginX), dy = y - this.bufOriginY;
     return dx >= 0 && dx < SEA_BUF_INNER && dy >= 0 && dy < SEA_BUF_INNER ? 1 : 0;
+  },
+
+  // 区域外舰队切换到逐刻航行时，从目的地或码头反向找能容纳整船的边缘水格。
+  findRegionEntry(F: FleetView, target: SeaPointRef): SeaPointRef | null {
+    const size = SEA_BUF_INNER, last = size - 2;
+    const left = this.item * SEA_PAGE_W + this.bufOriginX, top = this.bufOriginY;
+    const tx = target.x - left, ty = target.y - top;
+    const fx = tx + this.wrapDeltaX(target.x, F.x), fy = F.y - top;
+    const wx = Math.min(last, tx), wy = Math.min(last, ty);
+    const cross = (a: number, b: number): number =>
+      a < 0 ? -a / (b - a) : a > last ? (a - last) / (a - b) : 0;
+    const fraction = Math.max(cross(fx, wx), cross(fy, wy));
+    const px = Math.round(fx + (wx - fx) * fraction);
+    const py = Math.round(fy + (wy - fy) * fraction);
+    if (!this.landAt(left + px, top + py) && this.lineClearInRegion(px, py, tx, ty)) {
+      return { x: left + px, y: top + py };
+    }
+
+    const blocked = new Uint8Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      blocked[y * size + x] = this.landAt(left + x, top + y);
+    }
+    const starts: number[] = [];
+    if (!blocked[ty * size + tx]) starts.push(ty * size + tx);
+    else for (const { dx, dy } of DOCK_OFFSETS) {
+      const x = tx + dx, y = ty + dy;
+      if (x >= 0 && x < size && y >= 0 && y < size && !blocked[y * size + x]) starts.push(y * size + x);
+    }
+    // blocked 已按整船占地计算，搜索时无需再向右下扩一格。
+    const { q } = reachableWater(blocked, starts, true);
+    let best: SeaPointRef | null = null, distance = Infinity;
+    for (const n of q) {
+      const x = n % size, y = Math.floor(n / size);
+      if (x > last || y > last || (x !== 0 && x !== last && y !== 0 && y !== last)) continue;
+      const d = (x - px) ** 2 + (y - py) ** 2;
+      if (d < distance) {
+        best = { x: left + x, y: top + y };
+        distance = d;
+      }
+    }
+    return best;
   },
 
   advanceRegionStep(F: FleetView, W: SeaPointRef): 0 | 1 {

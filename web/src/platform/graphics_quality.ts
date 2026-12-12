@@ -1,11 +1,12 @@
 // platform/graphics_quality.ts — 画面质量预设与分项渲染管线参数
-import type {
-  GraphicsAtmospherePref,
-  GraphicsPostFxPref,
-  GraphicsQualityPref,
-  GraphicsResolutionPref,
-  GraphicsShadowPref,
-  UserPrefs,
+import {
+  isMobileHandheld,
+  type GraphicsAtmospherePref,
+  type GraphicsPostFxPref,
+  type GraphicsQualityPref,
+  type GraphicsResolutionPref,
+  type GraphicsShadowPref,
+  type UserPrefs,
 } from "./prefs.ts";
 
 export interface GraphicsOption<T extends string> {
@@ -82,19 +83,19 @@ export interface GraphicsQualityProfile {
   postFx: GraphicsPostFxPref;
   /** 主画布与过场画布最大 DPR 上限 */
   maxCanvasDpr: number;
-  /** WebGL2 渲染目标相对画布物理像素的缩放倍率 */
-  stageScale: number;
-  /** Pass 2 阴影与接触 AO 档位（0=关，1=8步轻量投影无AO，2=22步完整软影+AO） */
+  /** 海面/地形是否跳过程序化 FBM 并改用零噪声轻量波浪 */
+  simpleWater: boolean;
+  /** 阴影与接触 AO 档位（0=关，1=轻量投影无AO，2=完整软影+AO） */
   shadowLevel: 0 | 1 | 2;
-  /** Pass 2 大气与光效档位（0=关，1=窗灯溢光+海面云影，2=全开含体积光束与浮尘） */
+  /** 大气与光效档位（0=关，1=窗灯溢光+海面云影，2=全开含体积光束与浮尘） */
   atmosphereLevel: 0 | 1 | 2;
-  /** Pass 3 HDR Bloom 双向模糊轮数（0=跳过 Pass 3） */
+  /** HDR Bloom 双向模糊轮数（0=跳过后处理） */
   bloomPasses: number;
-  /** Pass 4 HDR Bloom 混合强度 */
+  /** HDR Bloom 混合强度 */
   bloomStrength: number;
-  /** Pass 4 移轴景深强度倍率（0=关闭 9-tap 景深模糊） */
+  /** 移轴景深强度倍率（0=关闭景深模糊） */
   dofScale: number;
-  /** Pass 4 四周暗角强度（0=关闭暗角） */
+  /** 四周暗角强度（0=关闭暗角） */
   vignetteStrength: number;
 }
 
@@ -119,7 +120,7 @@ const ATMOSPHERE_LEVEL: Record<GraphicsAtmospherePref, 0 | 1 | 2> = {
 const POSTFX_PARAMS: Record<GraphicsPostFxPref, { bloomPasses: number; bloomStrength: number; dofScale: number; vignetteStrength: number }> = {
   off: { bloomPasses: 0, bloomStrength: 0, dofScale: 0, vignetteStrength: 0 },
   low: { bloomPasses: 1, bloomStrength: 0.24, dofScale: 0.45, vignetteStrength: 0.22 },
-  high: { bloomPasses: 2, bloomStrength: 0.38, dofScale: 1, vignetteStrength: 0.42 },
+  high: { bloomPasses: 1, bloomStrength: 0.38, dofScale: 1, vignetteStrength: 0.42 },
 };
 
 export function normalizeGraphicsQuality(v: unknown): GraphicsQualityPref {
@@ -179,6 +180,7 @@ function buildProfile(prefs?: Partial<UserPrefs> | null): Readonly<GraphicsQuali
     graphicsPostFx: postFx,
   });
   const pf = POSTFX_PARAMS[postFx];
+  const mobile = isMobileHandheld();
   return Object.freeze({
     quality,
     resolution,
@@ -186,12 +188,12 @@ function buildProfile(prefs?: Partial<UserPrefs> | null): Readonly<GraphicsQuali
     atmosphere,
     postFx,
     maxCanvasDpr: RES_DPR[resolution],
-    stageScale: 1,
+    simpleWater: quality === "low" || (shadow === "off" && atmosphere === "off"),
     shadowLevel: SHADOW_LEVEL[shadow],
     atmosphereLevel: ATMOSPHERE_LEVEL[atmosphere],
-    bloomPasses: pf.bloomPasses,
-    bloomStrength: pf.bloomStrength,
-    dofScale: pf.dofScale,
+    bloomPasses: mobile ? 0 : pf.bloomPasses,
+    bloomStrength: mobile ? 0 : pf.bloomStrength,
+    dofScale: mobile ? 0 : pf.dofScale,
     vignetteStrength: pf.vignetteStrength,
   });
 }

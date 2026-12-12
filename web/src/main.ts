@@ -294,11 +294,24 @@ const uw2Save = {
 };
 (globalThis as unknown as { UW2Save: typeof uw2Save }).UW2Save = uw2Save;
 
-// 原生 60fps 呈现循环 (同帧先唤醒逻辑步进再呈现画面，消除插值锯齿；主标题全屏 DOM 覆盖期间暂停底层像素重绘以节省 GPU/CPU)
+// 原生 60fps 呈现循环 (同帧先唤醒逻辑步进再呈现画面，消除插值锯齿；60Hz 屏不丢帧、90/120Hz+ 高刷屏锁 60fps、弹窗覆盖与主标题期间停绘底层像素)
 sys._frameDriverActive = true;
-function presentFrame(): void {
-  if (ctx.keepAlive?.canPresentFrame && document.body.dataset.uw2TitleActive !== "1") scr.present();
+let lastPresentMs = -Infinity;
+let lastRafMs = 0;
+let rafAvgDt = 16.67;
+function presentFrame(now: number): void {
   requestAnimationFrame(frame);
+  if (ctx.keepAlive?.canPresentFrame && document.body.dataset.uw2TitleActive !== "1") {
+    const modalOpen = document.body.dataset.uw2Modal === "open";
+    const minInterval = sys.timeScale === 0 ? 50 : rafAvgDt > 13.5 ? 0 : 14.5;
+    if ((!modalOpen && (minInterval === 0 || now - lastPresentMs >= minInterval)) || scr.dirty) {
+      try {
+        scr.present();
+      } finally {
+        lastPresentMs = now;
+      }
+    }
+  }
 }
 function frame(ts: number): void {
   if (!ctx.keepAlive?.canPresentFrame) {
@@ -306,15 +319,20 @@ function frame(ts: number): void {
     return;
   }
   const now = typeof ts === "number" && Number.isFinite(ts) ? ts : performance.now();
+  if (lastRafMs > 0) {
+    const dt = now - lastRafMs;
+    if (dt > 2 && dt < 40) rafAvgDt = rafAvgDt * 0.9 + dt * 0.1;
+  }
+  lastRafMs = now;
   const woke = sys.advanceFrame(now);
   if (!woke) {
-    presentFrame();
+    presentFrame(now);
     return;
   }
   let hops = 0;
   const settleThenPresent = (): void => {
     if (sys._frameWaiters.length > 0 || ++hops >= 256) {
-      presentFrame();
+      presentFrame(now);
     } else {
       Promise.resolve().then(settleThenPresent);
     }
