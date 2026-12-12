@@ -1630,9 +1630,7 @@
                   "predicate": {"compare": "eq", "left": {"variableValue": "offerPort"}, "right": {"variableValue": "contractOriginPort"}},
                   "then": [
                     {"op": "assign", "to": {"variable": "local.commonTradeRegion2"}, "expression": {"property": {"collection": "portEconomy", "index": {"variableValue": "contractOriginPort"}, "property": "priceRegion"}}},
-                    {"op": "random", "range": 6, "result": "local.commonRandomChoice"},
-                    {"op": "assign", "to": {"variable": "local.commonRegionalBuyGoodsSlot"}, "expression": {"selection": {"collection": "regionPrices", "index": {"variableValue": "local.commonTradeRegion2"}, "property": "buyGoods[0]", "memberIndex": {"arithmetic": "add", "left": 0, "right": {"variableValue": "local.commonRandomChoice"}}}}},
-                    {"op": "assign", "to": {"variable": "contractSubject"}, "expression": {"property": {"collection": "regionPrices", "index": {"entityIndex": {"entity": {"variableValue": "local.commonRegionalBuyGoodsSlot"}, "collection": "regionPrices"}}, "property": "buyGoods[0]", "memberIndex": {"arrayMember": {"entity": {"variableValue": "local.commonRegionalBuyGoodsSlot"}, "collection": "regionPrices", "property": "buyGoods[0]"}}}}},
+                    {"op": "choose_regional_trade_good", "region": {"variableValue": "local.commonTradeRegion2"}, "selectionResult": "local.commonRandomChoice", "goodsResult": "contractSubject"},
                     {"op": "random", "range": 10, "result": "contractQuantity"},
                     {"op": "assign", "to": {"variable": "contractQuantity"}, "expression": {"arithmetic": "mul", "left": {"variableValue": "contractQuantity"}, "right": 10}},
                     {"op": "assign", "to": {"variable": "contractQuantity"}, "expression": {"arithmetic": "add", "left": {"variableValue": "contractQuantity"}, "right": 50}},
@@ -1741,8 +1739,8 @@
                       "op": "if",
                       "predicate": {"compare": "eq", "left": {"flag": "chapter.cargoDelivered"}, "right": 1},
                       "then": [
+                        {"op": "pay_commission", "amount": {"variableValue": "contractReward"}},
                         {"op": "say", "win": 0, "text": "谢谢。\n这是给你的报酬。", "wait": true},
-                        {"op": "money_add", "amount": {"variableValue": "contractReward"}},
                         {"op": "assign", "to": {"variable": "local.commonGlobalsHero2"}, "expression": {"property": {"collection": "globals", "index": 0, "property": "hero"}}},
                         {"op": "assign", "to": {"variable": "local.commonTradeFame"}, "expression": {"property": {"collection": "heroData", "index": {"variableValue": "local.commonGlobalsHero2"}, "property": "tradeFame"}}},
                         {"op": "assign", "to": {"variable": "local.commonTradeFame"}, "expression": {"arithmetic": "add", "left": {"variableValue": "local.commonTradeFame"}, "right": {"variableValue": "contractFameReward"}}},
@@ -1953,7 +1951,7 @@
                     },
                     {
                       "op": "if",
-                      "predicate": {"compare": "ge", "left": {"variableValue": "purchaseAdvance"}, "right": 16},
+                      "predicate": {"compare": "ge", "left": {"variableValue": "purchaseAdvance"}, "right": 10000},
                       "then": [
                         {"op": "assign", "to": {"variable": "purchaseAdvance"}, "expression": 10000}
                       ]
@@ -1972,8 +1970,9 @@
                         {"op": "next_chapter"}
                       ],
                       "else": [
+                        {"op": "assign", "to": {"flag": "chapter.cargoDelivered"}, "expression": 0},
+                        {"op": "pay_commission", "amount": {"variableValue": "purchaseAdvance"}},
                         {"op": "say", "win": 0, "text": "好，这是订金。\n拜托你了。", "wait": true},
-                        {"op": "money_add", "amount": {"variableValue": "purchaseAdvance"}},
                         {"op": "assign", "to": {"variable": "contractDeadline"}, "expression": {"system": "year"}},
                         {"op": "assign", "to": {"variable": "contractDeadline"}, "expression": {"arithmetic": "mul", "left": {"variableValue": "contractDeadline"}, "right": 12}},
                         {"op": "assign", "to": {"variable": "local.commonCurrentMonth"}, "expression": {"system": "month"}},
@@ -2019,7 +2018,6 @@
                         {"op": "assign", "to": {"variable": "local.commonUnloadedCargoQuantity"}, "expression": 0},
                         {"op": "cargo_unload", "goods": {"variableValue": "contractSubject"}, "amount": "local.commonUnloadedCargoQuantity"},
                         {"op": "assign", "to": {"variable": "local.commonUnloadedCargoQuantity2"}, "expression": {"variableValue": "contractQuantity"}},
-                        {"op": "cargo_unload", "goods": {"variableValue": "contractSubject"}, "amount": "local.commonUnloadedCargoQuantity2"},
                         {"op": "assign", "to": {"variable": "local.commonGoodsName"}, "expression": {"goodsName": {"collection": "goodsPointer", "index": {"variableValue": "contractSubject"}, "property": "name"}}},
                         {"op": "assign", "to": {"variable": "local.commonTradeRegion"}, "expression": {"variableValue": "contractDeadline"}},
                         {"op": "assign", "to": {"variable": "local.commonComputedAmount2"}, "expression": {"arithmetic": "sub", "left": {"variableValue": "local.commonTradeRegion"}, "right": {"variableValue": "contractCheckDate"}}},
@@ -2027,8 +2025,9 @@
                           "op": "if",
                           "predicate": {"compare": "ge", "left": {"variableValue": "local.commonUnloadedCargoQuantity"}, "right": {"variableValue": "contractQuantity"}},
                           "then": [
+                            {"op": "pay_commission", "amount": {"variableValue": "contractReward"}},
+                            {"op": "cargo_unload", "goods": {"variableValue": "contractSubject"}, "amount": "local.commonUnloadedCargoQuantity2"},
                             {"op": "say", "win": 0, "text": "多谢。\n这是给你的报酬。", "wait": true},
-                            {"op": "money_add", "amount": {"variableValue": "contractReward"}},
                             {"op": "assign", "to": {"variable": "local.commonGlobalsHero2"}, "expression": {"property": {"collection": "globals", "index": 0, "property": "hero"}}},
                             {"op": "assign", "to": {"variable": "local.commonTradeFame"}, "expression": {"property": {"collection": "heroData", "index": {"variableValue": "local.commonGlobalsHero2"}, "property": "tradeFame"}}},
                             {"op": "assign", "to": {"variable": "local.commonTradeFame"}, "expression": {"arithmetic": "add", "left": {"variableValue": "local.commonTradeFame"}, "right": {"variableValue": "contractFameReward"}}},
@@ -2067,6 +2066,7 @@
                                 }
                               ],
                               "else": [
+                                {"op": "cargo_unload", "goods": {"variableValue": "contractSubject"}, "amount": "local.commonUnloadedCargoQuantity2"},
                                 {"op": "assign", "to": {"variable": "contractQuantity"}, "expression": {"arithmetic": "sub", "left": {"variableValue": "contractQuantity"}, "right": {"variableValue": "local.commonUnloadedCargoQuantity"}}},
                                 {"op": "say", "win": 0, "text": "多谢。\n但还不足{{value:contractQuantity}}。\n只有{{value:local.commonComputedAmount2}}天了。", "wait": true}
                               ]
@@ -2124,8 +2124,8 @@
                       "op": "if",
                       "predicate": {"compare": "eq", "left": {"flag": "chapter.completedOnTime"}, "right": 1},
                       "then": [
+                        {"op": "pay_commission", "amount": {"variableValue": "contractReward"}},
                         {"op": "say", "win": 0, "text": "多谢。\n这是酬金。", "wait": true},
-                        {"op": "money_add", "amount": {"variableValue": "contractReward"}},
                         {"op": "assign", "to": {"variable": "local.commonGlobalsHero2"}, "expression": {"property": {"collection": "globals", "index": 0, "property": "hero"}}},
                         {"op": "assign", "to": {"variable": "local.commonTradeFame"}, "expression": {"property": {"collection": "heroData", "index": {"variableValue": "local.commonGlobalsHero2"}, "property": "tradeFame"}}},
                         {"op": "assign", "to": {"variable": "local.commonTradeFame"}, "expression": {"arithmetic": "add", "left": {"variableValue": "local.commonTradeFame"}, "right": {"variableValue": "contractFameReward"}}},
@@ -2144,9 +2144,8 @@
                           "op": "if",
                           "predicate": {"compare": "eq", "left": {"flag": "chapter.completedLate"}, "right": 1},
                           "then": [
+                            {"op": "pay_commission", "amount": {"arithmetic": "div", "left": {"variableValue": "contractReward"}, "right": 2}},
                             {"op": "say", "win": 0, "text": "信是送来了，但太晚了。\n酬金只给一半。", "wait": true},
-                            {"op": "assign", "to": {"variable": "contractReward"}, "expression": {"arithmetic": "div", "left": {"variableValue": "contractReward"}, "right": 2}},
-                            {"op": "money_add", "amount": {"variableValue": "contractReward"}},
                             {"op": "next_chapter"}
                           ],
                           "else": [
@@ -2322,14 +2321,13 @@
                           "op": "if",
                           "predicate": {"compare": "eq", "left": {"flag": "chapter.completedLate"}, "right": 1},
                           "then": [
+                            {"op": "pay_commission", "amount": {"arithmetic": "div", "left": {"variableValue": "contractReward"}, "right": 2}},
                             {"op": "say", "win": 0, "text": "终于剿除了海盗，但是超过了预定的期限，报酬只给一半。", "wait": true},
-                            {"op": "assign", "to": {"variable": "contractReward"}, "expression": {"arithmetic": "div", "left": {"variableValue": "contractReward"}, "right": 2}},
-                            {"op": "money_add", "amount": {"variableValue": "contractReward"}},
                             {"op": "next_chapter"}
                           ],
                           "else": [
+                            {"op": "pay_commission", "amount": {"variableValue": "contractReward"}},
                             {"op": "say", "win": 0, "text": "啊，你的努力没有白费，把海盗的气焰打下去了，你真厉害。\n给，这是报酬。", "wait": true},
-                            {"op": "money_add", "amount": {"variableValue": "contractReward"}},
                             {"op": "assign", "to": {"variable": "local.commonGlobalsHero2"}, "expression": {"property": {"collection": "globals", "index": 0, "property": "hero"}}},
                             {"op": "assign", "to": {"variable": "local.commonPirateFame"}, "expression": {"property": {"collection": "heroData", "index": {"variableValue": "local.commonGlobalsHero2"}, "property": "pirateFame"}}},
                             {"op": "assign", "to": {"variable": "local.commonPirateFame"}, "expression": {"arithmetic": "add", "left": {"variableValue": "local.commonPirateFame"}, "right": {"variableValue": "contractFameReward"}}},
@@ -2418,62 +2416,14 @@
           "handlers": {
             "h_8": {
               "steps": [
+                {"op": "choose_debtor", "difficulty": {"variableValue": "contractDifficulty"}, "result": "contractDestination"},
                 {
-                  "op": "loop",
-                  "body": [
-                    {"op": "random", "range": 41, "result": "contractDestination"},
-                    {"op": "assign", "to": {"variable": "contractDestination"}, "expression": {"arithmetic": "add", "left": {"variableValue": "contractDestination"}, "right": 79}},
-                    {"op": "assign", "to": {"variable": "local.commonPersonStayPort"}, "expression": {"property": {"collection": "persons", "index": {"variableValue": "contractDestination"}, "property": "stayPort"}}},
-                    {
-                      "op": "if",
-                      "predicate": {"compare": "eq", "left": {"variableValue": "local.commonPersonStayPort"}, "right": 255},
-                      "then": [
-                        {"op": "continue"}
-                      ],
-                      "else": [
-                        {
-                          "op": "block",
-                          "label": "L_48",
-                          "body": [
-                            {
-                              "op": "if",
-                              "predicate": {"compare": "eq", "left": {"variableValue": "contractDifficulty"}, "right": 0},
-                              "then": [
-                                {
-                                  "op": "if",
-                                  "predicate": {"compare": "ge", "left": {"variableValue": "local.commonPersonStayPort"}, "right": 42},
-                                  "then": [
-                                    {"op": "continue"}
-                                  ],
-                                  "else": [
-                                    {"op": "exit", "target": "L_48"}
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "op": "if",
-                          "predicate": {"compare": "ge", "left": {"variableValue": "contractDifficulty"}, "right": 1},
-                          "then": [
-                            {
-                              "op": "if",
-                              "predicate": {"compare": "le", "left": {"variableValue": "local.commonPersonStayPort"}, "right": 41},
-                              "then": [
-                                {"op": "continue"}
-                              ],
-                              "else": [
-                                {"op": "break"}
-                              ]
-                            }
-                          ],
-                          "else": [
-                            {"op": "break"}
-                          ]
-                        }
-                      ]
-                    }
+                  "op": "if",
+                  "predicate": {"compare": "eq", "left": {"variableValue": "contractDestination"}, "right": 255},
+                  "then": [
+                    {"op": "say", "win": 0, "text": "暂时找不到可追讨的债务人。这份委托就此取消，不影响你的声望。", "wait": true},
+                    {"op": "next_chapter"},
+                    {"op": "stop"}
                   ]
                 },
                 {
@@ -4823,13 +4773,9 @@
                                 }
                               ],
                               "else": [
-                                {"op": "say", "win": 1, "text": "找到了{{name:local.commonItemName}}呀！\n辛苦啦！\n授予你爵位并给你10个金块。", "wait": true, "portrait": {"variableValue": "royalSpeakerPortrait"}},
+                                {"op": "pay_commission", "amount": 100000},
                                 {"op": "assign", "to": {"property": {"collection": "party", "index": 0, "property": "inventory[0]", "memberIndex": {"arrayMember": {"entity": {"variableValue": "local.commonInventorySlot"}, "collection": "party", "property": "inventory[0]"}}}}, "expression": 255},
-                                {"op": "money_add", "amount": 20000},
-                                {"op": "money_add", "amount": 20000},
-                                {"op": "money_add", "amount": 20000},
-                                {"op": "money_add", "amount": 20000},
-                                {"op": "money_add", "amount": 20000},
+                                {"op": "say", "win": 1, "text": "找到了{{name:local.commonItemName}}呀！\n辛苦啦！\n授予你爵位并给你10个金块。", "wait": true, "portrait": {"variableValue": "royalSpeakerPortrait"}},
                                 {"op": "assign", "to": {"variable": "royalDiscoveryCount"}, "expression": {"arithmetic": "add", "left": {"variableValue": "royalDiscoveryCount"}, "right": 1}},
                                 {"op": "assign", "to": {"variable": "local.commonGlobalsHero2"}, "expression": {"property": {"collection": "globals", "index": 0, "property": "hero"}}},
                                 {"op": "assign", "to": {"property": {"collection": "heroData", "index": {"variableValue": "local.commonGlobalsHero2"}, "property": "rank"}}, "expression": {"arithmetic": "add", "left": {"property": {"collection": "heroData", "index": {"variableValue": "local.commonGlobalsHero2"}, "property": "rank"}}, "right": 1}},

@@ -23,6 +23,7 @@ const FIELDS = {
   portrait: "expression", msg: "text", msg_expand: "text", wait_key: "", menu: "result options", music: "song", picture: "pic",
   yes_no: "result", random: "result range", seed_set: "expression", seed_get: "result",
   money_set: "amount", money_add: "amount", money_sub: "amount", money_div10000: "result", cargo_free: "result",
+  choose_debtor: "difficulty result", pay_commission: "amount",
   find_item_discovery: "item lastItem? foundOnly? result",
   cargo_load: "goods amount", cargo_unload: "goods amount", ship_new: "type replaceSlot?", ship_name: "text", crew_join: "person personName?",
   barmaid_love: "girl girlName? amount", resume_fleet: "fleet", duel: "person personName? health?", sleep: "ticks", screen_op: "mode",

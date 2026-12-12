@@ -69,6 +69,38 @@ export async function testPortEconomy({ M, test, withFakeDom, createBuildingHarn
     });
   }
 
+  for (const [id, title, key] of [[0, "投资", "commerceInvest"], [2, "工业投资", "industryInvest"]]) {
+    for (const changed of ["cash", "cap", "exact"]) {
+      await bench(key + " validates live funds and monthly cap: " + changed, async ({ b, m, cls, tab, visit, close, reload }) => {
+        m.globals.port = 49;
+        const port = m.port(49), eco = m.portEconomy(49);
+        m.heroPerson().face &= ~7;
+        port.region = 6;
+        eco.data.influence.splice(0, 6, 74, 26, 0, 0, 0, 0);
+        eco[key] = M.GameConst.MAX_INVEST - 1000;
+        b.money = 1000;
+        const v = await visit(id);
+        tab(title);
+        const action = cls("uw2-btn-primary").find(e => e.textContent === title);
+        assert.ok(action && !action.disabled);
+        if (changed === "cash") b.money--;
+        if (changed === "cap") eco[key]++;
+        const state = () => [b.money, eco[key], [...eco.data.influence], port.region, structuredClone(m.heroInfo().data)];
+        const before = state();
+        action.click(); await close(v);
+        if (changed !== "exact") assert.deepEqual(state(), before);
+        else {
+          assert.equal(b.money, 0);
+          assert.equal(eco[key], M.GameConst.MAX_INVEST);
+          assert.ok(eco.getInfluence(0) >= 75);
+          assert.equal(port.region & 7, 0);
+          assert.ok(m.heroInfo().tradeFame > before[4].tradeFame);
+        }
+        const after = state(); await reload(); assert.deepEqual(state(), after);
+      });
+    }
+  }
+
   await bench("changing supplies preserves partial barrels and persists the actual load", async ({ b, m, cs, cls, visit, close, reload }) => {
     m.party.waterRation = 50; m.party.foodRation = 50;
     cs.water = 59; cs.food = 57;

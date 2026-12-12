@@ -1,7 +1,7 @@
 // game/story/runner.ts — 逐条执行剧本 JSON 里的指令（格式见 schema.ts）。
 import { encodeStoryJournal } from "./journal.ts";
 import { storyWorldChangeField } from "./world_changes.ts";
-import { assessCommissionBattleTarget } from "../../model/story/business.ts";
+import { assessCommissionBattleTarget, chooseDebtor, receiveCommission } from "../../model/story/business.ts";
 import { clearChapterFlags, readStoryValue, writeStoryValue, readStoryFlag, writeStoryFlag } from "../../model/story/progress.ts";
 import { STORY_NONE, storyReference, type StoryValue, type StoryReference } from "../../model/story/fields.ts";
 import { DiscoveryFlag, GameConst, ShipSlotFlag, Portrait } from "../../model/flags.ts";
@@ -425,6 +425,29 @@ export class StoryRunner {
       case "assess_commission_battle_target":
         assessCommissionBattleTarget(this.m);
         return SIG_NONE;
+      case "choose_debtor":
+        this.writeValue(step.result, chooseDebtor(this.m, this.numberExpression(step.difficulty), n => this.nextRand(n)));
+        return SIG_NONE;
+      case "pay_commission":
+        if (!receiveCommission(this.m, this.numberExpression(step.amount))) {
+          this.winOpen(0);
+          this.showText("这笔款项将超过现金上限。请先存款或花掉一部分现金，再来领取。");
+          await this.host.waitKey();
+          this.ret = 0;
+          return SIG_STOP;
+        }
+        this.panels();
+        return SIG_NONE;
+      case "choose_regional_trade_good": {
+        // 南美地区的第六项为空。只在原有的六个候选栏中抽取有效商品。
+        const region = this.m.regionPrice(Math.max(0, Math.min(12, this.numberExpression(step.region))));
+        const slots: number[] = [];
+        for (let i = 0; i < 6; i++) if (region.getBuyGoods(i) !== null) slots.push(i);
+        const slot = slots.length ? slots[this.nextRand(slots.length)] : GameConst.EMPTY_SLOT;
+        this.writeValue(step.selectionResult, slot);
+        this.writeValue(step.goodsResult, slot === GameConst.EMPTY_SLOT ? GameConst.EMPTY_SLOT : region.getBuyGoods(slot));
+        return SIG_NONE;
+      }
       case "configure_fleet_ship": {
         const slot=this.numberExpression(step.slot);
         const fleet=this.m.st.records.fleets[step.fleet];
@@ -692,7 +715,7 @@ export class StoryRunner {
         appendTradeLog(this.m,this.c.rt,...encodeStoryJournal(step.entry,e=>this.numberExpression(e)));
         return SIG_NONE;
       }
-      case "choose_regional_trade_good":case "read_regional_sell_price":case "guild_job_prompt":
+      case "read_regional_sell_price":case "guild_job_prompt":
       case "settle_pirate_tribute":case "voyage_to_algiers":case "sea_fortress_battle":
       case "refresh_port_building":case "check_harbor_on_exit":
         await runGaidenAction(this,step);

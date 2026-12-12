@@ -11,7 +11,7 @@ import { calcCargoUsed, calcShipLoadTotal, calcShipSpeed } from "../domain/fleet
 import type { GameState } from "../model/state.ts";
 import { FleetFlag, GameConst, ShipSlotFlag, Portrait, PersonTrait, PersonFace, PortRegion, ShipFlag } from "../model/flags.ts";
 import type { WorldModel } from "../model/schema_views.ts";
-import { WorldConst, barmaidByRef, canReleaseShipRecord, collectAvailableCaptains, heroFleet, heroOrDockSlot, heroShipSlot, setHeroMoney, swapShipAndCrewSlots, pickCrewSpeaker, partyMembers, updateFleetStrength } from "../model/world_helpers.ts";
+import { WorldConst, barmaidByRef, canReleaseShipRecord, collectAvailableCaptains, heroFleet, heroOrDockSlot, heroShipSlot, isCapitalPort, resolvePortOwner, setHeroMoney, swapShipAndCrewSlots, pickCrewSpeaker, partyMembers, transferPortInfluence, updateFleetStrength } from "../model/world_helpers.ts";
 import { getWorkState } from "../model/story/business.ts";
 import type { ListPicker, NameEditor, NumberInput } from "../ports/controls_api.ts";
 import { getUI, type IGameUI, type TalkPortraitInput } from "../ports/protocol.ts";
@@ -342,10 +342,7 @@ export class Buildings {
 
   // 3 码头
   isCapital(): 0 | 1 {
-    for (let i = 0; i < WorldConst.TOTAL_COUNTRIES; i++) {
-      if (this.m.country(i).capitalPort === this.port) return 1;
-    }
-    return 0;
+    return isCapitalPort(this.m, this.port) ? 1 : 0;
   }
 
   // 能当船长的人：主角没有担任任何船的船长时列入主角, 再列入职务 > 2 的船员
@@ -532,46 +529,19 @@ export class Buildings {
     });
   }
 
-  // 投资转移各国支持度 (经济 +8..+0d)
-  investSupport(amount: number, ind = this.m.portEconomy(this.port).industry): void {      // 交易所: 以商业值 (+0) 为基准
-    const m = this.m;
-    const E = m.portEconomy(this.port);
-    const nat = m.heroPerson().face & PersonFace.NATION_MASK;
-    const q = Math.trunc(amount / ind);
-    let v: number;
-    if (nat !== 6) {
-      v = Math.min(q, 100 - E.getInfluence(nat));
-      E.setInfluence(nat, E.getInfluence(nat) + v);
-    } else {
-      v = Math.min(q, 100);
-    }
-    let others = 0;
-    for (let i = 0; i < 6; i++) if (E.getInfluence(i) && i !== nat) others++;
-    let each = 0;
-    let rest = 0;
-    if (others) {
-      each = Math.trunc(v / others);
-      rest = v % others;
-    }
-    for (let i = 0; i < 6; i++) {
-      const x = E.getInfluence(i);
-      if (!x || i === nat) continue;
-      if (each <= x) E.setInfluence(i, x - each);
-      else {
-        rest = rest + each - x;
-        E.setInfluence(i, 0);
-      }
-    }
-    let start: number;
-    do {
-      start = rest;
-      for (let i = 0; i < 6 && rest; i++) {
-        if (E.getInfluence(i) && i !== nat) {
-          E.setInfluence(i, E.getInfluence(i) - 1);
-          rest = rest - 1;
-        }
-      }
-    } while (rest !== start);
+  // 金额控件中的上限是打开时的快照，确认时按本港实时余额和当月投资额重验。
+  invest(port: number, kind: "commerce" | "industry", amount: number): boolean {
+    if (port !== this.port || port >= WorldConst.NORMAL_PORTS || this.isCapital() ||
+        !Number.isSafeInteger(amount) || amount <= 0 || amount > this.money) return false;
+    const eco = this.m.portEconomy(port);
+    const key = kind === "commerce" ? "commerceInvest" : "industryInvest";
+    if (amount > GameConst.MAX_INVEST - eco[key] || eco[kind] <= 0) return false;
+    eco[key] += amount;
+    this.money -= amount;
+    const nation = this.m.heroPerson().face & PersonFace.NATION_MASK;
+    transferPortInfluence(this.m.port(port), eco, nation, amount / eco[kind]);
+    this.investOwner();
+    return true;
   }
 
   // 支持度 ≥ 75 的国家取得本港; 主角国家新取得时加声望
@@ -582,9 +552,7 @@ export class Buildings {
     const nat = m.heroPerson().face & PersonFace.NATION_MASK;
     const D = m.heroInfo();
     const old = P.region & PortRegion.OWNER_MASK;
-    let owner = 6;
-    for (let i = 0; i < 6; i++) if (E.getInfluence(i) >= 75) owner = i;
-    P.region = (P.region & ~PortRegion.OWNER_MASK) | owner;
+    const owner = resolvePortOwner(P, E);
     if (old !== 6 && owner !== old && old !== nat) {
       D.setCountryStanding(old, D.getCountryStanding(old) - Math.min(5, D.getCountryStanding(old)));
     }

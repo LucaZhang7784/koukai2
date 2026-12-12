@@ -977,10 +977,9 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
             onAmountChange: v => { investAmt = v; },
             onConfirm: v => {
               if (v <= 0) { investReply = capMsg(c, 0x0d); render(); return; }
-              eco.industryInvest += v;
-              b.investSupport(v);
-              b.investOwner();
-              b.money = (b.money - v) | 0;
+              if (!b.invest(eco.id, "industry", v)) {
+                investReply = "可投资金额已变化，请重新确认。"; render(); return;
+              }
               b.p.panels();
               investReply = capMsg(c, v < 500 ? 0x0e : v < 10000 ? 0x0f : 0x10);
               investAmt = 0;

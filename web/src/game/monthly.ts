@@ -8,7 +8,7 @@ import { FleetFlag, GameConst, ShipSlotFlag, TreatyFlag, PersonFleet, PersonFace
 import type { CountryView, PortView, ShipSlotView, WorldModel } from "../model/schema_views.ts";
 import { getUI } from "../ports/protocol.ts";
 import {
-  capRivalInfluence,
+  resolvePortOwner,
   fleetByRef,
   fleetShipSlot,
   getCountryExtra,
@@ -294,10 +294,9 @@ export class Monthly {
     for (let p = 99; p >= 0; p--) {
       const port = m.port(p);
       if ((port.region & PortRegion.OWNER_MASK) !== j || capJ === p) continue;
-      port.region = (port.region & ~PortRegion.OWNER_MASK) | i;
       const eco = m.portEconomy(p);
       eco.setInfluence(i, this.rnd(10) + 80);
-      capRivalInfluence(eco, i);
+      resolvePortOwner(port, eco, i);
       getCountryMonthlyExtra(m.country(i)).setCapturedPort(i, p);
       return;
     }

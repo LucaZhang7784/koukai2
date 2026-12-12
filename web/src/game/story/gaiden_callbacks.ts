@@ -20,7 +20,7 @@ export function settleGaidenPirateTribute(m:WorldModel,previousTotal:number):{pa
   return {paid,total,rank,remaining:rank<3?Math.max(0,(GAIDEN_PIRATE_THRESHOLDS[rank]??0)-total):0};
 }
 
-type GaidenAction=Extract<StoryStep,{op:"choose_regional_trade_good"|"read_regional_sell_price"|"guild_job_prompt"|"settle_pirate_tribute"|"voyage_to_algiers"|"sea_fortress_battle"|"refresh_port_building"|"check_harbor_on_exit"}>;
+type GaidenAction=Extract<StoryStep,{op:"read_regional_sell_price"|"guild_job_prompt"|"settle_pirate_tribute"|"voyage_to_algiers"|"sea_fortress_battle"|"refresh_port_building"|"check_harbor_on_exit"}>;
 async function showGuildJobPrompt(runner:StoryRunner,step:Extract<GaidenAction,{op:"guild_job_prompt"}>):Promise<void>{
   const goodsId=runner.numberExpression(step.goods),qty=runner.numberExpression(step.quantity),months=runner.numberExpression(step.months);
   const goods=runner.c.gaidenAssets?.scriptNames?.goods?.[goodsId]??"商品#"+goodsId;
@@ -41,11 +41,6 @@ async function showGuildJobPrompt(runner:StoryRunner,step:Extract<GaidenAction,{
 }
 export async function runGaidenAction(runner:StoryRunner,step:GaidenAction):Promise<void>{
   switch(step.op){
-    case "choose_regional_trade_good":{
-      const region=Math.max(0,Math.min(12,runner.numberExpression(step.region))),index=runner.nextRand(6);
-      runner.writeValue(step.selectionResult,index);
-      runner.writeValue(step.goodsResult,runner.m.regionPrice(region).getBuyGoods(index));return;
-    }
     case "read_regional_sell_price":{
       const region=Math.max(0,Math.min(12,runner.numberExpression(step.region)));
       const goods=Math.max(0,Math.min(45,runner.numberExpression(step.goods)));

@@ -17,7 +17,7 @@ import { mainEnding } from "./endgame.ts";
 import { runGaidenEnding } from "../game/gaiden_ending.ts";
 import { completePendingStoryCrew } from "../model/story/crew.ts";
 import type { FleetView, WorldModel } from "../model/schema_views.ts";
-import { capRivalInfluence, getPortEcoExtra, WorldConst } from "../model/world_helpers.ts";
+import { getPortEcoExtra, resolvePortOwner, WorldConst } from "../model/world_helpers.ts";
 import { getUI } from "../ports/protocol.ts";
 import type { GameState } from "../model/state.ts";
 import { warnOnce } from "../platform/warn_once.ts";
@@ -263,20 +263,7 @@ export class GameClock {
     for (let p = 0; p < 100; p++) {
       const port = m.port(p);
       const eco = m.portEconomy(p);
-      // 旧档可能保留了夺港前后的两份多数支持，先按当前属国消除超额。
-      const owner = port.region & PortRegion.OWNER_MASK;
-      if (owner < WorldConst.TOTAL_COUNTRIES && eco.getInfluence(owner) >= 75) capRivalInfluence(eco, owner);
-      for (let i = 0; i < 6; i++) {
-        const nat = port.region & PortRegion.OWNER_MASK;
-        if (eco.getInfluence(i) >= 75) {
-          if (nat !== i) {
-            port.region = (port.region & ~PortRegion.OWNER_MASK) | i;
-            if (eco.commerce < 150 && p > 41) port.region |= PortRegion.IMPORTANT;
-          }
-        } else if (nat === i) {
-          port.region = (port.region & ~(PortRegion.OWNER_MASK | PortRegion.IMPORTANT)) | 6;
-        }
-      }
+      resolvePortOwner(port, eco);
       if ((port.region & PortRegion.IMPORTANT) && eco.commerce >= 150) {
         port.region &= ~PortRegion.IMPORTANT;
         for (let k = 0; k < 10; k++) {

@@ -2,7 +2,8 @@
 // 普通游戏代码通过具名业务接口访问剧情状态。
 import type { WorldModel } from "../schema_views.ts";
 import { readStoryValue,writeStoryValue,readStoryFlag,writeStoryFlag } from "./progress.ts";
-import { WorkFlag } from "../flags.ts";
+import { GameConst, PersonFace, PersonFleet, WorkFlag, WorkKind } from "../flags.ts";
+import { WorldConst } from "../world_helpers.ts";
 
 
 function readProgress(m:WorldModel,scope:"common"|"hero",name:string):number{
@@ -53,6 +54,39 @@ export function getWorkState(m: WorldModel) {
 
 export function setWorkCurParam(m: WorldModel, v: number): void {
   writeProgress(m, "common", "selectedOfferSeed", v);
+}
+
+/** 委托款项需要全额交割，收不下时保留原任务。 */
+export function receiveCommission(m: WorldModel, amount: number): boolean {
+  if (!Number.isSafeInteger(amount) || amount < 0 || amount > GameConst.MAX_CASH - m.globals.money) return false;
+  m.globals.money += amount;
+  return true;
+}
+
+/** 银行只委托追讨已登场、能在指定区域找到的流浪航海士。 */
+export function chooseDebtor(m: WorldModel, difficulty: number, random: (n: number) => number): number {
+  const first = 79, count = WorldConst.TOTAL_PERSONS - first;
+  const candidates: number[] = [];
+  for (let id = first; id < WorldConst.TOTAL_PERSONS; id++) {
+    const person = m.person(id), port = person.stayPort;
+    if (!(person.face & PersonFace.ACTIVE) || person.fleet !== PersonFleet.NONE ||
+        port === null || port < 0 || port >= WorldConst.NORMAL_PORTS) continue;
+    if ((port >= 42) === (difficulty >= 1)) candidates.push(id);
+  }
+  if (!candidates.length) return GameConst.EMPTY_SLOT;
+  // 保留正常开局按原种子抽到的人，候选人很少时直接从有效名单选取。
+  for (let i = 0; i < count; i++) {
+    const id = first + random(count);
+    if (candidates.includes(id)) return id;
+  }
+  return candidates[random(candidates.length)];
+}
+
+export function isPendingDebtor(m: WorldModel, person: number): boolean {
+  const w = getWorkState(m);
+  return person >= 79 && person < WorldConst.TOTAL_PERSONS &&
+    m.globals.commonChap === WorkKind.FIND_PERSON && m.globals.commonSec === 1 &&
+    w.curKind === WorkKind.FIND_PERSON && w.targetPerson === person && w.targetItemWord === GameConst.EMPTY_SLOT;
 }
 
 

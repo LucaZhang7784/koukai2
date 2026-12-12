@@ -13,6 +13,7 @@ const bundled = buildSync({
     'export { namedWorldFromSave, validateSaveSlot } from "./web/src/save/format";',
     'export { Title } from "./web/src/app/title";',
     'export { StorySession, ENV_COMMON } from "./web/src/game/story/session";',
+    'export { Buildings } from "./web/src/scenes/buildings.ts";',
     'export { mainEnding } from "./web/src/app/endgame";',
     'export { MainExit } from "./web/src/game/main_exit";',
     'export { heroFleet, fleetShipSlot } from "./web/src/model/world_helpers";',
@@ -141,5 +142,175 @@ for (const campaign of ["uw2", "gaiden"]) {
       }
     });
   }
+}
+function job(campaign, kind, section = 0) {
+  const h = make(campaign);
+  Object.assign(h.g, { commonChap: kind, commonSec: section, money: 0 });
+  h.m.heroPerson().fleet = 0;
+  h.v(16, 12); h.v(17, 13); h.v(21, 700); h.v(22, 50); h.v(24, 9000);
+  h.sc.runner.writeValue("contractKind", kind);
+  return h;
+}
+
+function hold(h, i, qty = 0) {
+  const ship = M.fleetShipSlot(M.heroFleet(h.m), i), cs = h.m.crewSlot(i);
+  ship.flags = M.ShipSlotFlag.ACTIVE; ship.ship = i;
+  h.m.ship(i).maxCargo = 500;
+  for (let k = 0; k < M.GameConst.CARGO_SLOTS; k++) {
+    cs.setCargoGoods(k, !k && qty ? 36 : null);
+    cs.setCargoAmts(k, !k ? qty : 0);
+  }
+}
+
+const cap = M.GameConst.MAX_CASH;
+for (const campaign of ["uw2", "gaiden"]) {
+  await test(campaign + " transport chooses real goods even when the sixth regional slot is empty", async () => {
+    const h = job(campaign, 1);
+    h.g.port = 42; h.v(16, 42);
+    hold(h, 0);
+    const reg = h.m.regionPrice(h.m.portEconomy(42).priceRegion);
+    assert.equal(reg.getBuyGoods(5), null);
+    h.sc.runner.nextRand = n => n - 1;
+    await enter(h, 0);
+    const goods = h.sc.runner.readNumber("contractSubject");
+    assert.ok(reg.data.buyGoods.includes(goods) && goods !== null);
+    assert.equal(h.g.commonSec, 1);
+    await reload(h);
+    assert.equal(h.m.crewSlot(0).getCargoGoods(0), goods);
+    assert.equal(h.m.crewSlot(0).getCargoAmts(0), h.sc.runner.readNumber("contractQuantity"));
+  });
+
+  await test(campaign + " purchase advance respects the budget and the 10000 limit", async () => {
+    for (const [difficulty, budget] of [1000, 5000, 20000].entries()) {
+      const h = job(campaign, 2), r = h.sc.runner;
+      h.v(23, difficulty);
+      await enter(h, 0);
+      const price = h.m.regionPrice(h.m.portEconomy(12).priceRegion).getSellBase(r.readNumber("contractSubject"));
+      const qty = Math.trunc(budget / price);
+      const advance = Math.min(10000, qty > 250 ? Math.ceil(250 * price / 100) * 100 : budget);
+      assert.equal(h.g.money, advance);
+      assert.equal(r.readNumber("purchaseAdvance"), advance);
+      assert.equal(r.readNumber("contractReward"), budget + advance);
+    }
+  });
+
+  await test(campaign + " an advance must fit before starting the purchase contract", async () => {
+    const h = job(campaign, 2);
+    h.g.money = cap - 999;
+    const logs = structuredClone(h.m.runtime.journal);
+    await enter(h, 0); await reload(h);
+    assert.deepEqual([h.g.money, h.g.commonChap, h.g.commonSec], [cap - 999, 2, 0]);
+    assert.equal(h.sc.runner.readFlag("chapter.cargoDelivered"), false);
+    assert.equal(h.sc.runner.readNumber("contractDeadline"), 9000);
+    assert.deepEqual(h.m.runtime.journal, logs);
+    h.g.money = cap - 1000;
+    await enter(h, 0);
+    assert.deepEqual([h.g.money, h.g.commonSec], [cap, 1]);
+  });
+
+  await test(campaign + " partial purchase deliveries keep their balance and unpaid final cargo", async () => {
+    const h = job(campaign, 2, 1), r = h.sc.runner;
+    r.writeValue("contractSubject", 36); r.writeValue("contractQuantity", 10);
+    h.g.money = cap - 699;
+    hold(h, 0, 2); hold(h, 1, 3);
+    await enter(h, 0);
+    assert.equal(r.readNumber("contractQuantity"), 5);
+    hold(h, 0, 3); hold(h, 1, 4);
+    const amounts = () => [0, 1].map(i => h.m.crewSlot(i).getCargoAmts(0));
+    await enter(h, 0); await reload(h);
+    assert.deepEqual(amounts(), [3, 4]);
+    assert.deepEqual([h.g.money, h.g.commonChap, r.readNumber("contractQuantity")], [cap - 699, 2, 5]);
+    h.g.money--;
+    await enter(h, 0); await reload(h);
+    assert.deepEqual(amounts(), [0, 2]);
+    assert.deepEqual([h.g.money, h.g.commonChap], [cap, 0]);
+  });
+
+  for (const [kind, flag, pay] of [[1, "cargoDelivered", 700], [3, "completedOnTime", 700],
+    [3, "completedLate", 350], [4, "completedLate", 350], [4, null, 700]]) {
+    await test(campaign + " retry unpaid commission " + kind + "/" + flag + " after reload", async () => {
+      const h = job(campaign, kind, kind === 1 ? 1 : 0), r = h.sc.runner;
+      if (flag) r.writeFlag("chapter." + flag, true);
+      r.writeValue("contractQuantity", 0);
+      h.g.money = cap - pay + 1;
+      const fame = () => [h.m.heroInfo().tradeFame, h.m.heroInfo().pirateFame];
+      const start = fame(), logs = structuredClone(h.m.runtime.journal);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await enter(h, kind === 1 ? 0 : 6); await reload(h);
+        assert.deepEqual([h.g.money, h.g.commonChap, r.readNumber("contractReward")], [cap - pay + 1, kind, 700]);
+        assert.deepEqual(fame(), start);
+        assert.deepEqual(h.m.runtime.journal, logs);
+      }
+      h.g.money--;
+      await enter(h, kind === 1 ? 0 : 6); await reload(h);
+      assert.deepEqual([h.g.money, h.g.commonChap], [cap, 0]);
+    });
+  }
+
+  await test(campaign + " royal treasure and promotion wait for all ten gold bars", async () => {
+    const h = job(campaign, 11, 2);
+    M.heroFleet(h.m).homePort = h.g.port;
+    h.sc.runner.writeValue("contractSubject", 90);
+    h.m.setInventory(0, 90); h.m.discovery(0).item = 90;
+    h.m.heroInfo().rank = 2; h.g.money = cap - 99999;
+    const actual = () => [h.m.inventory(0), h.m.heroInfo().rank, h.g.commonChap, h.g.money];
+    await enter(h, 21); await reload(h);
+    assert.deepEqual(actual(), [90, 2, 11, cap - 99999]);
+    h.g.money--;
+    await enter(h, 21); await reload(h);
+    assert.deepEqual(actual(), [null, 3, 0, cap]);
+  });
+
+  await test(campaign + " Venice bank ends an impossible search without a penalty or an endless loop", async () => {
+    for (const difficulty of [0, 1]) {
+      const h = job(campaign, 5), r = h.sc.runner;
+      h.g.port = 13; h.v(23, difficulty);
+      for (let id = 79; id < 120; id++) h.m.person(id).stayPort = difficulty ? 13 : 42;
+      const hidden = h.m.person(79);
+      hidden.stayPort = difficulty ? 42 : 13; hidden.face &= ~0x20;
+      const before = structuredClone(h.m.heroInfo().data);
+      let budget = 500;
+      const exec = r.execOne.bind(r);
+      r.execOne = step => { assert.ok(--budget > 0, "debtor search stalled"); return exec(step); };
+      await enter(h, 8); await reload(h);
+      assert.deepEqual([h.g.commonChap, h.g.commonSec, h.g.money], [0, 0, 0]);
+      assert.deepEqual(h.m.heroInfo().data, before);
+    }
+  });
+
+  await test(campaign + " debtor cannot pay before bank acceptance, twice, or beyond the cash limit", async () => {
+    const h = job(campaign, 5), { g, m, c, sc } = h, r = sc.runner;
+    const b = new M.Buildings({ c, panels: noop });
+    b.talkPerson = b.talkTop = b.talkClear = b.wait = noop;
+    c.message = noop; c.textOut = { puts: noop };
+    const collect = async id => {
+      b.mateNo = id; b.mate = m.person(id).ref;
+      return b.mateStory(false);
+    };
+    r.writeValue("contractSubject", 36);
+    r.writeValue("contractQuantity", 100);
+    assert.equal(await collect(13), null);
+    assert.equal(g.money, 0);
+    g.port = 13; h.v(23, 1);
+    for (let i = 79; i < 120; i++) m.person(i).stayPort = i === 90 ? 42 : 13;
+    r.nextRand = () => 0;
+    let attempts = 0;
+    const exec = r.execOne.bind(r);
+    r.execOne = step => { assert.ok(++attempts < 1000); return exec(step); };
+    await enter(h, 8); await reload(h);
+    assert.deepEqual([g.commonSec, r.readNumber("contractDestination"), r.readNumber("contractSubject")], [1, 90, 255]);
+    g.port = 42; g.money = cap - 99999;
+    await collect(90); await reload(h);
+    assert.deepEqual([g.money, r.readNumber("contractSubject")], [cap - 99999, 255]);
+    g.money--;
+    await collect(90); await reload(h);
+    assert.deepEqual([g.money, r.readNumber("contractSubject")], [cap, 0]);
+    g.money -= 100000;
+    assert.equal(await collect(90), null);
+    assert.equal(g.money, cap - 100000);
+    g.port = 13;
+    await enter(h, 8); await reload(h);
+    assert.deepEqual([g.money, g.commonChap], [cap - 180000, 0]);
+  });
 }
 console.log(`[commissions] ${count}/${count} passed`);

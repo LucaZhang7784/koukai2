@@ -47,6 +47,8 @@ export type StoryStep =
   /** 把最近一次展开的文本写进选中的名字字段 */
   | { readonly op: "rename"; readonly selection: StoryExpression }
   | { readonly op: "assess_commission_battle_target" }
+  | { readonly op: "choose_debtor"; readonly difficulty: StoryExpression; readonly result: StoryVariable }
+  | { readonly op: "pay_commission"; readonly amount: StoryExpression }
   | { readonly op: "if"; readonly predicate: StoryPredicate; readonly then: StoryStep[]; readonly else?: StoryStep[] }
   | { readonly op: "loop"; readonly body: StoryStep[] }
   | { readonly op: "break" }

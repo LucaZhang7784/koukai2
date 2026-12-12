@@ -4,7 +4,7 @@ import { MenuId, GameConst, PersonFace, BarmaidFlag, PersonTrait, WorkFlag, Work
 import { MessageId } from "../../text/message_ids.ts";
 import { Gamble } from "../gamble.ts";
 import { getCountryMonthlyExtra, WorldConst } from "../../model/world_helpers.ts";
-import { getWorkState } from "../../model/story/business.ts";
+import { getWorkState, isPendingDebtor } from "../../model/story/business.ts";
 import type { TextSink } from "../../ports/context.ts";
 import type { Buildings } from "../buildings.ts";
 import { SEA_WORLD_W, GREENWICH_X, EQUATOR_Y } from "../../data/sea_map.ts";
@@ -217,7 +217,7 @@ export const talkMethods = {
         if (v === item - 10 || v === item) return false;
       }
     }
-    if (!((ev === WorkKind.TREASURE_MAP && who !== 0xff) || ev === WorkKind.FIND_PERSON)) return false;
+    if (!((ev === WorkKind.TREASURE_MAP && who !== 0xff) || isPendingDebtor(m, who))) return false;
     if (who % 3 !== this.port % 3) return false;
     const M = m.person(who);
     if (M.stayPort !== null) {
@@ -297,13 +297,13 @@ export const talkMethods = {
     const w = getWorkState(m);
     const ev = w.curKind;
     if (!m.globals.commonChap || (w.targetPerson & 0xff) !== this.mateNo) return null;
-    if (ev === 0x0b && (!needItem || w.targetItemWord)) {
+    if (ev === WorkKind.TREASURE_MAP && (!needItem || w.targetItemWord)) {
       this.talkPerson(this.mateNo);
       await this.questItem();
       await this.closeTalk();
       return 1;
     }
-    if (ev === 5 && w.targetItemWord) return this.questReward();
+    if (isPendingDebtor(m, this.mateNo)) return this.questReward();
     return null;
   },
 } satisfies ThisType<Buildings>;

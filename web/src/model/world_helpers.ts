@@ -5,11 +5,12 @@ import {
   FleetView,
   PersonView,
   PortEconomyView,
+  PortView,
   ShipSlotView,
   WorldModel,
 } from "./schema_views.ts";
 import { copyNamedFields } from "./named_state.ts";
-import { FleetFlag, GameConst, PersonFace, ShipSlotFlag, SeaWind } from "./flags.ts";
+import { FleetFlag, GameConst, PersonFace, PortRegion, ShipSlotFlag, SeaWind } from "./flags.ts";
 
 export const WorldConst = {
   NORMAL_PORTS: 100,
@@ -27,13 +28,26 @@ export const WorldConst = {
   TOTAL_SHIPS: 40,
 } as const;
 
-/** 夺港后保留新属国的支持度，其余国家按原比例分享剩余额度。逐项扣除份额和分母，避免取整丢失。 */
-export function capRivalInfluence(eco: PortEconomyView, owner: number): void {
-  const own = eco.getInfluence(owner);
-  let room = 100 - own;
+export function isCapitalPort(m: WorldModel, port: number): boolean {
+  for (let i = 0; i < WorldConst.TOTAL_COUNTRIES; i++) if (m.country(i).capitalPort === port) return true;
+  return false;
+}
+
+/** 旧档可能有两国同时过线或支持度越界。保留已过线的属国，其他国家按比例分享剩余额度。 */
+function normalizePortInfluence(eco: PortEconomyView, preferred: number): number {
+  let owner = 6;
   let total = 0;
-  for (let i = 0; i < WorldConst.TOTAL_COUNTRIES; i++) if (i !== owner) total += eco.getInfluence(i);
-  if (total <= room) return;
+  for (let i = 0; i < WorldConst.TOTAL_COUNTRIES; i++) {
+    const value = Math.min(100, Math.max(0, Math.trunc(eco.getInfluence(i))));
+    if (value !== eco.data.influence[i]) eco.setInfluence(i, value);
+    if (value >= 75) owner = i;
+    total += value;
+  }
+  if (total <= 100) return owner;
+  if (preferred < WorldConst.TOTAL_COUNTRIES && eco.getInfluence(preferred) >= 75) owner = preferred;
+  const own = owner === 6 ? 0 : eco.getInfluence(owner);
+  let room = 100 - own;
+  total -= own;
   for (let i = 0; i < WorldConst.TOTAL_COUNTRIES && total > 0; i++) {
     if (i === owner) continue;
     const before = eco.getInfluence(i);
@@ -42,6 +56,36 @@ export function capRivalInfluence(eco: PortEconomyView, owner: number): void {
     room -= retained;
     total -= before;
   }
+  return owner;
+}
+
+/** 玩家与电脑投资都从其他国家轮流扣减。无国籍时仅削减他国支持度。 */
+export function transferPortInfluence(port: PortView, eco: PortEconomyView, nation: number, points: number): void {
+  normalizePortInfluence(eco, port.region & PortRegion.OWNER_MASK);
+  const own = eco.getInfluence(nation);
+  let remaining = Math.min(100 - own, Math.max(0, Math.trunc(points)));
+  if (nation < WorldConst.TOTAL_COUNTRIES) eco.setInfluence(nation, own + remaining);
+  while (remaining > 0) {
+    const before = remaining;
+    for (let i = 0; i < WorldConst.TOTAL_COUNTRIES && remaining > 0; i++) {
+      if (i === nation || eco.getInfluence(i) <= 0) continue;
+      eco.setInfluence(i, eco.getInfluence(i) - 1);
+      remaining--;
+    }
+    if (remaining === before) break;
+  }
+}
+
+/** 投资、日结和夺港共用归属规则。旧档有两国同时过线时，优先保留当前属国。 */
+export function resolvePortOwner(port: PortView, eco: PortEconomyView, conqueror?: number): number {
+  const previous = port.region & PortRegion.OWNER_MASK;
+  const owner = normalizePortInfluence(eco, conqueror ?? previous);
+  if (owner !== previous) {
+    port.region = (port.region & ~PortRegion.OWNER_MASK) | owner;
+    if (owner === 6) port.region &= ~PortRegion.IMPORTANT;
+    else if (port.id >= 42 && eco.commerce < 150) port.region |= PortRegion.IMPORTANT;
+  }
+  return owner;
 }
 
 /** 海盗也参与双边外交，同国交战只影响个人声望。旧档数值不对称时，交战不能让任何一方更友好。 */

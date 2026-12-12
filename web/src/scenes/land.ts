@@ -4,7 +4,7 @@ import { MessageId } from "../text/message_ids.ts";
 // 原版运行期变量 (不在存盘内): .landFlag (地图格 0x59 时为 0)、补水可行、雇用的向导 → ctx.landRT
 import type { GameContext } from "../ports/context.ts";
 import type { GameState } from "../model/state.ts";
-import { DiscoveryFlag, GameConst, MenuId, SeaFlag2, ShipSlotFlag, Supply } from "../model/flags.ts";
+import { DiscoveryFlag, GameConst, ItemId, MenuId, SeaFlag2, ShipSlotFlag, Supply } from "../model/flags.ts";
 import type { DiscoveryView, ShipSlotView, ShipTypeView, WorldModel } from "../model/schema_views.ts";
 import { heroShipSlot } from "../model/world_helpers.ts";
 import { getUI } from "../ports/protocol.ts";
@@ -460,26 +460,24 @@ export class Land {
     const g = this.m.globals;
     if (g.discoveryId !== null) {
       const d = this.disc();
-      if ((d.flags & DiscoveryFlag.STATE_MASK) === (DiscoveryFlag.KNOWN | DiscoveryFlag.FOUND)) {
-        await this.treasure(d);
-        d.flags |= DiscoveryFlag.REPORTED;
-        return;
+      if ((d.flags & DiscoveryFlag.STATE_MASK) === (DiscoveryFlag.KNOWN | DiscoveryFlag.FOUND) && this.exchangeTreasureMap(d)) {
+        return this.talk(0x1af, this.m.item(d.item).name);
       }
     }
     await this.water();
   }
 
-  // 0x1af (道具名); 随身物第一格「值 − 道具 = 0xF6」时放进该道具 (原版的条件)
-  async treasure(d: DiscoveryView): Promise<void> {
-    const m = this.m;
-    const it = d.item;
-    await this.talk(0x1af, m.item(it).name);
+  // 已知地点不代表仍持有藏宝图。原位换成宝物后才结案，满背包也能换。
+  private exchangeTreasureMap(d: DiscoveryView): boolean {
+    const m = this.m, map = ItemId.TREASURE_MAP_FIRST + d.item - ItemId.TREASURE_DISCOVERY_BASE;
+    if (map < ItemId.TREASURE_MAP_FIRST || map > ItemId.TREASURE_MAP_LAST) return false;
     for (let i = 0; i < GameConst.INV_SLOTS; i++) {
-      if (m.inventory(i) === it - 10) {
-        m.setInventory(i, it);
-        break;
-      }
+      if (m.inventory(i) !== map) continue;
+      m.setInventory(i, d.item);
+      d.flags |= DiscoveryFlag.REPORTED;
+      return true;
     }
+    return false;
   }
 
   // 补水

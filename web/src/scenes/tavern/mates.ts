@@ -1,9 +1,9 @@
 // scenes/tavern/mates.ts — 酒馆: 水手雇用、解雇与任务物品
 // 这组方法由 buildings.ts 的 mixinMethods 挂到 Buildings.prototype 上；方法里的 this 即 Buildings（ThisType）。
 import { MessageId } from "../../text/message_ids.ts";
-import { DiscoveryFlag, GameConst, PersonTrait, PersonFace } from "../../model/flags.ts";
+import { DiscoveryFlag, GameConst, ItemId, PersonTrait, PersonFace, WorkKind } from "../../model/flags.ts";
 import { WorldConst, enlistCrew, personByRef, setPartySalaryUnit } from "../../model/world_helpers.ts";
-import { getWorkState } from "../../model/story/business.ts";
+import { getWorkState, isPendingDebtor, receiveCommission } from "../../model/story/business.ts";
 import type { Buildings } from "../buildings.ts";
 
 export const matesMethods = {
@@ -171,58 +171,77 @@ export const matesMethods = {
     return 0;
   },
 
-  // 剧本: 向对象买剧本道具 (1000 金)
+  // 酒馆、海上交涉和事务所共用同一次寻宝交易。
   async questItem(this: Buildings): Promise<void> {
     const m = this.m;
     const { message, menu } = this.c;
-    const item = getWorkState(m).targetItem;
+    const work = getWorkState(m), item = work.targetItem;
+    const map = ItemId.TREASURE_MAP_FIRST + item - ItemId.TREASURE_DISCOVERY_BASE;
+    if (map < ItemId.TREASURE_MAP_FIRST || map > ItemId.TREASURE_MAP_LAST) return;
     const end = async (n: number): Promise<void> => {
       message!(n);
       await this.wait();
     };
-    for (let i = 0; i < GameConst.INV_SLOTS; i++) {
-      if (m.inventory(i) === item - 10) return end(MessageId.MapAlreadyPurchased);
-    }
+    const owned = () => {
+      for (let i = 0; i < GameConst.INV_SLOTS; i++) {
+        const v = m.inventory(i);
+        if (v === map || v === item) return true;
+      }
+      return false;
+    };
+    if (owned()) return end(MessageId.MapAlreadyPurchased);
     message!(MessageId.MapSellerIntroduction, m.item(item).name);
     await this.wait();
     this.talkClear();
     message!(MessageId.MapSaleOffer);
     if (!(await menu!.yesNo())) return;
-    if (this.money < 1000) {
-      this.talkClear();
-      return end(MessageId.MapSaleInsufficientFunds);
-    }
     this.talkClear();
-    message!(MessageId.MapSaleAccepted);
-    await this.wait();
+    if (work.targetItem !== item || owned()) return end(MessageId.MapAlreadyPurchased);
+    if (this.money < 1000) return end(MessageId.MapSaleInsufficientFunds);
     for (let i = 0; i < GameConst.INV_SLOTS; i++) {
       if (m.inventory(i) === null) {
-        const v = item - 10;
-        m.setInventory(i, v);
-        m.discovery(m.item(v).power).flags |= DiscoveryFlag.KNOWN;
-        this.money = this.money - 1000;
+        const site = m.discovery(m.item(map).power);
+        m.setInventory(i, map);
+        site.flags |= DiscoveryFlag.KNOWN;
+        // 旧档可能在丢图后空手搜索就被标记成已领取，当前委托补买时恢复该目标。
+        if (m.globals.commonChap && work.curKind === WorkKind.TREASURE_MAP && site.item === item && (site.flags & DiscoveryFlag.FOUND)) {
+          site.flags &= ~DiscoveryFlag.REPORTED;
+        }
+        this.money -= 1000;
         this.p.panels();
-        return;
+        return end(MessageId.MapSaleAccepted);
       }
     }
-    this.talkClear();
     return end(MessageId.InventoryFull);
   },
 
-  // 剧本: 交付后的报酬 (或被骗)
+  // 银行催债。只有正式接单后才能收回本金，交还银行时才结算报酬。
   async questReward(this: Buildings): Promise<number> {
     const m = this.m;
     const w = getWorkState(m);
     const { message, sys } = this.c;
-    const M = personByRef(m, this.mate);
+    const who = this.mateNo, M = m.person(who);
+    if (!isPendingDebtor(m, who)) return 1;
     const H = m.heroPerson();
     const hero = m.globals.hero;
     this.talkTop(hero);
     message!(MessageId.DebtCollectionIntroduction, M.givenName, M.familyName);
     await this.wait();
+    if (!isPendingDebtor(m, who)) return 1;
+    const n = w.rewardScale;
+    if (50000 * n > GameConst.MAX_CASH - this.money) {
+      this.talkClear();
+      this.c.textOut!.puts("这笔欠款将超过现金上限。请先腾出足够的现金额度再来。");
+      await this.wait();
+      return 1;
+    }
     const escaped = sys.rng.random(100) > H.getStats(7) && !sys.rng.random(3);
-    const n = escaped ? 0 : w.rewardScale;
-    this.talkPerson(this.mateNo);
+    if (!escaped) {
+      if (!receiveCommission(m, 50000 * n)) return 1;
+      w.targetItemWord = 0;
+      this.p.panels();
+    }
+    this.talkPerson(who);
     if (escaped) message!(MessageId.DebtorEscapes);
     else message!(MessageId.DebtPaid, 5 * n);
     await this.wait();
@@ -233,9 +252,6 @@ export const matesMethods = {
       M.stayPort = M.stayPort === null || M.stayPort >= 42 ? sys.rng.random(58) + 42 : sys.rng.random(42);
       return 0;
     }
-    this.money += 50000 * n;
-    w.targetItemWord = 0;
-    this.p.panels();
     return 1;
   },
 } satisfies ThisType<Buildings>;

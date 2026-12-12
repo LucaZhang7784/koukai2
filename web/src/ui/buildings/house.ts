@@ -1,7 +1,7 @@
 import { MenuId, DiscoveryFlag, GameConst, NobleFlag, SkillFlag, ItemId, PersonStat } from "../../model/flags.ts";
 import { MessageId } from "../../text/message_ids.ts";
 // ui/buildings/house.ts — 住宅一体化工作台
-import { addCashClamped, revealEntireWorldMap } from "../../model/world_helpers.ts";
+import { revealEntireWorldMap, WorldConst } from "../../model/world_helpers.ts";
 import { getWorkState } from "../../model/story/business.ts";
 import { cleanText } from "../../text/text_util.ts";
 import { createScrollMemory, preserveScroll } from "../modal_base/stack.ts";
@@ -63,17 +63,27 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
       const shell = createWorkbenchShell(`${portName} · 住宅`, house.money, () => finish(null), getBuildingArtUrl(c, 7, b.p));
       scrollMem.attach(shell.h.body);
 
-      const hasTreasureMap = () => {
+      const firstTreasureMap = () => {
         for (let i = 0; i < GameConst.INV_SLOTS; i++) {
           const v = m.inventory(i);
-          if (v !== null && v >= ItemId.TREASURE_MAP_FIRST && v <= ItemId.TREASURE_MAP_LAST) return true;
+          if (v !== null && v >= ItemId.TREASURE_MAP_FIRST && v <= ItemId.TREASURE_MAP_LAST) return v;
         }
-        return false;
+        return null;
+      };
+
+      // 报告只能结算一次。先核对报酬能否全额入账，再写入声望和报告进度。
+      const receiveReportPayment = (amount: number) => {
+        if (amount > GameConst.MAX_CASH - house.money) {
+          speechText = notice = "报酬将超过现金上限，请先存款再来报告。";
+          return false;
+        }
+        house.money += amount;
+        return true;
       };
 
       const getReportableDiscs = () => {
         const out: number[] = [];
-        for (let i = 0; i < 100; i++) {
+        for (let i = 0; i < WorldConst.MAP_DISCOVERIES; i++) {
           const f = m.discovery(i).flags;
           if (!(f & DiscoveryFlag.FOUND) && (f & DiscoveryFlag.KNOWN) && !(f & DiscoveryFlag.REPORTED)) out.push(i);
         }
@@ -285,9 +295,11 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
               btn.style.alignSelf = "flex-start";
               btn.textContent = `${tabLabels[1]}「${name}」（+${pay.toLocaleString()} 金币）`;
               btn.addEventListener("click", () => {
+                if (!(noble.flags & NobleFlag.CONTRACTED) || !getReportableDiscs().includes(n) || !receiveReportPayment(pay)) {
+                  render(); return;
+                }
                 speechText = capMsg(c, 0x1e6 + Math.trunc(v / 25), colonyEntry(c, n).name, pay);
                 notice = speechText;
-                house.money = addCashClamped(house.money, pay);
                 const hd = m.heroInfo(), add = (v === 100 ? 15 : 8) * v;
                 hd.adventureFame = hd.adventureFame + Math.min(GameConst.MAX_FAME - hd.adventureFame, add);
                 d.flags |= DiscoveryFlag.REPORTED;
@@ -309,7 +321,10 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
               btn.addEventListener("click", () => {
                 const dir = c.menuItems!(MenuId.COORDINATE_DIRECTIONS);
                 let d: DiscoveryView | null = null;
-                for (let i = 0; i < 50; i++) { const dc = m.discovery(i); if (!(dc.flags & DiscoveryFlag.FOUND) && !(dc.flags & DiscoveryFlag.SEEN_AT_SEA)) { d = dc; break; } }
+                for (let i = 0; i < WorldConst.MAP_DISCOVERIES; i++) {
+                  const dc = m.discovery(i);
+                  if (!(dc.flags & (DiscoveryFlag.FOUND | DiscoveryFlag.SEEN_AT_SEA))) { d = dc; break; }
+                }
                 if (!d) { speechText = capMsg(c, 0x1eb); notice = speechText; render(); return; }
                 let ew, lon, ns, lat;
                 if (sys.rng.random(80) > hero.getStats(7)) {
@@ -317,7 +332,7 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
                   ew = roll >= 36 ? 1 : 0;
                   lon = Math.abs(roll - 36) * 5;
                   const r = sys.rng.random(27);
-                  ns = r >= 50 ? 2 : 3;
+                  ns = r >= 10 ? 2 : 3;
                   lat = Math.abs(r - 10) * 5;
                 } else {
                   ew = 0;
@@ -416,12 +431,12 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
               btn.style.alignSelf = "flex-start";
               btn.textContent = `${tabLabels[2]}（+${pay.toLocaleString()} 金币）`;
               btn.addEventListener("click", () => {
+                if (reportedGeo || !(noble.flags & NobleFlag.CONTRACTED) || m.runtime.exploration.unreported !== unrep ||
+                    !receiveReportPayment(pay)) { render(); return; }
                 reportedGeo = true;
                 const total = getWorkState(m).exploreTotal;
                 const hd = m.heroInfo();
                 hd.adventureFame = hd.adventureFame + Math.min(GameConst.MAX_FAME - hd.adventureFame, 5 * unrep);
-                const room = GameConst.MAX_CASH - house.money;
-                house.money = (house.money + (room > pay ? pay : room)) | 0;
                 m.runtime.exploration.unreported = 0;
                 b.p.panels();
                 if (total >= 3300) {
@@ -439,7 +454,7 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
               right.appendChild(btn);
             }
           } else if (activeTab === 3) {
-            const hasMap = hasTreasureMap();
+            const map = firstTreasureMap(), hasMap = map !== null;
             const box = document.createElement("div");
             box.className = "uw2-speech-box";
             box.textContent = speechText || (hasMap ? capMsg(c, 0x311) : capMsg(c, 0x1fa));
@@ -450,10 +465,9 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
               btn.style.alignSelf = "flex-start";
               btn.textContent = `${tabLabels[3]}（20,000 金币）`;
               btn.addEventListener("click", () => {
-                if (house.money <= 20000) { speechText = capMsg(c, 0xef); notice = speechText; render(); return; }
-                let idx = 0;
-                for (; idx < GameConst.INV_SLOTS; idx++) { const v = m.inventory(idx); if (v !== null && v >= ItemId.TREASURE_MAP_FIRST && v <= ItemId.TREASURE_MAP_LAST) break; }
-                const d = m.discovery(m.item(m.inventory(idx) ?? 0).power);
+                if (house.money < 20000) { speechText = capMsg(c, 0xef); notice = speechText; render(); return; }
+                if (firstTreasureMap() !== map) { render(); return; }
+                const d = m.discovery(m.item(map).power);
                 let lonOffset = (d.x + (SEA_WORLD_W - GREENWICH_X)) % SEA_WORLD_W, latOffset = EQUATOR_Y - d.y, ew = 0x80;
                 if (lonOffset > SEA_WORLD_W / 2) { ew = 0x81; lonOffset = SEA_WORLD_W - lonOffset; }
                 const ns = latOffset >= 0 ? 0x7e : 0x7f;

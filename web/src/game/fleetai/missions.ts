@@ -4,7 +4,7 @@ import type { FleetAI } from "../fleetai.ts";
 import { FLEET_MISSIONS_BY_POLICY } from "../../data/fleet_tables.ts";
 import { FleetFlag, GameConst, PersonFace, PersonTrait } from "../../model/flags.ts";
 import type { FleetView } from "../../model/schema_views.ts";
-import { fleetByRef, fleetShipSlot, getCountryExtra, getCountryMonthlyExtra, getFleetOfficer, setFleetOfficer } from "../../model/world_helpers.ts";
+import { fleetByRef, fleetShipSlot, getCountryExtra, getCountryMonthlyExtra, getFleetOfficer, isCapitalPort, setFleetOfficer, transferPortInfluence, WorldConst } from "../../model/world_helpers.ts";
 
 export const missionsMethods = {
 
@@ -94,37 +94,22 @@ export const missionsMethods = {
     if (this.countdown()) return;
     const m = this.m;
     const bd = this.v.missionNation;
-    const ci = m.country(bd);
     const fl = fleetByRef(m, this.v.missionFleet);
-    const eco = m.portEconomy(fl.target);
-    if (fl.funds >= 2 && fl.target !== ci.capitalPort) {
-      const addCom = (): void => {
-        const v = (fl.funds >>> 1) * 100 + eco.commerceInvest;
-        eco.commerceInvest = v > GameConst.MAX_INVEST ? GameConst.MAX_INVEST : v;
-      };
-      const addInd = (): void => {
-        const v = (fl.funds >>> 1) * 100 + eco.industryInvest;
-        eco.industryInvest = v > GameConst.MAX_INVEST ? GameConst.MAX_INVEST : v;
-      };
-      if (eco.industry > eco.commerce) {
-        if (eco.commerceInvest !== GameConst.MAX_INVEST) addCom();
-        else if (eco.industryInvest !== GameConst.MAX_INVEST) addInd();
-      } else if (eco.industryInvest !== GameConst.MAX_INVEST) addInd();
-      else if (eco.commerceInvest !== GameConst.MAX_INVEST) addCom();
-      fl.funds = fl.funds - (fl.funds >>> 1);
-      let s = 0;
-      for (let n = 0; n < 6; n++) if (n !== bd && eco.getInfluence(n)) s += eco.getInfluence(n);
-      const own = eco.getInfluence(bd);
-      const v = Math.min(Math.trunc((6 * fl.funds) / 10), 100 - own);
-      eco.setInfluence(bd, own + v);
-      let remaining = Math.min(v, s);
-      while (remaining) {
-        for (let n = 0; n < 6 && remaining; n++) {
-          if (n !== bd && eco.getInfluence(n)) {
-            eco.setInfluence(n, eco.getInfluence(n) - 1);
-            remaining--;
-          }
-        }
+    if (fl.funds >= 2 && fl.target >= 0 && fl.target < WorldConst.NORMAL_PORTS && !isCapitalPort(m, fl.target)) {
+      const eco = m.portEconomy(fl.target);
+      // 舰队资金以百金为单位。优先投资较弱的一项，连一份都投不下时才换另一项。
+      const budget = Math.trunc(fl.funds / 2);
+      const commerceFirst = eco.industry > eco.commerce;
+      const first = commerceFirst ? "commerceInvest" : "industryInvest";
+      const second = commerceFirst ? "industryInvest" : "commerceInvest";
+      const key = GameConst.MAX_INVEST - eco[first] >= 100 ? first : second;
+      const spent = Math.min(budget, Math.floor((GameConst.MAX_INVEST - eco[key]) / 100));
+      if (spent > 0) {
+        eco[key] += spent * 100;
+        fl.funds -= spent;
+        // 足额投资保留原本奇数资金的取整方式，触及月上限时只按实投计算。
+        const basis = spent === budget ? fl.funds : spent;
+        transferPortInfluence(m.port(fl.target), eco, bd, 6 * basis / 10);
       }
     }
     fl.mission = 0;
