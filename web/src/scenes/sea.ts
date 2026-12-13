@@ -9,7 +9,7 @@ import { NAVIGATION_STEPS } from "../data/sea_rules.ts";
 import { SEA_TEXT } from "../text/sea_text.ts";
 import { FleetAI } from "../game/fleetai.ts";
 import { SeaPhysicsWorld } from "../game/sea_physics.ts";
-import { fillMissingFleetStrengths, heroFleet } from "../model/world_helpers.ts";
+import { fillMissingFleetStrengths, heroFleet, WorldConst } from "../model/world_helpers.ts";
 import { mixinMethods } from "../platform/mixin.ts";
 import type { LandSite, SeaInterpState, SeaStatsSummary } from "./sea/types.ts";
 import { voyageMethods, type VoyageMethods } from "./sea/voyage.ts";
@@ -64,6 +64,12 @@ export class SeaScene extends PortScene {
   constructor(ctx: GameContext, P: PortAssets) {
     super(ctx, P);
     fillMissingFleetStrengths(this.m);
+    // 开局预设已有在售船，但没有标港号。保留该批船及已售空位，旧档串港则切回本港库存。
+    if (this.port !== null && this.port < WorldConst.NORMAL_PORTS) {
+      const stock = this.m.usedShipCache(0);
+      if (stock.port === null) stock.port = this.port;
+      else this.syncUsedShips();
+    }
     this.directionX = NAVIGATION_STEPS.map(step => step.dx);
     this.directionY = NAVIGATION_STEPS.map(step => step.dy);
     this.wm = new WorldMap(P.worldmap as Uint8Array);

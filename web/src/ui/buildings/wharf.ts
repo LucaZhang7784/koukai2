@@ -35,7 +35,8 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
     return calcWharfSupplyUnitPrice(m.portEconomy(b.port).getPrices(priceIdx), item);
   };
 
-  const readShipVals = (slot: number): [number, number, number, number] => {
+  type Supplies = [number, number, number, number];
+  const readShipVals = (slot: number): Supplies => {
     const cs = m.crewSlot(slot);
     return [
       Math.trunc(cs.water / 10),
@@ -61,7 +62,7 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
   const scrollMem = createScrollMemory();
 
   for (;;) {
-    const action = await new Promise<{ type: "close" | "depart"; days?: number }>(resolve => {
+    const action = await new Promise<{ type: "close" } | { type: "depart"; result: Promise<boolean> }>(resolve => {
       let activeTab: 0 | 1 = (isSupplyPort && b.fleetSlots().length === 0) ? 1 : 0; // 0 = 补给, 1 = 船坞 / 命名
       let toastMsg = b.captureMessage(MessageId.AskDeparture);
       let toastOk = true;
@@ -70,13 +71,15 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
       let customPortName = portName;
 
       // 购物车暂存：每艘船的目标 4 项补给数（修改时随时可增可减，不提前扣款，确认时一次性结算）
-      const draft = new Map<number, [number, number, number, number]>();
+      const port = b.port;
+      const draft = new Map<number, { ship: number; initial: Supplies; values: Supplies }>();
+      let prices: number[];
       const resetDraft = () => {
         draft.clear();
-        const fleet = b.fleetSlots(), n = fleet.length;
-        for (let i = 0; i < n; i++) {
-          const slot = fleet[i];
-          draft.set(slot, readShipVals(slot));
+        prices = [0, 1, 2, 3].map(unitPrice);
+        for (const slot of b.fleetSlots()) {
+          const initial = readShipVals(slot);
+          draft.set(slot, { ship: heroOrDockSlot(m, slot).ship, initial, values: [...initial] });
         }
       };
       resetDraft();
@@ -90,60 +93,82 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
         resetDraft();
       };
 
-      const getDraft = (slot: number): [number, number, number, number] => {
-        let v = draft.get(slot);
-        if (!v) { v = readShipVals(slot); draft.set(slot, v); }
-        return v;
-      };
+      const getDraft = (slot: number) => draft.get(slot)?.values ?? readShipVals(slot);
+      const availableCash = () => Math.max(0, b.money);
 
-      const calcDraftCostAndDirty = () => {
-        const fleet = b.fleetSlots(), n = fleet.length;
-        let cost = 0, dirty = false;
-        for (let i = 0; i < n; i++) {
-          const slot = fleet[i];
-          const orig = readShipVals(slot);
-          const cur = getDraft(slot);
+      // 预览与确认均按现役船逐艘取整。草稿不能覆盖换船后的库存或按变动后的价格扣款。
+      const evaluateDraft = () => {
+        const fleet = b.fleetSlots();
+        let cost = 0, dirty = false, stale = fleet.length !== draft.size;
+        let noDriver = false, waterT = 0, foodT = 0, dailyWater = 0, dailyFood = 0;
+        const ships = [];
+        for (const slot of fleet) {
+          const cs = m.crewSlot(slot), slotView = heroOrDockSlot(m, slot), ship = m.ship(slotView.ship);
+          const crew = slotView.crew;
+          const drv = Math.trunc(crew * cs.lookRatio / 100), look = Math.trunc(crew * cs.navRatio / 100);
+          if (!drv) noDriver = true;
+          const entry = draft.get(slot), orig = readShipVals(slot), vals = getDraft(slot);
+          if (!entry || entry.ship !== slotView.ship || entry.initial.some((v, k) => v !== orig[k])) stale = true;
           for (let k = 0; k < 4; k++) {
-            if (cur[k] !== orig[k]) dirty = true;
-            if (cur[k] > orig[k]) cost += (cur[k] - orig[k]) * unitPrice(k);
+            if (vals[k] !== orig[k]) dirty = true;
+            if (vals[k] > orig[k]) {
+              if (prices[k] !== unitPrice(k)) stale = true;
+              cost += (vals[k] - orig[k]) * prices[k];
+            }
           }
+          waterT += supplyAmount(vals[0], cs.water);
+          foodT += supplyAmount(vals[1], cs.food);
+          dailyWater += dailySupplyCost(crew, m.party.waterRation);
+          dailyFood += dailySupplyCost(crew, m.party.foodRation);
+          const used = goodsUsed(slot) + vals[0] + vals[1] + vals[2] + vals[3];
+          const max = ship.maxCargo;
+          // 允许旧档中已超载的船卸货，不允许继续增加载重。
+          if (used > max && used > b.cargoUsed(slot)) stale = true;
+          ships.push({
+            slot, name: dec(ship.name), drv, look, deck: Math.max(0, crew - drv - look),
+            used, max, free: Math.max(0, max - used), vals,
+          });
         }
-        return { cost, dirty };
+        const days = fleet.length ? Math.floor(Math.min(waterT / dailyWater, foodT / dailyFood)) : 0;
+        return { cost, dirty, stale, fleet, ships, noDriver, days };
       };
 
-      const commitDraft = (): boolean => {
-        const { cost, dirty } = calcDraftCostAndDirty();
-        if (!dirty) return true;
-        if (cost > (b.money >>> 0)) {
-          toastOk = false;
+      const checkDraft = (depart: boolean) => {
+        if (b.port !== port || b.m !== m) return null;
+        const plan = evaluateDraft();
+        if (plan.stale) {
+          resetDraft();
+          toastMsg = "船只、库存或价格已变化，请重新确认补给";
+        } else if (plan.cost > availableCash()) {
           toastMsg = b.captureMessage(MessageId.InsufficientGold) || "金币不足";
-          render();
-          return false;
-        }
-        const fleet = b.fleetSlots(), n = fleet.length;
-        for (let i = 0; i < n; i++) {
-          const slot = fleet[i];
+        } else if (depart && (!plan.fleet.length || plan.noDriver)) {
+          toastMsg = b.captureMessage(MessageId.CannotDepart);
+        } else if (depart && plan.days <= 0) {
+          toastMsg = b.captureMessage(MessageId.DepartureCrewWillStarve);
+        } else return plan;
+        toastOk = false;
+        render();
+        return null;
+      };
+
+      const applyDraft = ({ ships, cost, dirty }: ReturnType<typeof evaluateDraft>) => {
+        if (!dirty) return;
+        for (const { slot, vals } of ships) {
           const cs = m.crewSlot(slot);
-          const cur = getDraft(slot);
-          cs.water = supplyAmount(cur[0], cs.water);
-          cs.food = supplyAmount(cur[1], cs.food);
-          cs.material = cur[2];
-          cs.ammo = cur[3];
+          cs.water = supplyAmount(vals[0], cs.water);
+          cs.food = supplyAmount(vals[1], cs.food);
+          cs.material = vals[2];
+          cs.ammo = vals[3];
           cs.loadTotal = b.loadTotal(slot);
         }
-        if (cost > 0) b.money = (b.money - cost) | 0;
-        b.p.panels();
-        resetDraft();
-        toastOk = true;
-        toastMsg = cost > 0 ? `已补给 (-${cost})` : "已更新补给";
-        return true;
+        if (cost > 0) b.money -= cost;
       };
 
       // 全补给：仅按水 1:1 食物均衡补满各船剩余载重（不补资材、不补炮弹），受现有金币上限约束
       const autoFillWaterFood = () => {
         const fleet = b.fleetSlots(), n = fleet.length;
         if (!n) return;
-        let budget = b.money >>> 0;
+        let budget = availableCash();
         resetDraft();
         const pFood = unitPrice(1);
 
@@ -151,8 +176,7 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
           const slot = fleet[i];
           const ship = m.ship(heroOrDockSlot(m, slot).ship);
           const maxCargo = ship.maxCargo;
-          const orig = readShipVals(slot);
-          const cur: [number, number, number, number] = [...orig];
+          const cur = getDraft(slot);
           const usedGoods = goodsUsed(slot);
           let free = Math.max(0, maxCargo - usedGoods - (cur[0] + cur[1] + cur[2] + cur[3]));
 
@@ -178,7 +202,6 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
               if (free > 0 && cur[0] <= cur[1]) { cur[0] += 1; free -= 1; }
             }
           }
-          draft.set(slot, cur);
         }
         toastOk = true;
         toastMsg = "";
@@ -213,7 +236,16 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
       rightFoot.style.cssText = "display:flex;align-items:center;gap:10px;";
       const confirmBtn = document.createElement("button");
       confirmBtn.className = "uw2-btn";
-      confirmBtn.addEventListener("click", () => { if (commitDraft()) render(); });
+      confirmBtn.addEventListener("click", () => {
+        const plan = checkDraft(false);
+        if (!plan?.dirty) return;
+        applyDraft(plan);
+        b.p.panels();
+        resetDraft();
+        toastOk = true;
+        toastMsg = plan.cost > 0 ? `已补给 (-${plan.cost})` : "已更新补给";
+        render();
+      });
 
       const departBtn = document.createElement("button");
       departBtn.className = "uw2-btn uw2-btn-primary";
@@ -222,17 +254,12 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
       footer.append(leftFoot, rightFoot);
       h.modal.appendChild(footer);
 
-      let curDays = 0, curNoDriver = false, curShips = 0;
-
       departBtn.addEventListener("click", () => {
-        if (curShips === 0) return;
-        const { dirty } = calcDraftCostAndDirty();
-        if (dirty && !commitDraft()) return;
-        if (curNoDriver) { toastOk = false; toastMsg = b.captureMessage(MessageId.CannotDepart); render(); return; }
-        if (curDays <= 0) { toastOk = false; toastMsg = b.captureMessage(MessageId.DepartureCrewWillStarve); render(); return; }
+        const plan = checkDraft(true);
+        if (!plan) return;
         scrollMem.save();
         h.close();
-        resolve({ type: "depart", days: curDays });
+        resolve({ type: "depart", result: b.p.departFromPort!(plan.days, () => applyDraft(plan)) });
       });
 
     scrollMem.attach(h.body);
@@ -253,31 +280,8 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
     toolbar.append(toolbarSpacer, btnFull, btnReset);
 
     const render = (keepScroll = true) => {
-        const fleet = b.fleetSlots(), n = fleet.length;
-        curShips = n;
-        let noDriver = false, waterT = 0, foodT = 0, dailyWater = 0, dailyFood = 0;
-        const ships: any[] = [];
-        for (let i = 0; i < n; i++) {
-          const slot = fleet[i];
-          const cs = m.crewSlot(slot), slotView = heroOrDockSlot(m, slot), ship = m.ship(slotView.ship);
-          const crew = slotView.crew;
-          const drv = Math.trunc(crew * cs.lookRatio / 100), look = Math.trunc(crew * cs.navRatio / 100);
-          if (!drv) noDriver = true;
-          const vals = getDraft(slot);
-          waterT += supplyAmount(vals[0], cs.water);
-          foodT += supplyAmount(vals[1], cs.food);
-          dailyWater += dailySupplyCost(crew, m.party.waterRation);
-          dailyFood += dailySupplyCost(crew, m.party.foodRation);
-          const used = goodsUsed(slot) + vals[0] + vals[1] + vals[2] + vals[3];
-          const max = ship.maxCargo;
-          ships.push({
-            slot, name: dec(ship.name), drv, look, deck: Math.max(0, crew - drv - look),
-            used, max, free: Math.max(0, max - used), vals,
-          });
-        }
-        curNoDriver = noDriver;
-        curDays = n ? Math.floor(Math.min(waterT / dailyWater, foodT / dailyFood)) : 0;
-        const { cost, dirty } = calcDraftCostAndDirty();
+        const { fleet, ships, noDriver, days: curDays, cost, dirty } = evaluateDraft();
+        const n = fleet.length;
 
         daysPill.textContent = `${curDays} 天`;
         daysPill.className = `uw2-pill ${curDays > 0 && !noDriver ? "ok" : "err"}`;
@@ -285,7 +289,7 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
         toastEl.style.color = toastOk ? "#247544" : "#b83d3d";
         toastEl.textContent = toastMsg;
         confirmBtn.style.display = activeTab === 0 ? "inline-flex" : "none";
-        confirmBtn.disabled = !dirty || cost > (b.money >>> 0);
+        confirmBtn.disabled = !dirty || cost > availableCash();
         confirmBtn.textContent = dirty ? `确认补给 (${cost > 0 ? `-${cost}` : "0"})` : "已同步";
         departBtn.disabled = n === 0;
 
@@ -369,8 +373,8 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
                   const d = getDraft(s.slot);
                   const orig = readShipVals(s.slot);
                   const price = unitPrice(k);
-                  const { cost: curCost } = calcDraftCostAndDirty();
-                  const remBudget = Math.max(0, (b.money >>> 0) - curCost);
+                  const { cost: curCost } = evaluateDraft();
+                  const remBudget = Math.max(0, availableCash() - curCost);
                   const extraNeed = maxForThis - Math.max(orig[k], d[k]);
                   const affordExtra = price > 0 ? Math.floor(remBudget / price) : extraNeed;
                   d[k] = Math.min(maxForThis, Math.max(d[k], Math.min(orig[k], maxForThis)) + Math.max(0, affordExtra));
@@ -586,8 +590,8 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
       render(false);
     });
 
-    if (action.type === "depart" && action.days) {
-      if (!await b.p.departFromPort!(action.days)) {
+    if (action.type === "depart") {
+      if (!await action.result) {
         c.shell?.showToast?.("出航失败，码头附近没有可通行的水域");
         return 0;
       }

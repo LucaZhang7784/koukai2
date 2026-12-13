@@ -101,6 +101,7 @@ export const positionMethods = {
     if (g.port !== null) {
       g.port = pid;
       g.lastPort = null;
+      this.syncUsedShips();
       this.region = 0xffff;
       this.loadEntrances();
       this.loadPort();

@@ -456,12 +456,12 @@ export class Buildings {
       M.setCargoAmts(k, 0);
     }
     M.loadTotal = 0;
-    if (M.captain !== m.globals.hero) m.person(M.captain).role = 6;
+    if (M.captain !== m.globals.hero && M.captain < WorldConst.TOTAL_PERSONS) m.person(M.captain).role = 6;
     M.captain = GameConst.EMPTY_SLOT;
     M.morale = 0;
     M.figurehead = 0;
     M.navRatio = 25;
-    M.navRatio = 50;                                    // 原版连写两次 navRatio (lookRatio 不变)
+    M.lookRatio = 50;
   }
 
   // 造新船 / 买旧船 / 改造 ----------

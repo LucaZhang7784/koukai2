@@ -151,16 +151,19 @@ export const voyageMethods = {
   },
 
   // 仅在码头确认出航时结算。读档、海战返回和海图传送只进入海上场景。
-  async departFromPort(days: number): Promise<boolean> {
+  async departFromPort(days: number, commitSupplies?: () => void): Promise<boolean> {
     const m = this.m, g = m.globals, pid = g.port;
-    if (pid === null) return false;
+    if (pid === null || this.c.palette?.ending || this.timeAbort()) return false;
     return withSaveBlocked(this.c, async () => {
       const fl = heroFleet(m), port = m.port(pid);
       const dx = this.wrapDeltaX(fl.x, port.x), dy = port.y - fl.y;
       // 正常靠港保留原泊位。预设可能在港口陆格上，旧档也可能还在上一港。
-      if (!DOCK_OFFSETS.some(off => off.dx === dx && off.dy === dy) || this.safeWorldLandAt(fl.x, fl.y)) {
-        const berth = this.findPortSeaCoord(port.x, port.y);
-        if (!berth) return false;
+      const inPlace = DOCK_OFFSETS.some(off => off.dx === dx && off.dy === dy) && !this.safeWorldLandAt(fl.x, fl.y);
+      const berth = inPlace ? null : this.findPortSeaCoord(port.x, port.y);
+      if (!inPlace && !berth) return false;
+      // 泊位可用后再同步结算码头草稿，和航海日志、首日消耗共用存档保护。
+      commitSupplies?.();
+      if (berth) {
         [fl.x, fl.y] = berth;
         fl.subX = fl.subY = 0;
       }
@@ -168,6 +171,7 @@ export const voyageMethods = {
       g.daysAtSea = 0;
       fl.dir = 8;
       fl.flags = (fl.flags & ~FleetFlag.IN_PORT) | FleetFlag.AT_SEA;
+      this.leaveLandForMapTravel();
       g.seaFlags2 &= ~(SeaFlag2.STOPPED | SeaFlag2.AUTO_MASK);
       this.foodDaily();
       this.waterDaily();

@@ -5,11 +5,12 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { testCalendar } from "./calendar_regressions.mjs";
+import { testShoreVisits } from "./sea_exploration_regressions.mjs";
 
 const sources = [
   "model/state", "model/flags", "model/world_helpers", "model/story/crew", "platform/sys", "platform/prefs",
   "app/clock", "app/title", "app/keep_alive", "save/store", "save/format", "scenes/sea", "scenes/port/util",
-  "scenes/battle", "scenes/commands", "scenes/palace", "game/story/session", "game/save_guard", "game/sea_physics",
+  "scenes/battle", "scenes/commands", "scenes/palace", "scenes/land", "game/story/session", "game/save_guard", "game/sea_physics",
   "ui/expedition_modal/shared",
   "data/sea_map",
 ];
@@ -182,28 +183,7 @@ await test("委任途中手动靠港立即结束海上行动，重读再出港�
   assert.deepEqual(back.sea.getContinuousFleetPos(back.F), berth);
 });
 
-await test("预设和旧船位出港时定位到当前码头，只扣一次出港补给", async () => {
-  for (const preset of ["uw2_h0_c05", "gaiden_h0_c01"]) {
-    const a = session(preset), { sea, g, F, c } = a;
-    const pid = g.port;
-    if (preset.startsWith("gaiden")) { F.x = 118; F.y = 358; }
-    g.daysAtSea = 10;
-    g.seaFlags2 |= M.SeaFlag2.DELEGATED;
-    const stock = () => sea.commandsObj().orderSummary().waterDays;
-    const days = stock();
-    assert.ok(days > 0);
-    c.palette.fadeBlack = () => assert.equal(M.canCaptureSave(c), false);
-    assert.equal(await sea.departFromPort(days), true);
-    assert.equal(g.port, null);
-    assert.equal(g.lastPort, null);
-    assert.equal(g.seaFlags2 & M.SeaFlag2.AUTO_MASK, 0);
-    assert.equal(g.daysAtSea, 0);
-    assert.equal(stock(), days - 1);
-    assert.equal(sea.nearbyDockPort(), pid);
-    assert.deepEqual(sea.getContinuousFleetPos(F), [F.x, F.y]);
-    assert.equal(M.canCaptureSave(c), true);
-  }
-});
+await testShoreVisits({ M, test, session, depart, extraShip, snapshot, restore });
 
 await test("空槽、坏档和无效请求保留正在运行的日历和舰队", async () => {
   const { c, g, sea, clock } = session();
@@ -459,6 +439,7 @@ await test("海上遇难后清空货舱、释放个人记录并重算战力，�
   await depart(a);
   const strength = a.F.strength, free = M.findFreeShipRecords(a.m).length;
   extraShip(a);
+  a.crew(1).navRatio = 40; a.crew(1).lookRatio = 0;
   a.crew(1).setCargoGoods(0, 2); a.crew(1).setCargoAmts(0, 12);
   const encounter = a.m.runtime.seaEncounters.find(e => e.eventId === 2);
   a.F.x = encounter.x; a.F.y = encounter.y;
@@ -471,6 +452,7 @@ await test("海上遇难后清空货舱、释放个人记录并重算战力，�
   assert.equal(b.crew(1).water, 0);
   assert.equal(b.crew(1).getCargoGoods(0), null);
   assert.equal(b.crew(1).getCargoAmts(0), 0);
+  assert.deepEqual([b.crew(1).navRatio, b.crew(1).lookRatio], [25, 50]);
   assert.equal(b.m.person(b.m.partyCrew(0)).role, 6);
 });
 
@@ -655,6 +637,23 @@ await test("报废船只后立即释放船位与个人记录，并同步舰队�
   assert.deepEqual(sea.b.fleetSlots(), [0]);
   assert.ok(M.findFreeShipRecords(m).includes(1));
   assert.equal(F.strength, Math.ceil(a.ship(0).durability / 5));
+});
+
+await test("报废确认期间换船、调任旗舰或只剩一艘船，旧确认不能再删船", async () => {
+  for (const change of ["改任旗舰", "交换船位", "仅剩一船"]) {
+    const a = session(), cmd = new M.Commands(a.sea);
+    extraShip(a);
+    let before;
+    a.c.ui.primitives.confirmDialog = async () => {
+      if (change === "改任旗舰") cmd.setCaptain(1, a.g.hero);
+      if (change === "交换船位") a.sea.b.swapSlots(0, 1);
+      if (change === "仅剩一船") a.ship(0).flags = 0;
+      before = a.c.state.captureNamedState();
+      return true;
+    };
+    await cmd.scrapShip(1);
+    assert.deepEqual(a.c.state.captureNamedState(), before, change);
+  }
 });
 
 await test("本篇和外传的王宫委托在无目标时结束，有目标时能找到最后一项", async () => {

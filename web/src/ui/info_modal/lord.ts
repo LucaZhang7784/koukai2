@@ -1,5 +1,6 @@
 // ui/info_modal/lord.ts — 领主窗口与雇佣工资表单
 import { MenuId, GameConst } from "../../model/flags.ts";
+import { calcWageRaise } from "../../domain/economy.ts";
 import { MessageId } from "../../text/message_ids.ts";
 import { WorldConst, personPortrait } from "../../model/world_helpers.ts";
 import { cleanText } from "../../text/text_util.ts";
@@ -220,10 +221,9 @@ export function mountMateWageForm(
 
     const syncPreview = (rawVal: number) => {
       const val = Number.isFinite(rawVal) ? Math.trunc(rawVal) : terms.current;
-      if (val > terms.current) {
-        const clamped = Math.min(terms.max, val);
-        const nextLoy = Math.min(100, Math.trunc((clamped - terms.current) / 5) + terms.person.loyalty);
-        loyaltyVal.textContent = `${terms.person.loyalty} → ${nextLoy}`;
+      const offer = calcWageRaise(terms.current, val, terms.max, terms.person.loyalty);
+      if (offer) {
+        loyaltyVal.textContent = `${terms.person.loyalty} → ${offer.loyalty}`;
       } else {
         loyaltyVal.textContent = String(terms.person.loyalty);
       }
@@ -265,13 +265,12 @@ export function mountMateWageForm(
     form.addEventListener("submit", event => {
       event.preventDefault();
       const val = input.valueAsNumber;
-      if (!Number.isFinite(val) || val < terms.current) {
+      if (!calcWageRaise(terms.current, val, terms.max, terms.person.loyalty)) {
         speech.textContent = message(MessageId.SalaryTooLow);
         input.focus();
         return;
       }
-      const finalVal = Math.min(terms.max, Math.trunc(val));
-      cmd.applyWage(terms, finalVal);
+      if (!cmd.applyWage(terms, val)) { renderForm(); return; }
       renderForm(message(MessageId.ThankForSalary), true);
       opts?.onApplied?.(pid);
     });

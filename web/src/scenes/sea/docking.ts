@@ -3,6 +3,7 @@
 import type { SeaScene } from "../sea.ts";
 import { MessageId } from "../../text/message_ids.ts";
 import { DOCK_OFFSETS, LANDING_OFFSETS, USED_SHIPYARD } from "../../data/sea_rules.ts";
+import { SHIP_TYPES_BY_REGION } from "../../data/port_rules.ts";
 import { DiscoveryFlag, SeaFlag2, SkillFlag, PortRegion, Weather, RouteFlag, GameConst } from "../../model/flags.ts";
 import type { PersonView } from "../../model/schema_views.ts";
 import { colonyEntry } from "../../game/list_rows.ts";
@@ -56,7 +57,7 @@ export const dockingMethods = {
   },
 
   async arrival(): Promise<void> {
-    const m = this.m, g = m.globals, rng = this.c.sys.rng, port = g.port!;
+    const m = this.m, g = m.globals, port = g.port!;
     const R0 = m.port(port);
     R0.region |= (PortRegion.DISCOVERED | PortRegion.VISITED);
     g.seaFlags2 |= SeaFlag2.STOPPED;
@@ -73,7 +74,14 @@ export const dockingMethods = {
       else if (this.levelUp(P, g2)) await this.levelMsg(P, 2);
     }
     this.locationBits();
-    if (port >= WorldConst.NORMAL_PORTS) return;
+    this.syncUsedShips();
+  },
+
+  // 普通靠港和海图传送共用最近三港的库存。传送只切换库存，不结算航行经验。
+  syncUsedShips(): void {
+    const m = this.m, port = this.port;
+    if (port === null || port >= WorldConst.NORMAL_PORTS || m.usedShipCache(0).port === port) return;
+    const rng = this.c.sys.rng;
     let cacheIdx = 0; while (cacheIdx < 3 && m.usedShipCache(cacheIdx).port !== port) cacheIdx++;
     if (cacheIdx < 3) { promoteUsedShipCache(m, cacheIdx); return; }
     shiftUsedShipCache(m);
@@ -81,11 +89,10 @@ export const dockingMethods = {
     c0.port = port;
     for (let i = 0; i < 5; i++) c0.setShipTypes(i, null);
     const E = m.portEconomy(port), yard = USED_SHIPYARD;
-    const types = yard.typeIdsByRegion[getPortEcoExtra(E).shipRegion] ?? [];
-    let typeCount = 8;
-    for (let i = 0; i < 8; i++) { const t = types[i]; if (t == null || (10 * m.shipType(t).shipClass) > E.industry) typeCount--; }
+    const regional = SHIP_TYPES_BY_REGION[getPortEcoExtra(E).shipRegion] ?? [];
+    const types = regional.filter(t => 10 * m.shipType(t).shipClass <= E.industry);
     let k = 0;
-    if (typeCount) for (let n = 0; n < 3; n++) c0.setShipTypes(k++, types[rng.random(typeCount)] ?? null);
+    if (types.length) for (let n = 0; n < 3; n++) c0.setShipTypes(k++, types[rng.random(types.length)]);
     for (let n = 0; n < 2; n++) c0.setShipTypes(k++, yard.typeIdsByCommerce[rng.random(Math.floor(Math.min(E.commerce, 680) / 40) + 1)]);
   },
 

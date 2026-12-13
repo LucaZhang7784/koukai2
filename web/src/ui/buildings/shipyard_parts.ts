@@ -1,7 +1,7 @@
 // ui/buildings/shipyard_parts.ts — 造船厂工作台共用子组件与剩余货物分配弹窗（从 shipyard.ts 拆分）
 import { GameConst, ShipSlotFlag, SkillFlag, Supply, DailyFlag } from "../../model/flags.ts";
 import { heroOrDockSlot, heroShipSlot } from "../../model/world_helpers.ts";
-import { inspectCommodity, setCommodityQuantity } from "../../model/commodity_cargo.ts";
+import { inspectCommodity, planCargoLoading, setCommodityQuantity } from "../../model/commodity_cargo.ts";
 import { createDomModal, createSegGroup, runDomYesNo } from "../modal_base/modal.ts";
 import { preserveScroll } from "../modal_base/stack.ts";
 import { cleanText } from "../../text/text_util.ts";
@@ -354,6 +354,7 @@ export function mountCargoShipEditor(opts: CargoEditorOptions): { syncInPlace: (
 
   const setShipItemQty = (slot: number, code: number, targetRaw: number): boolean => {
     const S = heroOrDockSlot(m, slot), ship = m.ship(S.ship), M = m.crewSlot(slot);
+    if ((S.flags & ShipSlotFlag.STATE_MASK) !== ShipSlotFlag.ACTIVE || !Number.isFinite(targetRaw)) return false;
     const cur = getShipItemQty(slot, code);
     const free = Math.max(0, ship.maxCargo - b.cargoUsed(slot));
     const inPool = poolAmt(code);
@@ -400,15 +401,9 @@ export function mountCargoShipEditor(opts: CargoEditorOptions): { syncInPlace: (
 
   const autoFillAll = (): number => {
     let movedTotal = 0;
-    for (const item of getLefts()) {
-      for (const sh of getShips()) {
-        const rem = poolAmt(item.code);
-        if (rem <= 0) break;
-        const cur = getShipItemQty(sh.slot, item.code);
-        const free = Math.max(0, sh.max - b.cargoUsed(sh.slot));
-        const next = cur + Math.min(rem, free);
-        if (next > cur && setShipItemQty(sh.slot, item.code, next)) movedTotal += next - cur;
-      }
+    for (const { slot, code, amount } of planCargoLoading(m, getShips(), getLefts())) {
+      const cur = getShipItemQty(slot, code);
+      if (setShipItemQty(slot, code, cur + amount)) movedTotal += getShipItemQty(slot, code) - cur;
     }
     return movedTotal;
   };

@@ -151,6 +151,7 @@ export class GameClock {
         sea._pendingTeleportPort = undefined;
         g.port = pid;
         g.lastPort = null;
+        sea.syncUsedShips();
         await sea.enter();
         return;
       }

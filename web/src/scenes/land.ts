@@ -92,7 +92,7 @@ export class Land {
     }
     try {
       const r = this.workbench ? await this.workbench.play(() => menu!.yesNo()) : await menu!.yesNo();
-      return !!r && (!this.workbench || !this.mustLeave());
+      return !!r && !(this.workbench ? this.mustLeave() : this.explorationInterrupted());
     } finally {
       this.ui.primitives.endTalk();
     }
@@ -111,6 +111,7 @@ export class Land {
       message!(MessageId.ConfirmLanding);
       const ok = await menu!.yesNo();
       this.ui.primitives.endTalk();
+      if (this.explorationInterrupted()) return;
       if (!ok) {
         g.discoveryId = null;
         return;
@@ -129,6 +130,7 @@ export class Land {
   async leave(): Promise<0 | 1> { return (await this.ask(0x1a1)) ? 0 : 1; }
 
   stay(discovery: boolean): void {
+    if (this.explorationInterrupted()) return;
     const g = this.m.globals;
     g.seaFlags2 = (g.seaFlags2 & ~(SeaFlag2.AUTO_MASK | SeaFlag2.LANDED_MASK)) | SeaFlag2.STOPPED | (discovery ? SeaFlag2.LANDED_DISCOVERY : this.flag ? SeaFlag2.LANDED_COAST : SeaFlag2.LANDED_SHORE);
   }
@@ -214,7 +216,8 @@ export class Land {
   }
 
   explorationInterrupted(): boolean {
-    return this.visitId !== this.sea.landVisitId || Boolean(this.c.palette!.ending) || this.sea.timeAbort() || this.m.globals.port !== null;
+    return this.visitId !== this.sea.landVisitId || this.rt !== this.c.landRT
+      || Boolean(this.c.palette!.ending) || this.sea.timeAbort() || this.m.globals.port !== null;
   }
 
   mustLeave(): boolean {
@@ -328,21 +331,10 @@ export class Land {
 
   // 雇用向导
   async guides(): Promise<void> {
-    const m = this.m;
-    const sea = this.sea;
     if (!(await this.ask(0x1b1))) return;
-    let found = -1;
-    for (let i = 0; i < GameConst.FLEET_SHIPS; i++) {
-      if (this.present(i) && m.crewSlot(i).food >= 20) {
-        found = i;
-        break;
-      }
-    }
-    if (found >= 0) {
-      const cs = m.crewSlot(found);
-      cs.food -= 20;
-      sea.seaPanel();
-      this.rt.guideCount = this.rt.guideCount + 5;
+    if (this.takeSupply("food", 20)) {
+      this.sea.seaPanel();
+      this.rt.guideCount += 5;
       await this.talk(0x1b2, this.rt.guideCount);
     } else {
       await this.talk(0x1b3);
@@ -363,10 +355,10 @@ export class Land {
     }
     if (this.workbench && this.mustLeave()) this.ui.primitives.endTalk();
     else await this.finishTalk();
-    const s6 = hero.getStats(6);
-    const s7 = hero.getStats(7);
-    hero.setStats(6, s6 - Math.min(2, s6 - 50));               // +22 < 50 时也减 2 (原版)
-    hero.setStats(7, s7 - Math.min(2, s7));
+    if (this.explorationInterrupted()) return;
+    const charm = hero.getStats(6);
+    hero.setStats(6, Math.max(charm >= 50 ? 50 : 0, charm - 2));
+    hero.setStats(7, Math.max(0, hero.getStats(7) - 2));
     this.rt.guideCount = 0;
     if (!this.workbench || !this.mustLeave()) await this.giveFood(food);
     this.sea.seaPanel();
@@ -406,16 +398,16 @@ export class Land {
   async repairDo(slot: number, sel: number): Promise<void> {
     const m = this.m;
     const sea = this.sea;
-    const k = sel;
-    let total = 0;
-    for (let i = 0; i < GameConst.FLEET_SHIPS; i++) if (this.present(i)) total = total + m.crewSlot(i).material;
+    const slots = this.shipSlots();
+    if (!slots.includes(slot) || !Number.isInteger(sel) || sel < 0 || sel > 2 || this.explorationInterrupted()) return;
+    const total = slots.reduce((sum, i) => sum + m.crewSlot(i).material, 0);
     if (!total) return this.talk(0x1a3);
     const S = heroShipSlot(m, slot);
-    const T = this.shipTypeOf(S);
-    const d = [S.maxDurability - S.durability, T.turn - S.turn, T.propulsion - S.propulsion];
-    if (!d[k]) return this.talk(0x1a4);
-    const max = Math.min(total, Math.trunc((d[k] + 4) / 5));
-        this.b.crewSpeaks();
+    const ship = S.ship;
+    const row = this.repairRows(S)[sel];
+    if (row.cur >= row.max) return this.talk(0x1a4);
+    const max = Math.min(total, Math.ceil((row.max - row.cur) / 5));
+    this.b.crewSpeaks();
     this.c.message!(MessageId.AskRepairMaterials, max);
     let amount: number;
     if (this.workbench) {
@@ -423,36 +415,38 @@ export class Land {
       this.ui.primitives.endTalk();
       if (this.mustLeave()) return;
       amount = (await this.workbench.repairAmount(text, max)) ?? 0;
-      if (!amount || this.mustLeave()) return;
+      if (this.mustLeave()) return;
     } else {
       amount = (await this.b.numpad.input(0, max)) ?? 0;
       this.ui.primitives.endTalk();
     }
-    const n = amount;
-    this.takeMaterials(n);
-    if (!this.workbench) sea.seaPanel();
-    const add = 5 * n;
-    if (k === 0) S.durability = Math.min(S.maxDurability, S.durability + add);
-    else if (k === 1) S.turn = Math.min(T.turn, S.turn + add);
-    else if (k === 2) S.propulsion = Math.min(T.propulsion, S.propulsion + add);
-    if (this.workbench) {
-      sea.fleetDurability(sea.fleet);
-      sea.seaPanel();
-    }
+    // 输入期间可能换船、离岸或消耗资材。按当前缺口核验，不能少扣多修。
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > max || this.explorationInterrupted()
+      || !this.present(slot) || S.ship !== ship) return;
+    const current = this.repairRows(S)[sel];
+    if (amount > Math.ceil((current.max - current.cur) / 5) || !this.takeSupply("material", amount)) return;
+    const key = (["durability", "turn", "propulsion"] as const)[sel];
+    S[key] = Math.min(current.max, current.cur + amount * 5);
+    sea.fleetDurability(sea.fleet);
+    sea.seaPanel();
   }
 
-  // 依船位顺序从「在」的船扣资材
-  takeMaterials(n: number): void {
-    const m = this.m;
-    let rem = n;
-    for (let i = 0; i < GameConst.FLEET_SHIPS; i++) {
-      if (!this.present(i)) continue;
-      const cs = m.crewSlot(i);
-      const old = cs.material;
-      cs.material = old - Math.min(old, rem);
-      rem = rem + cs.material - old;
-      if (!rem) break;
+  // 只动用现役船，库存足够才扣。宴请优先整船取粮，不够时再合并各船余粮。
+  private takeSupply(key: "food" | "material", amount: number): boolean {
+    const holds = this.shipSlots().map(i => this.m.crewSlot(i));
+    const single = key === "food" && holds.find(cs => cs.food >= amount);
+    if (single) {
+      single.food -= amount;
+      return true;
     }
+    if (holds.reduce((sum, cs) => sum + cs[key], 0) < amount) return false;
+    for (const cs of holds) {
+      const take = Math.min(amount, cs[key]);
+      cs[key] -= take;
+      amount -= take;
+      if (!amount) break;
+    }
+    return true;
   }
 
   // ================= 34734 搜索 =================
@@ -527,6 +521,7 @@ export class Land {
   }
 
   applyWater(adds: Iterable<[number, number]>): void {
+    if (this.explorationInterrupted()) return;
     const m = this.m;
     for (const [slot, add] of adds) {
       if (!Number.isInteger(slot) || slot < 0 || slot >= GameConst.FLEET_SHIPS || !this.present(slot)

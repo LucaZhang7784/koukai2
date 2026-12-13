@@ -34,6 +34,15 @@ export function calcLoanLimit(rank: number, balance: number): number {
   return 10000 * rank * rank + balance + 1000;
 }
 
+/** 月薪以十金币为单位入账，忠诚增量只按实际增加的月薪计算。 */
+export function calcWageRaise(current: number, requested: number, max: number, loyalty: number) {
+  if (!Number.isFinite(requested)) return null;
+  const units = Math.floor(Math.min(requested, max) / 10);
+  const increase = units * 10 - current;
+  if (increase <= 0) return null;
+  return { units, loyalty: Math.min(100, loyalty + Math.trunc(increase / 5)) };
+}
+
 // ---------------- 交易所 ----------------
 
 export function goodsCategory(goodsId: number, catEnd: ReadonlyArray<number>): number {

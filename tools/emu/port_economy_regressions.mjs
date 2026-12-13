@@ -101,20 +101,67 @@ export async function testPortEconomy({ M, test, withFakeDom, createBuildingHarn
     }
   }
 
+  const setSupply = (cls, k, amount) => {
+    const input = cls("uw2-input-num-sm")[k];
+    input.value = String(amount); input.dispatch("change", {});
+  };
+  const confirmSupplies = cls => cls("uw2-btn").find(el => el.textContent.startsWith("确认补给")).click();
+
+  for (const blocked of ["no driver", "no water", "crew reassigned"]) {
+    await bench("failed departure preserves the pending supplies: " + blocked, async ({ b, m, cs, flag, scene, cls, button, visit, close, reload }) => {
+      cs.lookRatio = blocked === "no driver" ? 0 : 50;
+      cs.water = blocked === "no water" ? 0 : 51;
+      cs.food = 3; cs.material = 4;
+      m.portEconomy(0).setPrices(2, 100);
+      const before = b.money;
+      let attempts = 0;
+      scene.departFromPort = async () => { attempts++; return false; };
+      const v = await visit(3);
+      setSupply(cls, 1, 5); setSupply(cls, 2, 1);
+      if (blocked === "crew reassigned") flag.crew = 0;
+      button("出航").click();
+      await Promise.resolve();
+      assert.deepEqual([attempts, b.money, cs.food, cs.material], [0, before, 3, 4]);
+      confirmSupplies(cls);
+      await close(v); await reload();
+      assert.deepEqual([b.money, cs.food, cs.material], [before - 150, 53, 1]);
+      assert.equal(cs.loadTotal, b.loadTotal(0));
+    });
+  }
+
+  for (const changed of ["other hold full", "stock", "ship", "price", "negative cash"]) {
+    await bench("wharf rechecks the entire order before writing: " + changed, async ({ b, m, cs, flag, cls, visit, close }) => {
+      const other = M.fleetShipSlot(M.heroFleet(m), 1);
+      Object.assign(other.data, flag.data, { ship: 1 });
+      Object.assign(m.crewSlot(1).data, structuredClone(cs.data), { captain: 1 });
+      m.ship(1).maxCargo = 20;
+      m.portEconomy(0).setPrices(2, 100);
+      const v = await visit(3);
+      setSupply(cls, 1, 2); setSupply(cls, 5, 3);
+      if (changed === "other hold full") {
+        m.crewSlot(1).setCargoGoods(0, 1); m.crewSlot(1).setCargoAmts(0, 18);
+      }
+      if (changed === "stock") m.crewSlot(1).food = 50;
+      if (changed === "ship") other.ship = 2;
+      if (changed === "price") m.portEconomy(0).setPrices(2, 150);
+      if (changed === "negative cash") b.money = -1;
+      const state = () => [b.money, structuredClone(cs.data), structuredClone(m.crewSlot(1).data)];
+      const before = state();
+      confirmSupplies(cls);
+      assert.deepEqual(state(), before);
+      await close(v);
+    });
+  }
+
   await bench("changing supplies preserves partial barrels and persists the actual load", async ({ b, m, cs, cls, visit, close, reload }) => {
     m.party.waterRation = 50; m.party.foodRation = 50;
     cs.water = 59; cs.food = 57;
     const v = await visit(3);
     assert.ok(cls("uw2-pill").some(el => el.textContent === "9 天"), "each stock covers nine days at six units a day");
-    const set = (k, amount) => {
-      const input = cls("uw2-input-num-sm")[k];
-      input.value = String(amount); input.dispatch("change", {});
-    };
-    const confirm = () => cls("uw2-btn").find(el => el.textContent.startsWith("确认补给")).click();
-    set(2, 1); confirm();
+    setSupply(cls, 2, 1); confirmSupplies(cls);
     assert.deepEqual([cs.water, cs.food, cs.material], [59, 57, 1]);
     assert.equal(cs.loadTotal, b.loadTotal(0));
-    set(0, 6); set(1, 4); confirm();
+    setSupply(cls, 0, 6); setSupply(cls, 1, 4); confirmSupplies(cls);
     await close(v); await reload();
     assert.deepEqual([cs.water, cs.food], [69, 47]);
     assert.equal(cs.loadTotal, b.loadTotal(0));
@@ -234,6 +281,24 @@ export async function testPortEconomy({ M, test, withFakeDom, createBuildingHarn
     assert.equal(free.disabled, true); free.click();
     assert.deepEqual([m.inventory(0), b.money], [id, M.GameConst.MAX_CASH - 1]); await close(v);
   });
+  await bench("automatic stowage keeps the only free commodity row available for a new kind", async ({ b, m, cs, flag, button, read, reload }) => {
+    const second = M.fleetShipSlot(M.heroFleet(m), 1), other = m.crewSlot(1);
+    Object.assign(second.data, flag.data, { ship: 1 });
+    Object.assign(other.data, structuredClone(cs.data), { captain: 1 });
+    for (let j = 0; j < 5; j++) {
+      if (j < 4) { cs.setCargoGoods(j, j); cs.setCargoAmts(j, 1); }
+      other.setCargoGoods(j, j + 5); other.setCargoAmts(j, 1);
+    }
+    m.ship(0).maxCargo = 5; m.ship(1).maxCargo = 7;
+    const goods = [0x80, 5, 12], amt = [1, 1, 1];
+    const closed = b.leftovers({ goods, amt });
+    button("一键装入舰队").click();
+    assert.deepEqual(amt, [0, 0, 0]);
+    await closed; await reload();
+    assert.deepEqual(read().at(-1), [12, 1]);
+    assert.deepEqual([other.water, other.getCargoAmts(0)], [10, 2]);
+    for (const i of [0, 1]) assert.equal(b.cargoUsed(i), m.ship(i).maxCargo);
+  });
   await bench("trade-in / prize cargo can auto-stow into an old split stack", async ({ b, cs, button, read, reload }) => {
     const code = 12, goods = new Array(9).fill(null), amt = new Uint16Array(9);
     goods[0] = code; amt[0] = 1;
@@ -243,5 +308,28 @@ export async function testPortEconomy({ M, test, withFakeDom, createBuildingHarn
     button("一键装入舰队").click(); await closed;
     await reload();
     assert.deepEqual([read(), goods[0], amt[0]], [[[code, 24]], null, 0]);
+  });
+  await bench("merging legacy stacks frees a commodity row in the same automatic load", async ({ b, cs, button, read }) => {
+    for (const [i, code] of [12, 12, 2, 3, 4].entries()) { cs.setCargoGoods(i, code); cs.setCargoAmts(i, 1); }
+    const goods = [12, 13, 12], amt = [1, 1, 1];
+    const closed = b.leftovers({ goods, amt });
+    button("一键装入舰队").click();
+    assert.deepEqual(amt, [0, 0, 0]);
+    await closed;
+    assert.deepEqual(read(), [[12, 4], [13, 1], [2, 1], [3, 1], [4, 1]]);
+  });
+  await bench("automatic stowage splits a large stack without blocking a second type", async ({ b, m, cs, flag, button }) => {
+    const other = m.crewSlot(1);
+    Object.assign(M.fleetShipSlot(M.heroFleet(m), 1).data, flag.data, { ship: 1 });
+    Object.assign(other.data, structuredClone(cs.data), { captain: 1 });
+    for (const [i, code] of [1, 2, 3, 12, 13].entries()) { cs.setCargoGoods(i, code); cs.setCargoAmts(i, 1); }
+    for (let i = 0; i < 4; i++) { other.setCargoGoods(i, i); other.setCargoAmts(i, 1); }
+    m.ship(0).maxCargo = 7; m.ship(1).maxCargo = 6;
+    const goods = [12, 13], amt = [3, 1];
+    const closed = b.leftovers({ goods, amt });
+    button("一键装入舰队").click();
+    assert.deepEqual(amt, [0, 0]);
+    await closed;
+    assert.deepEqual([cs.getCargoAmts(3), cs.getCargoAmts(4), other.getCargoGoods(4), other.getCargoAmts(4)], [2, 2, 12, 2]);
   });
 }
