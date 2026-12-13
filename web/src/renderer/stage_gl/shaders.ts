@@ -90,6 +90,7 @@ uniform highp float uTimeSec;
 uniform float uStormMix;
 uniform vec2 uHeroMoveDir;
 uniform highp vec2 uOceanDrift;
+uniform vec2 uOceanVel;
 uniform float uAtmosphereLevel;
 uniform float uSimpleWater;
 uniform float uShadowLevel;
@@ -181,10 +182,26 @@ vec3 shadeOceanSurface(
     : evalSeaWaveNormal(worldPx, tWave, ampWave, uOceanDrift, depthVar);
   vec3 surfN = normalize(mix(N, wN, 0.88));
   float deepMask = smoothstep(0.45, 0.95, isWater);
+  highp float absLat = abs(worldPx.y - 20480.0);
+  float tropicMix = 1.0 - smoothstep(1800.0, 6400.0, absLat);
+  float polarMix = smoothstep(10500.0, 16500.0, absLat);
   vec3 pureOcean = mix(vec3(0.032, 0.17, 0.45), vec3(0.068, 0.28, 0.60), depthVar);
+  pureOcean = mix(pureOcean, vec3(0.050, 0.31, 0.57), tropicMix * 0.24);
+  pureOcean = mix(pureOcean, vec3(0.035, 0.16, 0.36), polarMix * 0.28);
   pureOcean = mix(pureOcean, vec3(0.028, 0.11, 0.26), uStormMix * 0.72);
   vec3 oceanAlbedo = mix(albedo, pureOcean, deepMask * 0.85);
   oceanAlbedo *= 1.0 + clamp((wN.x + wN.y) * 0.42, -0.18, 0.34) * deepMask;
+
+  float curMag = length(uOceanVel);
+  if (uSimpleWater < 0.5 && curMag > 0.16) {
+    vec2 curDir = uOceanVel / curMag;
+    vec2 curSide = vec2(-curDir.y, curDir.x);
+    highp float along = dot(worldPx, curDir);
+    highp float across = dot(worldPx, curSide);
+    vec2 st = texture(uNoiseTex, vec2(along * 0.0018 - uTimeSec * 0.055, across * 0.0075)).rg;
+    float streak = smoothstep(0.62, 0.88, st.r * 0.65 + st.g * 0.35) * min(1.0, curMag);
+    oceanAlbedo = mix(oceanAlbedo, vec3(0.14, 0.42, 0.72), streak * deepMask * 0.065 * (1.0 - uNightMix * 0.45));
+  }
 
   float surfFoam = 0.0;
   if (isWater < 0.78) {
@@ -197,7 +214,8 @@ vec3 shadeOceanSurface(
     float shoreEnv = smoothstep(0.05, 0.22, isWater) * (1.0 - smoothstep(0.34, 0.76, isWater));
     surfFoam = smoothstep(0.32, 0.90, surfWave) * shoreEnv * 0.72;
     float shelfTint = smoothstep(0.04, 0.35, isWater) * (1.0 - smoothstep(0.35, 0.78, isWater));
-    oceanAlbedo = mix(oceanAlbedo, vec3(0.11, 0.46, 0.62), shelfTint * 0.45);
+    vec3 shelfCol = mix(vec3(0.11, 0.46, 0.62), vec3(0.08, 0.58, 0.68), tropicMix);
+    oceanAlbedo = mix(oceanAlbedo, shelfCol, shelfTint * 0.45);
   }
 
   if (length(uHeroMoveDir) > 0.1) {
@@ -247,7 +265,7 @@ vec3 shadeOceanSurface(
   return mix(baseLit, waterLit, smoothstep(0.06, 0.68, isWater));
 }
 
-vec4 finishSeaFrag(vec3 lit, vec3 albedo, float cloudVal) {
+vec4 finishSeaFrag(vec3 lit, vec3 albedo, float cloudVal, highp vec2 worldPx) {
   float lanternPhase = uNightMix + uDuskMix * 0.52 + uDawnMix * 0.25;
   if (lanternPhase > 0.02) {
     vec2 dHero = (vUV - uHeroUv) * vec2(uViewSize.x / uViewSize.y, 1.0);
@@ -265,9 +283,11 @@ vec4 finishSeaFrag(vec3 lit, vec3 albedo, float cloudVal) {
     }
   }
 
-  float horizonFog = smoothstep(0.76, 1.0, vUV.y) * 0.08 * (1.0 - uNightMix * 0.55);
+  float polarMix = smoothstep(10500.0, 16500.0, abs(worldPx.y - 20480.0));
+  float horizonFog = smoothstep(0.76, 1.0, vUV.y) * (0.08 + polarMix * 0.045) * (1.0 - uNightMix * 0.55);
   vec3 fogCol = mix(vec3(0.42, 0.64, 0.86), vec3(0.76, 0.46, 0.36), uDuskMix);
   fogCol = mix(fogCol, vec3(0.74, 0.58, 0.66), uDawnMix);
+  fogCol = mix(fogCol, vec3(0.56, 0.72, 0.88), polarMix * 0.38 * (1.0 - uDuskMix * 0.6));
   lit = mix(lit, fogCol, horizonFog);
   return vec4(packFinalColor(lit, vUV), 1.0);
 }
@@ -330,7 +350,7 @@ void main() {
     if (noShadow) {
       vec3 openAlb = gammaApprox(SEA_TILE0_ALB, 0.16);
       vec3 litOpen = shadeOceanSurface(openAlb, vec3(0.0, 0.0, 1.0), 1.0, cloudShadow, 1.0, sunDir, sunCol, skyAmb, worldPx, screenPx, vec3(0.0));
-      fragColor = finishSeaFrag(litOpen, openAlb, cloudVal);
+      fragColor = finishSeaFrag(litOpen, openAlb, cloudVal, worldPx);
       return;
     }
   }
@@ -522,7 +542,7 @@ void main() {
     lit = shadeOceanSurface(albedo, N, isWater, sunShadow, ao, sunDir, sunCol, skyAmb, worldPx, screenPx, lit);
   }
 
-  fragColor = finishSeaFrag(lit, albedo, cloudVal);
+  fragColor = finishSeaFrag(lit, albedo, cloudVal, worldPx);
 }`;
 
 // 1-Pass 港内地面与港湾水面全屏前向渲染
@@ -655,6 +675,11 @@ void main() {
         0.42
       );
       cGrass *= 1.0 + sin(tileCoord.x * 0.55 + tileCoord.y * 0.42) * cos(tileCoord.x * 0.27 - tileCoord.y * 0.61) * 0.045;
+      if (uPortStyle < 0.5) cGrass *= vec3(1.03, 1.01, 0.93);
+      else if (abs(uPortStyle - 1.0) < 0.4) cGrass *= vec3(0.92, 1.01, 1.04);
+      else if (abs(uPortStyle - 2.0) < 0.4) cGrass *= vec3(1.06, 0.99, 0.88);
+      else if (abs(uPortStyle - 3.0) < 0.4 || abs(uPortStyle - 4.0) < 0.4) cGrass *= vec3(0.97, 1.06, 0.92);
+      else if (abs(uPortStyle - 5.0) < 0.4) cGrass *= vec3(0.95, 1.03, 0.98);
       nGrass = textureGrad(uGroundNrmTex, qGrass + pLocal, gdx, gdy).rgb;
     }
 
@@ -683,6 +708,8 @@ void main() {
         textureGrad(uGroundAtlas, qSand + pLocal2, gdx2, gdy2).rgb,
         0.38
       );
+      if (abs(uPortStyle - 1.0) < 0.4) cSand *= vec3(0.95, 0.97, 1.01);
+      else if (uPortStyle < 0.5 || abs(uPortStyle - 2.0) < 0.4) cSand *= vec3(1.04, 0.99, 0.91);
       nSand = textureGrad(uGroundNrmTex, qSand + pLocal, gdx, gdy).rgb;
     }
 
@@ -785,7 +812,9 @@ void main() {
       }
       float surfWave = sin(isWater * 20.0 + uTimeSec * 2.0 + wJitter * 2.6);
       float shoreEnv = smoothstep(0.04, 0.24, isWater) * (1.0 - smoothstep(0.38, 0.80, isWater));
-      float surfFoam = smoothstep(0.38, 0.92, surfWave) * shoreEnv * 0.48;
+      float dShore = (isWater - 0.22) * 6.0;
+      float shoreLine = max(0.0, 1.0 - dShore * dShore) * smoothstep(0.15, 0.90, sin(isWater * 38.0 - uTimeSec * 2.6 + wJitter * 3.2)) * 0.34;
+      float surfFoam = max(smoothstep(0.38, 0.92, surfWave) * shoreEnv * 0.48, shoreLine);
       float shelfTint = smoothstep(0.04, 0.36, isWater) * (1.0 - smoothstep(0.38, 0.82, isWater));
       oceanAlbedo = mix(oceanAlbedo, vec3(0.10, 0.44, 0.60), shelfTint * 0.52);
       oceanAlbedo = mix(oceanAlbedo, vec3(0.84, 0.94, 0.98), surfFoam * (1.0 - uNightMix * 0.45));
@@ -840,6 +869,15 @@ void main() {
     }
   }
 
+  if (uPortStyle > 0.5) {
+    vec3 styleFog = abs(uPortStyle - 1.0) < 0.4 ? vec3(0.58, 0.68, 0.78)
+      : abs(uPortStyle - 2.0) < 0.4 ? vec3(0.82, 0.68, 0.48)
+      : (abs(uPortStyle - 3.0) < 0.4 || abs(uPortStyle - 4.0) < 0.4) ? vec3(0.56, 0.74, 0.76)
+      : vec3(0.64, 0.72, 0.78);
+    float fogAmt = smoothstep(0.70, 1.0, vUV.y) * 0.045 * (1.0 - uNightMix * 0.65);
+    lit = mix(lit, styleFog, fogAmt);
+  }
+
   fragColor = vec4(packFinalColor(lit, vUV), 1.0);
 }`;
 
@@ -859,7 +897,19 @@ out highp vec2 vLocalUV;
 
 void main() {
   vec2 px;
-  if (uShadowMode > 1.5) {
+  if (uShadowMode > 3.5) {
+    // 海上港口灯塔夜间暖光晕（单一柔和圆形光晕，跨格无裁切）
+    vec2 rel = aQuad * 2.0 - 1.0;
+    px = vec2(uRect.x + rel.x * uRect.z, uRect.y + rel.y * uRect.w);
+  } else if (uShadowMode > 2.5) {
+    // 海上 NPC 航行舰船轻量尾流
+    vec2 back = -normalize(uShadowShear + vec2(0.0, -0.001));
+    vec2 rel = aQuad * 2.0 - 1.0;
+    px = vec2(
+      uRect.x + uRect.z * 0.5 + back.x * 22.0 + rel.x * 34.0,
+      uRect.y + uRect.w * 0.68 + back.y * 22.0 + rel.y * 34.0
+    );
+  } else if (uShadowMode > 1.5) {
     // 海上战船水面倒影：沿船底水线垂直倒映向下延伸
     float waterY = uRect.y - 3.0 + uRect.w * 0.92;
     float up = 0.94 - aQuad.y;
@@ -918,6 +968,39 @@ out vec4 fragColor;
 ${GLSL_ENV_HELPERS}
 
 void main() {
+  if (uShadowMode > 3.5) {
+    // 海上港口灯塔柔和圆形暖光晕
+    vec2 p = vLocalUV * 2.0 - 1.0;
+    float d2 = dot(p, p);
+    if (d2 >= 1.0) discard;
+    float beaconPhase = uShadowAlpha;
+    if (beaconPhase <= 0.01) discard;
+    float falloff = exp(-d2 * 5.2) * smoothstep(1.0, 0.20, sqrt(d2));
+    float pulse = 0.82 + 0.18 * sin(uTimeSec * 1.9 + uUvRect.x * 13.0 + uUvRect.y * 7.0);
+    float alpha = falloff * pulse * beaconPhase * 0.62;
+    vec3 glowCol = mix(vec3(1.05, 0.74, 0.34), vec3(1.18, 0.82, 0.38), uNightMix);
+    fragColor = vec4(glowCol * uFade, alpha);
+    return;
+  }
+  if (uShadowMode > 2.5) {
+    // 海上 NPC 航行舰船轻量 V 浪尾流
+    vec2 back = -normalize(uUvRect.xy + vec2(0.0, -0.001));
+    vec2 side = vec2(-back.y, back.x);
+    vec2 lp = (vLocalUV * 2.0 - 1.0) * 34.0 + back * 22.0;
+    float b = dot(lp, back);
+    float s = dot(lp, side);
+    if (b <= 3.0 || b >= 54.0) discard;
+    float armWidth = mix(2.4, 5.8, clamp(b / 52.0, 0.0, 1.0));
+    float arm = abs(abs(s) - (4.0 + b * 0.34));
+    float vArm = smoothstep(armWidth, 0.4, arm) * smoothstep(3.0, 11.0, b) * (1.0 - smoothstep(14.0, 52.0, b));
+    float centerWake = smoothstep(4.5, 0.5, abs(s)) * (1.0 - smoothstep(6.0, 38.0, b)) * 0.50;
+    float ripple = 0.60 + 0.40 * sin(b * 0.46 - uTimeSec * 6.0);
+    float alpha = clamp((vArm + centerWake) * ripple * 0.62, 0.0, 0.62) * (1.0 - uNightMix * 0.45);
+    if (alpha <= 0.01) discard;
+    vec3 wakeCol = mix(vec3(0.78, 0.90, 0.96), vec3(0.42, 0.56, 0.72), uNightMix * 0.65);
+    fragColor = vec4(packFinalColor(wakeCol, vScreenUV), alpha);
+    return;
+  }
   if (uShadowMode > 1.5) {
     // 海上战船动态水波倒影（仅在水面绘制，靠岸时按海岸水体掩码自然裁切）
     highp vec2 screenPx = vec2(vScreenUV.x * uViewSize.x, (1.0 - vScreenUV.y) * uViewSize.y);

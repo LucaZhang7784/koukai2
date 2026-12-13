@@ -15,6 +15,7 @@ export interface StageSprite {
   w: number;
   h: number;
   sortY: number;
+  wakeDir?: [number, number];
 }
 
 export interface StageBuilding {
@@ -76,6 +77,8 @@ export interface StageRenderParams {
   stormMix?: number;
   heroMoveDir?: [number, number];
   oceanDrift?: [number, number];
+  oceanVel?: [number, number];
+  portBeacons?: Array<[number, number]>;
 }
 
 export interface TexEntry {

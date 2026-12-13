@@ -9,6 +9,9 @@ function invalidateFbo(gl: WebGL2RenderingContext, attachments: number[]): void 
   }
 }
 
+const beaconMixState = { val: 0, lastMs: 0 };
+const portEnvMixState = { active: false, night: 0, dawn: 0, dusk: 0, overcast: 0, lastMs: 0 };
+
 export const renderMethods = {
 
   render(p: StageRenderParams): HTMLCanvasElement | null {
@@ -96,10 +99,47 @@ export const renderMethods = {
     const padU = 0.5 / Math.max(1, chW || chAlbEnt?.w || p.charsCols * 128);
     const padV = 0.5 / Math.max(1, chH || chAlbEnt?.h || p.charsRows * 128);
 
-    const nightMix = p.mode === "night" ? 1 : 0;
-    const dawnMix = p.mode === "dawn" ? 1 : 0;
-    const duskMix = p.mode === "dusk" ? 1 : 0;
-    const overcastMix = p.mode === "overcast" ? 1 : 0;
+    const tgtNight = p.mode === "night" ? 1 : 0;
+    const tgtDawn = p.mode === "dawn" ? 1 : 0;
+    const tgtDusk = p.mode === "dusk" ? 1 : 0;
+    const tgtOvercast = p.mode === "overcast" ? 1 : 0;
+    const nowMs = p.timeSec * 1000;
+    let nightMix = tgtNight;
+    let dawnMix = tgtDawn;
+    let duskMix = tgtDusk;
+    let overcastMix = tgtOvercast;
+    if (!isSea) {
+      const dtPort = portEnvMixState.lastMs > 0 ? Math.max(0, (nowMs - portEnvMixState.lastMs) * 0.001) : 1;
+      portEnvMixState.lastMs = nowMs;
+      if (!portEnvMixState.active || dtPort > 0.5) {
+        portEnvMixState.active = true;
+        portEnvMixState.night = tgtNight;
+        portEnvMixState.dawn = tgtDawn;
+        portEnvMixState.dusk = tgtDusk;
+        portEnvMixState.overcast = tgtOvercast;
+      } else {
+        const a = Math.min(1, dtPort * 1.4);
+        portEnvMixState.night += (tgtNight - portEnvMixState.night) * a;
+        portEnvMixState.dawn += (tgtDawn - portEnvMixState.dawn) * a;
+        portEnvMixState.dusk += (tgtDusk - portEnvMixState.dusk) * a;
+        portEnvMixState.overcast += (tgtOvercast - portEnvMixState.overcast) * a;
+      }
+      nightMix = portEnvMixState.night;
+      dawnMix = portEnvMixState.dawn;
+      duskMix = portEnvMixState.dusk;
+      overcastMix = portEnvMixState.overcast;
+    } else {
+      portEnvMixState.active = false;
+    }
+    const tgtBeacon = isSea ? Math.min(1, nightMix + duskMix * 0.52) : 0;
+    const dtSec = beaconMixState.lastMs > 0 ? Math.max(0, (nowMs - beaconMixState.lastMs) * 0.001) : 1;
+    beaconMixState.lastMs = nowMs;
+    if (!isSea || dtSec > 0.5) {
+      beaconMixState.val = tgtBeacon;
+    } else {
+      beaconMixState.val += (tgtBeacon - beaconMixState.val) * Math.min(1, dtSec * 1.4);
+    }
+    const beaconFade = beaconMixState.val;
     const heroUvX = p.heroScreenX / p.vw;
     const heroUvY = 1.0 - p.heroScreenY / p.vh;
     const directVal = directToScreen ? 1.0 : 0.0;
@@ -231,6 +271,7 @@ export const renderMethods = {
       const wo = p.worldOriginPx ?? [p.camPxX, p.camPxY];
       const md = p.heroMoveDir ?? [0, 0];
       const od = p.oceanDrift ?? [0, 0];
+      const ov = p.oceanVel ?? [0, 0];
       const albEnt = this.imgTexCache.get("sea_alb");
       const tileTexW = (albEnt?.w || p.sheetCols * 64) / Math.max(1, p.sheetCols);
       const tileTexH = (albEnt?.h || p.sheetRows * 64) / Math.max(1, p.sheetRows);
@@ -265,6 +306,7 @@ export const renderMethods = {
       gl.uniform1f(this.uLoc(this.progSea, "uStormMix"), p.stormMix ?? 0);
       gl.uniform2f(this.uLoc(this.progSea, "uHeroMoveDir"), md[0], md[1]);
       gl.uniform2f(this.uLoc(this.progSea, "uOceanDrift"), od[0], od[1]);
+      gl.uniform2f(this.uLoc(this.progSea, "uOceanVel"), ov[0], ov[1]);
       gl.uniform1f(this.uLoc(this.progSea, "uAtmosphereLevel"), q.atmosphereLevel);
       gl.uniform1f(this.uLoc(this.progSea, "uSimpleWater"), q.simpleWater ? 1.0 : 0.0);
       gl.uniform1f(this.uLoc(this.progSea, "uShadowLevel"), q.shadowLevel);
@@ -300,7 +342,8 @@ export const renderMethods = {
     }
 
     // ---- 2. 实体与脚底软影单通道前向绘制 ----
-    if (hasEntities) {
+    const hasBeacons = Boolean(isSea && p.portBeacons && p.portBeacons.length > 0 && beaconFade > 0.01);
+    if (hasEntities || hasBeacons) {
       gl.bindVertexArray(this.spriteVao);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -352,9 +395,23 @@ export const renderMethods = {
         }
       }
 
-      // 2b) 港内角色脚底软影 / 海上战船动态水面倒影
+      // 2b) 港内角色脚底软影 / 海上战船动态水面倒影与 NPC 尾流
       if (sortedSpr.length > 0) {
         if (isSea) {
+          let drewWake = false;
+          for (const sp of sortedSpr) {
+            if (!sp.wakeDir) continue;
+            if (!drewWake) {
+              drewWake = true;
+              bindSet(dummyTex, dummyTex, dummyTex, 5.0);
+              gl.uniform1f(uShdModeL, 3.0);
+              gl.uniform1f(uCutL, 0.0);
+            }
+            gl.uniform2f(uShearL, sp.wakeDir[0], sp.wakeDir[1]);
+            gl.uniform4f(uRectL, sp.xPx, sp.yPx, sp.w, sp.h);
+            gl.uniform4f(uUvL, sp.wakeDir[0], sp.wakeDir[1], 0, 0);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          }
           bindSet(chAlbTex, chNrmTex, seaMatTex ?? dummyTex, 5.0);
           gl.uniform1f(uShdModeL, 2.0);
           gl.uniform1f(uCutL, 0.08);
@@ -418,6 +475,20 @@ export const renderMethods = {
           gl.uniform4f(uUvL, b.uvRect[0], b.uvRect[1], b.uvRect[2], b.uvRect[3]);
         }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      if (hasBeacons) {
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        bindSet(dummyTex, dummyTex, dummyTex, 5.0);
+        gl.uniform1f(uShdModeL, 4.0);
+        gl.uniform1f(uCutL, 0.0);
+        gl.uniform1f(uShdAlphaL, beaconFade);
+        const rad = p.tilePx * 0.72;
+        for (const [bx, by] of p.portBeacons!) {
+          gl.uniform4f(uRectL, bx, by, rad, rad);
+          gl.uniform4f(uUvL, bx * 0.01, by * 0.01, 0, 0);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       }
     }
 

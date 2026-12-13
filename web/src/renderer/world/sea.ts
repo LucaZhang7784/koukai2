@@ -432,7 +432,12 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
     const sh = Math.round(TILE * 2);
     const dx = sx;
     const dy = sy;
-    visibleSprites.push({ spriteIdx: idx, xPx: dx, yPx: dy, w: sw, h: sh, sortY: sy + TILE * 2 });
+    let wakeDir: [number, number] | undefined;
+    if (!isHero && !paused && fl.dir < 8) {
+      const ang = ((fl.dir & 7) * Math.PI) / 4;
+      wakeDir = [Math.sin(ang), -Math.cos(ang)];
+    }
+    visibleSprites.push({ spriteIdx: idx, xPx: dx, yPx: dy, w: sw, h: sh, sortY: sy + TILE * 2, wakeDir });
   };
 
   if (w === 0 || w === 2) {
@@ -506,6 +511,21 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
         }
       }
       const oceanDrift = evalSmoothOceanDrift(m, tNow, paused);
+      const portBeacons: Array<[number, number]> = [];
+      const isPortTile = (t: number) => t >= 0x74 && t <= 0x7b;
+      for (let r = 1; r < padH - 1; r++) {
+        const rowOff = r * padW;
+        for (let c = 1; c < padW - 1; c++) {
+          const t = seaBuf[rowOff + c];
+          if (isPortTile(t) && !isPortTile(seaBuf[rowOff + c - 1]) && !isPortTile(seaBuf[rowOff - padW + c])) {
+            const bx = (c - 2 + 1.0) * TILE - offPxXF;
+            const by = (r - 2 + 0.48) * TILE - offPxYF;
+            if (bx >= -48 && bx <= vw + 48 && by >= -48 && by <= vh + 48) {
+              portBeacons.push([bx, by]);
+            }
+          }
+        }
+      }
       const baseRw = scr?.canvas?.width || vw;
       const baseRh = scr?.canvas?.height || vh;
       const glOut = glLive.render({
@@ -539,6 +559,8 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
         stormMix: w === 1 ? 1.0 : w === 2 ? 0.35 : 0.0,
         heroMoveDir,
         oceanDrift,
+        oceanVel: [curDriftBox.vx, curDriftBox.vy],
+        portBeacons,
         imgUrls: {
           alb: albS.url,
           nrm: nrmS.url,

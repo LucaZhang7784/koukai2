@@ -159,7 +159,8 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const sw = Math.round(sh.size * TILE);
       const shPx = sw;
       const sx = Math.round(sh.x * TILE - sw * 0.5 - camPxX);
-      const sy = Math.round(sh.y * TILE - shPx * 0.90 - camPxY);
+      const bob = Math.sin(tNow * 0.0022 + sh.x * 0.7 + sh.y * 0.5) * 1.4;
+      const sy = sh.y * TILE - shPx * 0.90 - camPxY + bob;
       if (sx + sw <= -SHADOW_CULL_PAD || sx >= vw + SHADOW_CULL_PAD || sy + shPx <= -SHADOW_CULL_PAD || sy >= vh + SHADOW_CULL_PAD) continue;
       const col = sh.spriteIdx % scols;
       const row = Math.floor(sh.spriteIdx / scols);

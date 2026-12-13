@@ -164,6 +164,7 @@ export const warmupMethods = {
       gl.uniform1f(this.uLoc(this.progSea, "uStormMix"), 0);
       gl.uniform2f(this.uLoc(this.progSea, "uHeroMoveDir"), 0, 0);
       gl.uniform2f(this.uLoc(this.progSea, "uOceanDrift"), 0, 0);
+      gl.uniform2f(this.uLoc(this.progSea, "uOceanVel"), 0, 0);
       gl.uniform1f(this.uLoc(this.progSea, "uAtmosphereLevel"), 2.0);
       gl.uniform1f(this.uLoc(this.progSea, "uSimpleWater"), 0.0);
       gl.uniform1f(this.uLoc(this.progSea, "uShadowLevel"), 2.0);
