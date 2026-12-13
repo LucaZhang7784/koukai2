@@ -26,7 +26,7 @@ export async function runDomItemShopWorkbench(shop: ItemShop): Promise<void> {
     let tab = 0; // 0 = 买进, 1 = 卖出
     let selIdx = 0;
     let notice = initGreet;
-    let haggleState: { it: number; price: number } | null = null;
+    let haggleState: { it: number; price: number; accepted: boolean } | null = null;
 
     const done = () => {
       if (settled) return;
@@ -294,7 +294,7 @@ export async function runDomItemShopWorkbench(shop: ItemShop): Promise<void> {
           detail.appendChild(buyBtn);
         } else {
           const basePrice = calcItemSellBasePrice(item.priceDiv100);
-          const activePrice = haggleState && haggleState.it === it ? haggleState.price : basePrice;
+          const activePrice = haggleState && haggleState.it === it && haggleState.accepted ? haggleState.price : basePrice;
           const room = Math.max(0, GameConst.MAX_CASH - shop.money);
           const saleBlock = (space: number) => activePrice <= 0 ? "本店不收购此道具。"
             : activePrice <= space ? "" : space <= 0 ? "持有现金已达上限，暂时无法卖出。"
@@ -304,16 +304,18 @@ export async function runDomItemShopWorkbench(shop: ItemShop): Promise<void> {
             addPriceRow("交易状态", "不可出售", "is-danger");
           } else {
             addPriceRow("基础卖价", `${basePrice.toLocaleString()} 金币`);
-            if (haggleState && haggleState.it === it) {
+            if (haggleState && haggleState.it === it && haggleState.accepted) {
               addPriceRow("议价后", `${activePrice.toLocaleString()} 金币`, "is-gold");
             }
             if (!equipped && block) addPriceRow("暂不可卖", block, "is-danger");
           }
           detail.appendChild(priceList);
 
-          const ask = haggleState && haggleState.it === it
+          const ask = haggleState && haggleState.it === it && haggleState.accepted
             ? c.composeText!(t => { t.message(MessageId.ItemBargainAccepted); t.printf(ITEM_PRICE_FORMAT, activePrice); t.message(MessageId.BargainAmountSuffix); }).trim()
-            : c.composeText!(t => { t.message(MessageId.ItemSalePricePrefix, item.name); t.printf(ITEM_PRICE_FORMAT, activePrice); t.message(MessageId.BargainAmountSuffix); }).trim();
+            : haggleState && haggleState.it === it && !haggleState.accepted
+              ? "抱歉，这件物品实在不能再加价了。"
+              : c.composeText!(t => { t.message(MessageId.ItemSalePricePrefix, item.name); t.printf(ITEM_PRICE_FORMAT, activePrice); t.message(MessageId.BargainAmountSuffix); }).trim();
           const pAsk = document.createElement("div");
           pAsk.className = "uw2-speech-box";
           pAsk.textContent = ask;
@@ -351,9 +353,11 @@ export async function runDomItemShopWorkbench(shop: ItemShop): Promise<void> {
               const hero = m.heroPerson();
               if (sys.rng.random(100) <= hero.getStats(7)) {
                 const boosted = calcItemHaggleSellPrice(basePrice, hero.getStats(6));
-                haggleState = { it, price: boosted };
+                haggleState = { it, price: boosted, accepted: true };
+                notice = "";
               } else {
-                notice = capMsg(c, 0xf8);
+                haggleState = { it, price: basePrice, accepted: false };
+                notice = "抱歉，这件物品实在不能再加价了。";
               }
               render();
             });
