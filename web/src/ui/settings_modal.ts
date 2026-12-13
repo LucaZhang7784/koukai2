@@ -338,7 +338,7 @@ export function runDomSettingsModal(opts: {
         iconSvg: TAB_ICONS.general,
         pane,
         getMeta: () => {
-          const scaleOpt = opts.choices?.[0];
+          const scaleOpt = opts.choices?.find(c => c.label === "界面缩放") ?? opts.choices?.[0];
           if (scaleOpt) {
             const cur = scaleOpt.get();
             const found = scaleOpt.options.find(o => o.value === cur);

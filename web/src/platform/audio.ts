@@ -4,7 +4,7 @@ import { MAIN_BGM, type BgmGaidenOverlay } from "./bgm_tracks.ts";
 const UW2_TO_GAIDEN_SONG: Record<number, number> = {
   1: 11, 2: 11, 3: 0,
   4: 1, 5: 2, 6: 1, 7: 2, 8: 1, 9: 2,
-  10: 5, 11: 3, 12: 4, 13: 3, 14: 6, 15: 7,
+  10: 5, 11: 5, 12: 4, 13: 3, 14: 6,
   16: 8, 17: 8, 18: 9, 19: 10, 20: 8, 21: 12,
 };
 
@@ -43,9 +43,10 @@ export class BGM {
   volume = 0.8;
   muted = false;
   _outVol = 0.8;
-  pack: "ps1" | "cd30" = "ps1";
+  pack: "ps1" | "cd30" | "pc98" = "ps1";
   campaignMap: BgmGaidenOverlay | null = null;
   song = 0xff;
+  songIsGaiden = false;
   looping = false;
   _nativeGen = 0;
   _nativePlaying = false;
@@ -155,6 +156,7 @@ export class BGM {
 
   setCampaignOverlay(map: BgmGaidenOverlay | null): void {
     this.campaignMap = map || null;
+    if (!this.campaignMap) this.songIsGaiden = false;
   }
 
   playGaidenSong(gdId: number): Promise<void> {
@@ -163,7 +165,9 @@ export class BGM {
     const k = String(gdId);
     if (k in this.campaignMap.songs) {
       this.song = gdId;
-      const f = this.campaignMap.songs[k];
+      this.songIsGaiden = true;
+      const packMap = this.pack === "ps1" ? this.campaignMap.packs?.ps1 : this.pack === "pc98" ? this.campaignMap.packs?.pc98 : undefined;
+      const f = packMap?.[k] ?? this.campaignMap.songs[k];
       if (!f) { this.stop(); return Promise.resolve(); }
       return this.playFile(f, !(this.campaignMap.once || []).includes(gdId));
     }
@@ -171,11 +175,15 @@ export class BGM {
   }
 
   async setPack(pack: string): Promise<void> {
-    const nextPack: "ps1" | "cd30" = pack === "cd30" ? "cd30" : "ps1";
+    const nextPack: "ps1" | "cd30" | "pc98" = pack === "cd30" || pack === "pc98" ? pack : "ps1";
     if (this.pack === nextPack) return;
     this.pack = nextPack;
     if (this.song <= 0x17) {
-      await this.playSong(this.song);
+      if (this.songIsGaiden && this.campaignMap?.songs) {
+        await this.playGaidenSong(this.song);
+      } else {
+        await this.playSong(this.song);
+      }
     }
   }
 
@@ -242,9 +250,12 @@ export class BGM {
       if (mapped !== undefined) return this.playGaidenSong(mapped);
       if (String(id) in this.campaignMap.songs) return this.playGaidenSong(id);
     }
-    if (id <= 0x17) this.song = id;
+    if (id <= 0x17) {
+      this.song = id;
+      this.songIsGaiden = false;
+    }
     const k = String(id);
-    const packTrack = this.pack === "cd30" ? MAIN_BGM.packs.cd30[k] : undefined;
+    const packTrack = this.pack === "ps1" ? undefined : MAIN_BGM.packs[this.pack][k];
     const file = packTrack || MAIN_BGM.songs[k];
     if (file === null) { this.stop(); return Promise.resolve(); }
     if (file === undefined) return Promise.resolve();

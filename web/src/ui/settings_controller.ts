@@ -32,8 +32,8 @@ const RULE_TOGGLE_TEXT: Record<RuleToggleKey, { label: string; hint: string }> =
 
 export async function runDomSettings(ctx: any): Promise<void> {
   const prefs = (ctx.prefs ??= createDefaultPrefs());
-  const togglePack = async () => {
-    prefs.bgmPack = prefs.bgmPack === "cd30" ? "ps1" : "cd30";
+  const setPack = async (v: string) => {
+    prefs.bgmPack = v === "cd30" || v === "pc98" ? v : "ps1";
     savePrefs(prefs);
     await ctx.bgm?.setPack?.(prefs.bgmPack);
   };
@@ -60,14 +60,6 @@ export async function runDomSettings(ctx: any): Promise<void> {
   await runDomSettingsModal({
     title: "设置",
     toggles: [
-      {
-        label: "音乐版本",
-        onText: "30周年CD",
-        offText: "PS1版",
-        hint: "未收录曲目回退 PS1",
-        get: () => prefs.bgmPack === "cd30",
-        toggle: togglePack,
-      },
       ...(getNativePlatform() === null
         ? [{
             label: "防标签页休眠保活",
@@ -84,6 +76,17 @@ export async function runDomSettings(ctx: any): Promise<void> {
         : []),
     ],
     choices: [
+      {
+        label: "音乐版本",
+        hint: "CD 版未收录曲目回退 PS1",
+        options: [
+          { value: "ps1", label: "PS1版" },
+          { value: "cd30", label: "30周年CD" },
+          { value: "pc98", label: "PC-98版" },
+        ],
+        get: () => prefs.bgmPack ?? "ps1",
+        set: setPack,
+      },
       {
         label: "界面缩放",
         options: UI_SCALE_OPTIONS,

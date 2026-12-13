@@ -1,7 +1,7 @@
 // platform/prefs.ts — 跨存档的用户偏好（原生配置与 localStorage）
 import { readNativePrefsSync, writeNativePrefs } from "./storage_bridge.ts";
 
-export type BgmPackId = "ps1" | "cd30";
+export type BgmPackId = "ps1" | "cd30" | "pc98";
 export type UiScalePref = "auto" | "1" | "1.25" | "1.5" | "1.75" | "2";
 export type GraphicsQualityPref = "low" | "medium" | "high" | "custom";
 export type GraphicsResolutionPref = "1" | "1.5" | "2";
@@ -73,7 +73,7 @@ export function loadPrefs(): UserPrefs {
   }
   try {
     const parsed = JSON.parse(raw) as Partial<UserPrefs>;
-    if (parsed.bgmPack === "ps1" || parsed.bgmPack === "cd30") out.bgmPack = parsed.bgmPack;
+    if (parsed.bgmPack === "ps1" || parsed.bgmPack === "cd30" || parsed.bgmPack === "pc98") out.bgmPack = parsed.bgmPack;
     if (
       parsed.uiScale === "auto" ||
       parsed.uiScale === "1" ||

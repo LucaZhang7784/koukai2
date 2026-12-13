@@ -2026,6 +2026,8 @@ await test("4K UI scale calculation, Electron/Web applyUiScale, and settings cho
       ["general", "rules", "assist", "about"],
       "runDomSettings renders 4 category tabs",
     );
+    const generalMeta = findAll(navBtns[0], el => el.classList?.contains("uw2-settings-nav-meta"))[0];
+    assert.equal(generalMeta?.textContent, "自动", "general tab meta badge shows UI scale instead of BGM version");
     const panes = findAll(fakeBody, el => el.classList?.contains("uw2-settings-pane"));
     assert.equal(panes.find(p => p.dataset.tab === "general")?.hidden, false, "general pane active initially");
     assert.equal(panes.find(p => p.dataset.tab === "rules")?.hidden, true, "rules pane hidden initially");
