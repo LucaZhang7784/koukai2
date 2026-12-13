@@ -21,24 +21,25 @@ export const itemsMethods = {
     const S = this.S;
     const item = m.item(it);
     const t = item.kindFlags & ItemFlag.KIND_MASK;
-    if (t >= ItemKind.SURVEY) return { changed: false, text: this.dec(S.noEquip) };
+    const isGaidenDisguise = (id: number): boolean => m.isGaiden && id === 99;
+    if (t >= ItemKind.SURVEY && !isGaidenDisguise(it)) return { changed: false, text: this.dec(S.noEquip) };
     if (item.kindFlags & ItemFlag.EQUIPPED) {
       item.kindFlags &= ~ItemFlag.EQUIPPED;
       return { changed: true, equipped: false, text: this.dec(S.unequip) };
     }
-    const cat = (k: number): number => (k <= 3 ? 0 : k <= 5 ? 1 : k === 6 ? 2 : -1);
-    const slot: (number | null)[] = [null, null, null];
+    const cat = (id: number, k: number): number => (isGaidenDisguise(id) ? 3 : k <= 3 ? 0 : k <= 5 ? 1 : k === 6 ? 2 : -1);
+    const slot: (number | null)[] = [null, null, null, null];
     for (let i = 0; i < GameConst.INV_SLOTS; i++) {
       const x = m.inventory(i);
       if (x === null) continue;
       const Q = m.item(x);
       if (!(Q.kindFlags & ItemFlag.EQUIPPED)) continue;
       Q.kindFlags &= ~ItemFlag.EQUIPPED;
-      const k = cat(Q.kindFlags & ItemFlag.KIND_MASK);
+      const k = cat(x, Q.kindFlags & ItemFlag.KIND_MASK);
       if (k >= 0) slot[k] = x;
     }
     {
-      const k = cat(t);
+      const k = cat(it, t);
       if (k >= 0) slot[k] = it;
     }
     for (const x of slot) if (x !== null) m.item(x).kindFlags |= ItemFlag.EQUIPPED;
@@ -257,6 +258,14 @@ export const itemsMethods = {
     const g = m.globals;
     const { textOut } = this.c;
     const S = this.S;
+    const consumeItem = () => {
+      for (let i = 0; i < GameConst.INV_SLOTS; i++) {
+        if (m.inventory(i) === it) {
+          m.setInventory(i, null);
+          break;
+        }
+      }
+    };
     if (it === ItemId.RAT_POISON) {
       this.smallWin();
       if ((g.weather & Weather.RATS) === Weather.RATS) {
@@ -265,6 +274,7 @@ export const itemsMethods = {
       } else {
         textOut!.puts(S.noTrouble);
       }
+      consumeItem();
       await this.waitClose();
     } else if (it === ItemId.STORM_CHARM) {
       this.smallWin();
@@ -277,6 +287,7 @@ export const itemsMethods = {
         textOut!.puts(S.noTrouble2);
       }
       m.globals.stormCooldown = this.c.sys.rng.random(6) + 10;
+      consumeItem();
       await this.waitClose();
     } else if (it === ItemId.LIME_JUICE) {
       this.smallWin();
@@ -286,15 +297,11 @@ export const itemsMethods = {
       } else {
         textOut!.puts(S.good);
       }
+      consumeItem();
       await this.waitClose();
     } else {
       await this.cantUse(m.item(it).kindFlags & ItemFlag.KIND_MASK);
-    }
-    for (let i = 0; i < GameConst.INV_SLOTS; i++) {
-      if (m.inventory(i) === it) {
-        m.setInventory(i, null);
-        break;
-      }
+      return;
     }
   },
 } satisfies ThisType<Commands>;

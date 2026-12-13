@@ -1,6 +1,6 @@
 import { MessageId } from "../text/message_ids.ts";
 // scenes/wharf.ts — 码头状态与船坞扫描桥接 (现代工作台逻辑见 ui/buildings/wharf.ts)
-import { GameConst, ShipSlotFlag, TreatyFlag, PersonFleet, PortRegion, WorkFlag, PersonFace, PersonTrait } from "../model/flags.ts";
+import { GameConst, ShipSlotFlag, TreatyFlag, PersonFleet, PortRegion, PersonFace, PersonTrait } from "../model/flags.ts";
 import { WorldConst, getPartySalaryUnit, setPartySalaryUnit, setPortNpc } from "../model/world_helpers.ts";
 import { getWorkState } from "../model/story/business.ts";
 import type { Buildings } from "./buildings.ts";
@@ -18,12 +18,12 @@ export class WharfMethods {
     }
     this.guards();
     await this.crewDemands();
-    if (!g.commonChap && (w.flags & (WorkFlag.CARGO_DELIVERED | WorkFlag.ON_TIME)) && !(w.flags & WorkFlag.LATE) && !(((m.port(this.port).region & PortRegion.OWNER_MASK) ^ hero.face) & PersonFace.NATION_MASK)) {
+    if (!g.commonChap && (w.commissionFameEligible || w.royalRequestPending) && !w.royalAudienceStarted && !(((m.port(this.port).region & PortRegion.OWNER_MASK) ^ hero.face) & PersonFace.NATION_MASK)) {
       this.greet(0x199);
       this.c.message!(MessageId.KingManuel + (hero.face & PersonFace.NATION_MASK));
       this.c.message!(MessageId.SeekingHeroSuffix);
       await this.wait();
-      w.flags |= WorkFlag.ON_TIME;
+      w.royalRequestPending = true;
     }
     return await this.ui.workbenches.runWharf?.(this);
   }

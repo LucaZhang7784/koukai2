@@ -1,6 +1,6 @@
 // scenes/tavern/talk.ts — 酒馆: 饮酒叙话、传闻与航海者闲聊
 // 这组方法由 buildings.ts 的 mixinMethods 挂到 Buildings.prototype 上；方法里的 this 即 Buildings（ThisType）。
-import { MenuId, GameConst, PersonFace, BarmaidFlag, PersonTrait, WorkFlag, WorkKind, PortRegion } from "../../model/flags.ts";
+import { MenuId, GameConst, PersonFace, BarmaidFlag, PersonTrait, WorkKind, PortRegion } from "../../model/flags.ts";
 import { MessageId } from "../../text/message_ids.ts";
 import { Gamble } from "../gamble.ts";
 import { getCountryMonthlyExtra, WorldConst } from "../../model/world_helpers.ts";
@@ -78,9 +78,9 @@ export const talkMethods = {
     await this.wait();
     let done = false;
     if (g.commonChap) done = await this.rumorStory();
-    else if ((w.flags & (WorkFlag.CARGO_DELIVERED | WorkFlag.ON_TIME)) && !(w.flags & WorkFlag.LATE)) {
+    else if ((w.commissionFameEligible || w.royalRequestPending) && !w.royalAudienceStarted) {
       await this.rumorNation();
-      w.flags |= WorkFlag.ON_TIME;
+      w.royalRequestPending = true;
       done = true;
     }
     if (!done) {
@@ -100,7 +100,7 @@ export const talkMethods = {
         message!(MessageId.However);
         message!(MessageId.BeingPursued, this.p.nations[found]);
         await this.wait();
-      } else if (sys.rng.random(1300 - 12 * heat) > eco.commerce) {
+      } else if (sys.rng.random(Math.max(1, 1300 - 12 * Math.min(100, heat))) > eco.commerce) {
         await this.rumorPort();
       } else {
         await this.rumorTrade();

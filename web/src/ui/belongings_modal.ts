@@ -170,7 +170,7 @@ export async function runDomBelongings(cmd: any): Promise<void> {
             right.appendChild(speech);
           }
 
-          const isEquipable = itemType < ItemKind.SURVEY;
+          const isEquipable = itemType < ItemKind.SURVEY || (m.isGaiden && it === 99);
           const isUsable =
             itemType === ItemKind.SURVEY ||
             (itemType === ItemKind.SUNDRY && it >= ItemId.NAV_TOOL_FIRST && it <= ItemId.NAV_TOOL_LAST) ||

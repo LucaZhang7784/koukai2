@@ -1,6 +1,6 @@
 import { MessageId } from "../../text/message_ids.ts";
 // ui/buildings/palace.ts — 王宫一体化工作台
-import { GameConst, ShipSlotFlag, Portrait, PersonFace, PortRegion, WorkFlag, ItemId } from "../../model/flags.ts";
+import { GameConst, ShipSlotFlag, Portrait, PersonFace, PortRegion, ItemId } from "../../model/flags.ts";
 import { findShipRecord, getCountryExtra } from "../../model/world_helpers.ts";
 import { getWorkState } from "../../model/story/business.ts";
 import { mainEnding } from "../../app/endgame.ts";
@@ -100,7 +100,7 @@ export async function runDomPalaceWorkbench(palace: Palace): Promise<void> {
         const same = palace.same(7);
         const chap = g.commonChap;
         const wk = getWorkState(m);
-        const canNaturalize = !(same || (chap !== 0 && chap !== GameConst.EMPTY_SLOT && wk.curKind >= 6) || (wk.flags & WorkFlag.DONE_MASK));
+        const canNaturalize = !(same || (chap !== 0 && chap !== GameConst.EMPTY_SLOT && wk.curKind >= 6) || wk.royalRequestPending || wk.royalAudienceStarted);
         const tabs = PALACE_TABS.map((label, idx) => ({
           label,
           disabled: idx === 3 && !same,
@@ -342,7 +342,7 @@ export async function runDomPalaceWorkbench(palace: Palace): Promise<void> {
               const country = m.country(newNat);
               const ce = getCountryExtra(country);
               if (ce.rival === 7) ce.rival = 6;
-              country.aidMoneyK = 0; ce.clearAidExtra(); country.aidShipType = 0;
+              country.aidMoneyK = 0; ce.clearAidExtra(); country.aidShipType = GameConst.EMPTY_SLOT; country.aidShipCount = 0;
               const oldVal = hd.getCountryStanding(oldNat);
               if (oldVal >= 30) hd.setCountryStanding(oldNat, oldVal - 30);
               hd.setCountryStanding(newNat, Math.max(100, Math.min(hd.getCountryStanding(newNat) + 10, 200)));

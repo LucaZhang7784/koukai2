@@ -53,6 +53,8 @@ export {
 export { GameClock } from "../../web/src/app/clock.ts";
 export { Buildings } from "../../web/src/scenes/buildings.ts";
 export { ItemShop } from "../../web/src/scenes/itemshop.ts";
+export { Commands } from "../../web/src/scenes/commands.ts";
+export { ItemFlag } from "../../web/src/model/flags.ts";
 export { Duel } from "../../web/src/scenes/duel.ts";
 export { NavalBattle } from "../../web/src/scenes/battle.ts";
 export { BattleState } from "../../web/src/model/battle_state.ts";
@@ -1167,6 +1169,56 @@ await test("NavalBattle.desert advances linked list past loyal captains and remo
   assert.equal(nb.combat.terrain[48], 0x05);
   assert.equal(p2.role, 0);
   assert.equal(p2.fleet, 0xff);
+});
+
+await test("Gaiden formatGaidenLogEntry formats t=15 debtor, t=16 mon/qty, and t=18 royal commands (19,20,24..30)", () => {
+  const { ctx, st } = makeGaidenRunner(worldMiranda);
+  const m = st.model;
+  const makeEntry = (type, words) => ({
+    type,
+    argU8: (off) => words[off >> 1] & 0xff,
+    argU16: (off) => words[off >> 1] ?? 0,
+  });
+  ctx.gaidenAssets = {
+    scriptNames: {
+      persons: { 10: { given: "罗伯特", family: "金" } },
+      goods: { 1: "肉桂" },
+      nations: ["葡萄牙"],
+    },
+  };
+  assert.equal(M.formatGaidenLogEntry(ctx, m, makeEntry(15, [10, 10])), "接受了向罗伯特·金讨债的工作。");
+  assert.equal(M.formatGaidenLogEntry(ctx, m, makeEntry(16, [0x7f, 1, 3, 50])), "接受了在3个月内购入50箱肉桂的工作。");
+  assert.equal(M.formatGaidenLogEntry(ctx, m, makeEntry(18, [19, 0, 0])), "拒绝了王命。");
+  assert.equal(M.formatGaidenLogEntry(ctx, m, makeEntry(18, [20, 0, 0])), "顺利地完成了王命。");
+  assert.equal(M.formatGaidenLogEntry(ctx, m, makeEntry(18, [24, 1, 20])), "接受了购入20箱肉桂的王命。");
+  assert.equal(M.formatGaidenLogEntry(ctx, m, makeEntry(18, [28, 0, 0])), "受命去发现珍奇东西。");
+  assert.equal(M.formatGaidenLogEntry(ctx, m, makeEntry(18, [30, 6, 0])), "受命去讨伐海盗。");
+});
+
+await test("Gaiden Miranda equips item 99 (disguise) in its own 4th slot without overwriting weapon/armor/ornament", () => {
+  const { ctx, st } = makeGaidenRunner(worldMiranda);
+  const m = st.model;
+  let weaponId = 0, armorId = 0;
+  for (let id = 0; id < 99; id++) {
+    const k = m.item(id).kindFlags & M.ItemFlag.KIND_MASK;
+    if (k <= 3 && !weaponId) weaponId = id;
+    if ((k === 4 || k === 5 || k === 6) && !armorId) armorId = id;
+  }
+  assert.ok(weaponId > 0 && armorId > 0 && weaponId !== armorId);
+  m.setInventory(0, weaponId);
+  m.setInventory(1, armorId);
+  m.setInventory(2, 99); // 伊斯兰女装
+  m.item(weaponId).kindFlags &= ~M.ItemFlag.EQUIPPED;
+  m.item(armorId).kindFlags &= ~M.ItemFlag.EQUIPPED;
+  m.item(99).kindFlags &= ~M.ItemFlag.EQUIPPED;
+  ctx.sys = { sfx: { play: () => {} } };
+  const cmd = new M.Commands({ c: ctx, state: st, isPort: true, panels: () => {} });
+  assert.equal(cmd.toggleEquipDirect(weaponId).equipped, true);
+  assert.equal(cmd.toggleEquipDirect(armorId).equipped, true);
+  assert.equal(cmd.toggleEquipDirect(99).equipped, true);
+  assert.ok(m.item(weaponId).kindFlags & M.ItemFlag.EQUIPPED);
+  assert.ok(m.item(armorId).kindFlags & M.ItemFlag.EQUIPPED);
+  assert.ok(m.item(99).kindFlags & M.ItemFlag.EQUIPPED);
 });
 
 console.log(`[gaiden_tests] passed=${passed} failed=${failed}`);

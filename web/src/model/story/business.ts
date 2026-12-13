@@ -24,6 +24,12 @@ export function getWorkState(m: WorldModel) {
   return {
     get flags(): number { return workFlags.reduce((v, name, i) => v | (readStoryFlag(progress,name) ? 1 << i : 0), 0); },
     set flags(v: number) { for (let i = 0; i < workFlags.length; i++) writeStoryFlag(progress,workFlags[i],Boolean(v & (1 << i))); },
+    get commissionFameEligible(): boolean { return readStoryFlag(progress, "chapter.commissionFameEligible"); },
+    set commissionFameEligible(v: boolean) { writeStoryFlag(progress, "chapter.commissionFameEligible", v); },
+    get royalRequestPending(): boolean { return readStoryFlag(progress, "chapter.royalRequestPending"); },
+    set royalRequestPending(v: boolean) { writeStoryFlag(progress, "chapter.royalRequestPending", v); },
+    get royalAudienceStarted(): boolean { return readStoryFlag(progress, "chapter.royalAudienceStarted"); },
+    set royalAudienceStarted(v: boolean) { writeStoryFlag(progress, "chapter.royalAudienceStarted", v); },
     get curKind(): number { return readProgress(m, "common", "contractKind"); },
     get curParam(): number { return readProgress(m, "common", "selectedOfferSeed"); },
     set curParam(v: number) { writeProgress(m, "common", "selectedOfferSeed", v); },

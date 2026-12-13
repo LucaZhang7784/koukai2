@@ -373,7 +373,7 @@ export class GameClock {
       await ui.primitives.showStoryCard(
         () => ({
           picId: (m & 0x8000) ? null : 0x3d,
-          text: this.c.messageString!(m & 0x7fff, rt.year + 1, rt.month, rt.day, hero.givenName, hero.familyName, hero.givenName, hero.familyName),
+          text: this.c.messageString!(m & 0x7fff, rt.year + 1, rt.month + 1, rt.day + 1, hero.givenName, hero.familyName, hero.givenName, hero.familyName),
           title: "航海终结",
           buttonLabel: "返回标题",
         }),

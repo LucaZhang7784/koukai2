@@ -4,7 +4,7 @@ import type { GameContext } from "../ports/context.ts";
 import { StorySession, ENV_COMMON, ENV_HERO } from "../game/story/session.ts";
 import type { StoryEnv } from "../game/story/adapter.ts";
 import type { GameState } from "../model/state.ts";
-import { GameConst, OptionFlag, Portrait, PersonFace, PortRegion, WorkFlag } from "../model/flags.ts";
+import { GameConst, OptionFlag, Portrait, PersonFace, PortRegion } from "../model/flags.ts";
 import type { NobleView, WorldModel } from "../model/schema_views.ts";
 import { getWorkState } from "../model/story/business.ts";
 import { prepareGrantedShip, WorldConst } from "../model/world_helpers.ts";
@@ -101,7 +101,8 @@ export class Palace {
       return this.arrest();
     }
     if (hd.rank === 0 && (m.heroPerson().face & PersonFace.NATION_MASK) !== 6) {
-      if (!this.same() || !(getWorkState(m).flags & WorkFlag.DONE_MASK)) return this.gw(0x54);
+      const w = getWorkState(m);
+      if (!this.same() || !(w.royalRequestPending || w.royalAudienceStarted)) return this.gw(0x54);
     }
     return this.ui.workbenches.runPalace?.(this);
   }
@@ -155,7 +156,7 @@ export class Palace {
   async runAudienceEvents(beforeRun?: () => void): Promise<boolean> {
     const g = this.m.globals;
     const w = getWorkState(this.m);
-    if (this.same() && (w.flags & WorkFlag.ON_TIME)) {
+    if (this.same() && !g.commonChap && w.royalRequestPending) {
       g.commonChap = w.royalChap;
       g.commonSec = 0;
       await this.event(ENV_COMMON, 5, beforeRun);

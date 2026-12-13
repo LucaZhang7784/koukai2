@@ -77,12 +77,12 @@ export const systemMethods = {
   },
 
   // 存盘
-  async save(_mode: number): Promise<0 | 1> {
+  async save(mode: number): Promise<0 | 1> {
     if (!this.c.shell?.saveModal) return 0;
     const f = this.c.saveStore!;
     const sel = await this.c.shell.saveModal.open("save");
     if (sel === null || typeof sel !== "number") return 0;
-    if (!canCaptureSave(this.c)) {
+    if (mode !== 2 && mode !== 3 && !canCaptureSave(this.c)) {
       this.c.shell.showToast?.("当前操作尚未结束，请稍后再保存");
       return 0;
     }

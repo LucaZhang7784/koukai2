@@ -1,6 +1,6 @@
 import { MessageId } from "../../text/message_ids.ts";
 // ui/buildings/office.ts — 事务所一体化工作台
-import { GameConst, TreatyFlag, PersonFleet, PersonFace, WorkFlag, WorkKind } from "../../model/flags.ts";
+import { GameConst, TreatyFlag, PersonFleet, PersonFace, WorkKind } from "../../model/flags.ts";
 import { getCountryExtra, WorldConst } from "../../model/world_helpers.ts";
 import { getWorkState, setWorkCurParam } from "../../model/story/business.ts";
 import { cleanText } from "../../text/text_util.ts";
@@ -155,7 +155,7 @@ export async function runDomOfficeWorkbench(office: Office): Promise<void> {
           right.appendChild(rt);
 
           const wk = getWorkState(m);
-          const locked = Boolean(g.commonChap || (wk.flags & (WorkFlag.CARGO_DELIVERED | WorkFlag.ON_TIME)) === (WorkFlag.CARGO_DELIVERED | WorkFlag.ON_TIME));
+          const locked = Boolean(g.commonChap || (wk.commissionFameEligible && wk.royalRequestPending));
 
           const list = document.createElement("div");
           list.className = "uw2-list-col";
@@ -184,7 +184,7 @@ export async function runDomOfficeWorkbench(office: Office): Promise<void> {
               cachedHint ??= resolveJobHint(office);
               p.textContent = cachedHint.text;
             }
-          } else if ((wk.flags & (WorkFlag.CARGO_DELIVERED | WorkFlag.ON_TIME)) === (WorkFlag.CARGO_DELIVERED | WorkFlag.ON_TIME)) {
+          } else if (wk.commissionFameEligible && wk.royalRequestPending) {
             p.textContent = c.composeText!(t => {
               t.message(MessageId.KingManuel + (m.heroPerson().face & PersonFace.NATION_MASK));
               t.message(MessageId.SomeoneSeekingHero);

@@ -452,13 +452,19 @@ export function formatGaidenLogEntry(ctx: any, m: any, e: any): string | null {
     return `接受了在${e.argU16(2)}个月内剿灭${e.argU16(0)}名海盗的工作。`;
   }
   if (t === 15) {
-    return `接受了向${getPersonFullName(m, e.argU8(2))}讨债的工作。`;
+    const persons = ctx?.gaidenAssets?.scriptNames?.persons;
+    const gEntry = persons?.[e.argU16(0)];
+    const fEntry = persons?.[e.argU16(2)];
+    const debtorName = gEntry
+      ? (fEntry?.family ? `${gEntry.given}·${fEntry.family}` : gEntry.given)
+      : getPersonFullName(m, e.argU8(2));
+    return `接受了向${debtorName}讨债的工作。`;
   }
   if (t === 16) {
     const pId = e.argU16(0);
     const gid = e.argU16(2);
-    const qty = e.argU16(4);
-    const mon = e.argU16(6);
+    const mon = e.argU16(4);
+    const qty = e.argU16(6);
     if (pId === 0x7f) return `接受了在${mon}个月内购入${qty}箱${getGoodsName(ctx, gid)}的工作。`;
     return `接受了在${mon}个月内把${qty}箱${getGoodsName(ctx, gid)}运到${getPortName(m, pId)}港的工作。`;
   }
@@ -479,15 +485,15 @@ export function formatGaidenLogEntry(ctx: any, m: any, e: any): string | null {
     const a1 = e.argU16(2);
     const a2 = e.argU16(4);
     switch (sub) {
-      case 0: return "拒绝了王命。";
-      case 1: return "顺利地完成了王命。";
-      case 2: return `接受了购入${a2}箱${getGoodsName(ctx, a1)}的王命。`;
-      case 3: return `接受了给${GAIDEN_ROYAL_RECIPIENTS[a1] ?? getNationName(ctx, a1)}送去亲笔信的王命。`;
-      case 4: return `受命作为使者，去与${getNationName(ctx, a1)}缔结条约。`;
-      case 5: return `受命去发展${a1}个同盟港。`;
-      case 6: return "受命去发现珍奇东西。";
-      case 7: return `受命去找${getItemName(m, a1)}。`;
-      case 8: return a1 === 6 ? "受命去讨伐海盗。" : `受命去讨伐${getNationName(ctx, a1)}的战舰队。`;
+      case 0: case 19: return "拒绝了王命。";
+      case 1: case 20: return "顺利地完成了王命。";
+      case 2: case 24: return `接受了购入${a2}箱${getGoodsName(ctx, a1)}的王命。`;
+      case 3: case 25: return `接受了给${GAIDEN_ROYAL_RECIPIENTS[a1] ?? getNationName(ctx, a1)}送去亲笔信的王命。`;
+      case 4: case 26: return `受命作为使者，去与${getNationName(ctx, a1)}缔结条约。`;
+      case 5: case 27: return `受命去发展${a1}个同盟港。`;
+      case 6: case 28: return "受命去发现珍奇东西。";
+      case 7: case 29: return `受命去找${getItemName(m, a1)}。`;
+      case 8: case 30: return a1 === 6 ? "受命去讨伐海盗。" : `受命去讨伐${getNationName(ctx, a1)}的战舰队。`;
       default: return "王命记录。";
     }
   }
