@@ -66,18 +66,29 @@ if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncStageSize).obs
 addEventListener("resize", syncStageSize);
 bindInput(canvas, sys, scr);
 
-// 加载现代结构化游戏数据；文本统一为 Unicode，不再加载 DOS 字库映射。
-const world = expandInitialWorld(await loadJSON<InitialWorldSeed>(`${ASSETS}/data/world.json`, { cache: false }));
-const state = GameState.fromCurrentState(world);
-
+let ctxRefState: GameState | null = null;
 const prefs = loadPrefs();
-state._prefs = prefs;
 applyGraphicsQuality(prefs);
-initUiScaleSync(() => state._prefs || prefs);
+initUiScaleSync(() => ctxRefState?._prefs || prefs);
 initEditContextMenu();
 syncStageSize();
 
 const bgm = new BGM(ASSETS);
+bgm.pack = prefs.bgmPack;
+const openingParams = new URLSearchParams(location.search);
+const shouldPlayOpening = !openingParams.has("noopening");
+let openingPromise: Promise<void> | null = null;
+if (shouldPlayOpening) {
+  // 开场仅依赖 ASSETS 与 bgm：在加载 world/图集/字库前立即挂载开场，避免黑屏+空顶栏等待
+  document.body.dataset.uw2FromOpening = "1";
+  openingPromise = playOpening({ ASSETS, bgm });
+}
+
+// 加载现代结构化游戏数据；文本统一为 Unicode，不再加载 DOS 字库映射。
+const world = expandInitialWorld(await loadJSON<InitialWorldSeed>(`${ASSETS}/data/world.json`, { cache: false }));
+const state = GameState.fromCurrentState(world);
+state._prefs = prefs;
+ctxRefState = state;
 const art = new ArtRegistry(ASSETS);
 // 手机 / 平板 / 内存 ≤4GB：只预载头像、插图、建筑内景，并照旧在进港时释放大图；桌面端把对话用到的图一次性载入
 art.lowMemory =
@@ -96,7 +107,6 @@ const [
   art.load(),
   loadJSON<MapNodesJson>(ASSETS + "/data/mapnodes.json"),
 ]);
-bgm.pack = prefs.bgmPack;
 
 const ctx: GameContext = {
   scr, sys, ASSETS, state, initWorld: world, _uw2InitWorld: world, campaign: "uw2", prefs,
@@ -341,18 +351,16 @@ function frame(ts: number): void {
 }
 
 (async () => {
-  const openingParams = new URLSearchParams(location.search);
-  const shouldPlayOpening = !openingParams.has("noopening");
-  if (shouldPlayOpening) {
-    document.body.dataset.uw2FromOpening = "1";
+  if (openingPromise) {
     // 在开场动画启动的同时后台编译着色器与预热默认管线，避免进入主界面后再卡顿等待
     ctx.ui?.stage?.preloadTitleAssets?.(() => loadPortAssets(ctx));
     requestAnimationFrame(frame);
-    await playOpening(ctx);
+    await openingPromise;
     ctx.art?.evictPrefix?.("/opening/");
   } else {
     requestAnimationFrame(frame);
   }
+  document.body.dataset.uw2Ready = "1";
   // 标题画面出现后，后台把头像、剧情插图、建筑内景等对话用图一次性载入并解码，避免每次出现新角色都现加载而白一下
   void ctx.art?.preloadUiArt?.().catch(() => {});
   void maybeRunStartupUpdateCheck(ctx.prefs);
