@@ -6,9 +6,9 @@ import fs from "node:fs";
 import { buildSync } from "esbuild";
 
 const entry = [
-   "save/format", "domain/gaiden_fortress", "game/combat_lifecycle",
-  "app/keep_alive", "scenes/battle", "scenes/buildings", "scenes/duel",
-  "model/world_helpers", "model/flags",
+  "save/format", "domain/gaiden_fortress", "game/combat_lifecycle",
+  "app/keep_alive", "scenes/battle", "scenes/battle/types", "scenes/buildings", "scenes/duel",
+  "model/world_helpers", "model/flags", "model/battle_state",
 ].map(path => `export * from "./web/src/${path}.ts";`).join("\n") + '\nexport { GameState } from "./web/src/model/state.ts";';
 const built = buildSync({ stdin: { contents: entry, resolveDir: process.cwd() }, platform: "node", format: "esm", bundle: true, write: false });
 const U = await import("data:text/javascript;base64," + Buffer.from(built.outputFiles[0].contents).toString("base64"));
@@ -223,6 +223,144 @@ test("enemy challenge, defeat resolution, and return-to-sea all block emergency 
     await assert.rejects(nb.run(0, 10, 255, 255), /aborted setup/); assert.equal(U.isCombatInProgress(c), false);
   } finally { inspect.dispose(); }
 }));
+test("Sea Fortress turrets equip heavy cannon with ammo/attack order, stay stationary, and de-crewing unprotects core", () => {
+  const { nb, m, state } = make();
+  state.setCampaign("gaiden");
+  m.ship(65).type = 25; m.ship(66).type = 26;
+  U.prepareSeaFortressEnemyFleet(m, 60);
+  const fl = m.fleet(m.person(60).fleet);
+  const turretSlot = U.fleetShipSlot(fl, 1);
+  turretSlot.guns = 100;
+  turretSlot.durability = 70;
+  assert.equal(turretSlot.flags & 7, 7);
+  nb.combat.ship(B).slotRef = turretSlot.ref;
+  nb.combat.ship(B).captainRef = m.person(60).ref;
+  nb.combat.ship(B).affiliation = 0x11;
+  nb.shipStats(B, E, 0);
+  nb.combat.ship(B).orders = nb.shipFlags(B);
+  assert.ok(nb.combat.ship(B).ammo >= 10);
+  assert.equal(nb.combat.ship(B).orders & (U.ShipOrder.ATTACK | U.ShipOrder.GUNNERY), U.ShipOrder.ATTACK | U.ShipOrder.GUNNERY);
+  assert.equal(nb.combat.ship(B).orders & U.ShipOrder.RETREAT, 0);
+  assert.equal(nb.movePts(B), 0);
+
+  const coreSlot = U.fleetShipSlot(fl, 0);
+  nb.combat.fleet(E).flagshipId = B;
+  nb.combat.ship(B).slotRef = coreSlot.ref;
+  nb.combat.ship(B).nextShipId = B + 1;
+  nb.combat.ship(B).affiliation = 0x10;
+  nb.combat.ship(B + 1).slotRef = turretSlot.ref;
+  nb.combat.ship(B + 1).nextShipId = 0;
+  nb.combat.ship(B + 1).affiliation = 0x11;
+  assert.equal(U.isFortressCoreProtected(nb, B), true);
+  turretSlot.crew = 0;
+  assert.equal(U.isFortressCoreProtected(nb, B), false);
+});
+test("cpuReach marks child hex REACHABLE and attackVal preserves REACHABLE", () => {
+  const { nb } = make();
+  nb.combat.activeShipId = A;
+  nb.mv.fill(0);
+  nb.mv3.fill(0);
+  nb.combat.terrain.fill(0);
+  nb.combat.ship(A).cell = 5 * U.BATTLE_WIDTH + 5;
+  nb.combat.ship(A).direction = 0;
+  nb.combat.ship(B).cell = 5 * U.BATTLE_WIDTH + 6;
+  nb.combat.ship(B).power = 10;
+  nb.combat.fleet(E).flagshipId = B;
+  nb.inRange = () => false;
+  nb.stepCost = () => 1;
+  nb.cpuReach(5 * U.BATTLE_WIDTH + 5, 0, 1, 0);
+  assert.equal(nb.mv[nb.mvAt(5 * U.BATTLE_WIDTH + 5)] & U.MoveCell.REACHABLE, 0);
+  const childCell = 4 * U.BATTLE_WIDTH + 5;
+  assert.ok(nb.mv[nb.mvAt(childCell)] & U.MoveCell.REACHABLE);
+  nb.attackVal(5, 4, 0);
+  assert.ok(nb.mv[nb.mvAt(childCell)] & U.MoveCell.REACHABLE);
+});
+test("step-undo BACK decrements routeStep before clearing route slot and pickEnemyCell skips dead ships", async () => {
+  const { nb, m } = make();
+  const s = U.heroShipSlot(m, 0);
+  s.flags = U.ShipSlotFlag.ACTIVE;
+  s.durability = 50;
+  s.crew = 50;
+  m.ship(s.ship).type = 3;
+  nb.combat.activeShipId = A;
+  nb.combat.ship(A).slotRef = s.ref;
+  nb.combat.ship(A).captainRef = m.person(0).ref;
+  nb.combat.ship(A).cell = 5 * U.BATTLE_WIDTH + 5;
+  nb.combat.ship(A).direction = 0;
+  nb.combat.terrain.fill(0);
+  const picks = [0, U.DirPick.BACK, U.DirPick.CANCEL];
+  nb.stepCost = () => 1;
+  nb.inertia = () => 0;
+  nb.reach = noop;
+  nb.showReach = () => true;
+  nb.confirm = async () => 1;
+  nb.pickDir = async () => picks.shift() ?? U.DirPick.CANCEL;
+  nb.movePts = () => 5;
+  await nb.moveSteps();
+  assert.equal(nb.combat.routeStep, 0);
+  assert.equal(nb.combat.route[0], U.NO_DIRECTION);
+
+  nb.combat.ship(A).affiliation = U.Affiliation.PLAYER_SIDE;
+  const deadCell = 3 * U.BATTLE_WIDTH + 3;
+  nb.combat.fleet(E).flagshipId = B;
+  const deadSlot = U.fleetShipSlot(m.fleet(1), 0);
+  deadSlot.durability = 0;
+  nb.combat.ship(B).slotRef = deadSlot.ref;
+  nb.combat.ship(B).cell = deadCell;
+  nb.mv[nb.mvAt(deadCell)] = U.MoveCell.MARKED;
+  const cells = [deadCell, -1];
+  nb.pickCell = async () => cells.shift() ?? -1;
+  assert.equal(await nb.pickEnemyCell(), 0);
+  assert.equal(cells.length, 0);
+});
+test("enemy challenge loss sets endReason=7 with reinforcements, duel win preserves PLAYER_SIDE ally, and Cancelled skips repute", async () => {
+  const { nb, m } = prizes(1);
+  m.person(11).fleet = 2;
+  nb.combat.fleet(E + 1).flagshipId = B + 1;
+  nb.combat.fleet(E + 1).fleetRef = m.fleet(2).ref;
+  nb.combat.ship(A).captainRef = m.person(0).ref;
+  nb.combat.ship(B).captainRef = m.person(10).ref;
+  const { body, exp } = U.Duel.prototype;
+  U.Duel.prototype.body = async function () { this.healthBalance = 0; };
+  U.Duel.prototype.exp = done;
+  try {
+    await nb.duel(1, B);
+    assert.equal(nb.combat.endReason, 7);
+  } finally { Object.assign(U.Duel.prototype, { body, exp }); }
+
+  // PLAYER_SIDE ally preservation on endReason = 6
+  const allyFleet = m.fleet(3);
+  allyFleet.admiral = 12;
+  m.person(12).fleet = 3;
+  m.person(12).face |= U.PersonFace.ACTIVE;
+  const allySlot = U.fleetShipSlot(allyFleet, 0);
+  allySlot.flags = U.ShipSlotFlag.ACTIVE;
+  allySlot.crew = 50;
+  allySlot.durability = 50;
+  const allyB = B + 2;
+  nb.combat.fleet(E + 2).flagshipId = allyB;
+  nb.combat.fleet(E + 2).fleetRef = allyFleet.ref;
+  nb.combat.ship(allyB).slotRef = allySlot.ref;
+  nb.combat.ship(allyB).captainRef = m.person(12).ref;
+  nb.combat.ship(allyB).affiliation = U.Affiliation.PLAYER_SIDE | 0x00;
+  let dissolved = false;
+  const origDissolve = nb.dissolve;
+  nb.dissolve = (id) => { if (id === 12) dissolved = true; };
+  nb.combat.endReason = 6;
+  nb.sea.ai = { strength: noop };
+  nb.result = done;
+  nb.repute = done;
+  nb.c.noEvents = true;
+  await nb.after(10);
+  nb.dissolve = origDissolve;
+  assert.equal(dissolved, false);
+
+  // Cancelled skips repute()
+  delete nb.repute;
+  nb.combat.endReason = U.BattleEndReason.Cancelled;
+  nb.c.message = () => assert.fail("Cancelled must skip repute()");
+  await nb.repute();
+});
 
 for (const [name, f] of tests) { await f(); console.log("ok:", name); }
 console.log(`${tests.length} battle settlement regressions passed (${fixture ? "V2 fixture copy" : "bundled world"}).`);

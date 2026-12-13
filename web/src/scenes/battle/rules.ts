@@ -7,7 +7,7 @@ import { FleetFlag, ShipSlotFlag, PersonFace } from "../../model/flags.ts";
 import { fleetByRef, heroShipSlot, personByRef, shipSlotByRef, inventoryItems } from "../../model/world_helpers.ts";
 import { getWorkState } from "../../model/story/business.ts";
 import { BattleEndReason } from "./types.ts";
-import { ShipOrder, BattleCell, BATTLE_WIDTH, BATTLE_HEIGHT } from "../../model/battle_state.ts";
+import { ShipOrder, BattleCell, BATTLE_WIDTH, BATTLE_HEIGHT, Affiliation } from "../../model/battle_state.ts";
 
 export const rulesMethods = {
   // 停船
@@ -165,7 +165,7 @@ export const rulesMethods = {
       this.sea.ai.strength(F.ref);
       if (F.ref === this.heroFleet) continue;
       const S = shipSlotByRef(m, this.combat.ship(B).slotRef);
-      if ((S.flags & ShipSlotFlag.STATE_MASK) === ShipSlotFlag.ACTIVE && (personByRef(m, this.combat.ship(B).captainRef).face & PersonFace.ACTIVE) && S.crew && S.durability && this.endReason !== 6) continue;
+      if ((S.flags & ShipSlotFlag.STATE_MASK) === ShipSlotFlag.ACTIVE && (personByRef(m, this.combat.ship(B).captainRef).face & PersonFace.ACTIVE) && S.crew && S.durability && (this.endReason !== 6 || Boolean(this.combat.ship(B).affiliation & Affiliation.PLAYER_SIDE))) continue;
       this.dissolve(F.admiral!);
     }
     if (this.c.prefs?.fixPirateChase && f < 70 && (r === 1 || r === 2 || r === 3 || r === 9)) {

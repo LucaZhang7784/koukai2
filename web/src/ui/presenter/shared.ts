@@ -28,4 +28,5 @@ export type UiStageSnapshot = {
   battleHudActive?: boolean;
   duelHudActive?: boolean;
   battleViewport?: BattleViewportRect | null;
+  textOutTap?: ((text: string) => void) | null;
 };

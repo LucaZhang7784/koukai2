@@ -81,6 +81,7 @@ export function createStageApi(ui: GameUI): IGameUIStage {
           battleHudActive: Boolean(scr?._battleHudActive),
           duelHudActive: Boolean(scr?._duelHudActive),
           battleViewport: ui.c.sys?._battleViewport ?? null,
+          textOutTap: ui.c.textOut?.tap ?? null,
         };
       },
       popStage: (snap: StageSnapshot) => {
@@ -91,6 +92,7 @@ export function createStageApi(ui: GameUI): IGameUIStage {
         scr._battleHudActive = Boolean(s.battleHudActive);
         scr._duelHudActive = Boolean(s.duelHudActive);
         if (ui.c.sys) ui.c.sys._battleViewport = s.battleViewport ?? null;
+        if (ui.c.textOut) ui.c.textOut.tap = s.textOutTap ?? null;
         scr.dirty = true;
       },
       syncDuelHud: (duelScene: Duel) => {

@@ -213,7 +213,7 @@ export const playerMethods = {
       if (c === -1) return 0;
       if (!(this.mv[this.mvAt(c)] & MoveCell.MARKED)) continue;
       let E = this.enemySide(this.activeShipId);
-      for (let k = 0; k < 2; k++, E += 2) for (let B = this.combat.fleet(E).flagshipId; B; B = this.combat.ship(B).nextShipId) if (this.combat.ship(B).cell === c) return B;
+      for (let k = 0; k < 2; k++, E += 2) for (let B = this.combat.fleet(E).flagshipId; B; B = this.combat.ship(B).nextShipId) if (this.alive(B) && this.combat.ship(B).cell === c) return B;
     }
   },
 

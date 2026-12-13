@@ -256,12 +256,13 @@ export function runDomDuelMove(isAttack: boolean): Promise<number> {
 
     const sync = () => btns.forEach((b, i) => b.classList.toggle("selected", i === selected));
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); selected = (selected + labels.length - 1) % labels.length; sync(); }
-      else if (e.key === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); selected = (selected + 1) % labels.length; sync(); }
+      if (document.body?.dataset.uw2Modal === "open") return;
+      if (e.key === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); e.stopPropagation?.(); selected = (selected + labels.length - 1) % labels.length; sync(); }
+      else if (e.key === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); e.stopPropagation?.(); selected = (selected + 1) % labels.length; sync(); }
       else if (e.key === "1" || e.key === "2" || e.key === "3") {
         const idx = Number(e.key) - 1;
-        if (idx < labels.length) { e.preventDefault(); done(idx); }
-      } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); done(selected); }
+        if (idx < labels.length) { e.preventDefault(); e.stopPropagation?.(); done(idx); }
+      } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation?.(); done(selected); }
     };
     window.addEventListener("keydown", onKey, true);
 

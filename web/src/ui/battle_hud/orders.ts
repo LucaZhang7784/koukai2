@@ -98,7 +98,8 @@ export async function runDomBattleShipOrders(battle: NavalBattle, B: number): Pr
       const shipSlot = shipSlotByRef(m, battle.combat.ship(curB).slotRef);
       const ship = m.ship(shipSlot.ship);
       const shipType = m.shipType(ship.typeId);
-      const shipLabel = `${(battle.combat.ship(curB).affiliation & Affiliation.INDEX_MASK) + 1}号 ${dec(ship.name)}`;
+      const shipIdx = battle.combat.ship(curB).affiliation & Affiliation.INDEX_MASK;
+      const shipLabel = `${shipIdx === 0 ? "旗舰" : `${shipIdx}号`} ${dec(ship.name)}`;
       const subs = getAliveSubordinates();
 
       const action = await new Promise<{ type: "pickTarget" | "done" | "switchShip" | "inspect"; shipPtr?: number }>(resolve => {

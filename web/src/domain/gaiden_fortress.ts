@@ -50,7 +50,7 @@ export function countLivingFortressParts(battle: any, sideIdx = 1): number {
     const S = shipSlotByRef(m, slotRef);
     const typeId = m.ship(S.ship).typeId;
     if (!isSeaFortressType(typeId)) continue;
-    if (S.durability > 0 && !(battle.combat.ship(B).orders & ShipOrder.OUT)) {
+    if (S.durability > 0 && S.crew > 0 && !(battle.combat.ship(B).orders & ShipOrder.OUT)) {
       living++;
     }
   }
@@ -66,7 +66,18 @@ export function isFortressCoreProtected(battle: any, targetB: number): boolean {
   const typeId = battle.m.ship(S.ship).typeId;
   if (!isSeaFortressCore(typeId)) return false;
   const sideIdx = (battle.combat.ship(targetB).affiliation >> 4) & 3;
-  return countLivingFortressParts(battle, sideIdx) > 1;
+  const E = sideIdx + 1;
+  for (let B = battle.combat.fleet(E).flagshipId; B; B = battle.combat.ship(B).nextShipId) {
+    const tSlotRef = battle.combat.ship(B).slotRef;
+    if (!tSlotRef) continue;
+    const T = shipSlotByRef(battle.m, tSlotRef);
+    const tType = battle.m.ship(T.ship).typeId;
+    if (tType > FORTRESS_CORE_TYPE && tType <= FORTRESS_TURRET_MAX
+      && T.durability > 0 && T.crew > 0 && !(battle.combat.ship(B).orders & ShipOrder.OUT)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** 为人物理编号 bossPersonId (默认 60) 编成完整 7 部件洋上要塞舰队 (ships[65..71]) */
@@ -87,7 +98,7 @@ export function prepareSeaFortressEnemyFleet(m: WorldModel, bossPersonId = 60): 
       sv.propulsion = 0;
       sv.guns = i === 0 ? 0 : st.maxGuns;
       sv.crew = i === 0 ? 300 : 200;
-      sv.flags = ShipSlotFlag.ACTIVE;
+      sv.flags = ShipSlotFlag.ACTIVE | (i === 0 ? 0 : 7);
     } else {
       sv.flags = 0;
       sv.durability = 0;

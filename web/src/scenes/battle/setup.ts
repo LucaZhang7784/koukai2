@@ -194,8 +194,12 @@ export const setupMethods = {
       const R = m.ship(slot.ship);
       const b1 = Math.floor(m.shipType(R.typeId).maxGuns / 5);
       const f = personByRef(m, this.combat.ship(ship).captainRef).fleet;
-      if ((f % 10 === 0 || f % 10 >= 5) && (R.flags & ShipFlag.LARGE)) this.combat.ship(ship).ammo = b1; else this.combat.ship(ship).ammo = 0;
-      this.combat.ship(ship).ammo = this.combat.ship(ship).ammo + this.rnd(b1);
+      if (m.isGaiden && isSeaFortressType(R.typeId)) {
+        this.combat.ship(ship).ammo = slot.guns > 0 ? Math.max(10, b1) + this.rnd(Math.max(1, b1)) : 0;
+      } else {
+        if ((f % 10 === 0 || f % 10 >= 5) && (R.flags & ShipFlag.LARGE)) this.combat.ship(ship).ammo = b1; else this.combat.ship(ship).ammo = 0;
+        this.combat.ship(ship).ammo = this.combat.ship(ship).ammo + this.rnd(b1);
+      }
       mul = first ? 3 : 2;
     }
     const { range, hitScale } = CANNON_GUNNERY[slot.flags & ShipSlotFlag.CANNON_MASK];
@@ -208,9 +212,13 @@ export const setupMethods = {
 
   // 0c: random(50) > 船长 +20 → 2, 否则 3; 有炮且船 +10 bit4 → |0x10; 舰队 % 10 在 1..4 且国籍 ≠ 6 → |8
   shipFlags(ship: number): number {
-    const m = this.m, P = personByRef(m, this.combat.ship(ship).captainRef);
+    const m = this.m, slot = shipSlotByRef(m, this.combat.ship(ship).slotRef), R = m.ship(slot.ship);
+    if (m.isGaiden && isSeaFortressType(R.typeId)) {
+      return ShipOrder.ATTACK | (this.combat.ship(ship).ammo ? ShipOrder.GUNNERY : 0);
+    }
+    const P = personByRef(m, this.combat.ship(ship).captainRef);
     let v = this.rnd(50) > P.getStats(4) ? ShipOrder.ATTACK : ShipOrder.ATTACK | ShipOrder.OFFENSIVE;
-    if (this.combat.ship(ship).ammo && (m.ship(shipSlotByRef(m, this.combat.ship(ship).slotRef).ship).flags & ShipFlag.LARGE)) v |= ShipOrder.GUNNERY;
+    if (this.combat.ship(ship).ammo && (R.flags & ShipFlag.LARGE)) v |= ShipOrder.GUNNERY;
     const f = P.fleet;
     if (f % 10 !== 0 && Math.floor(f / 10) !== 6 && f % 10 < 5) v |= ShipOrder.RETREAT;
     return v;

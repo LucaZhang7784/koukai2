@@ -48,11 +48,13 @@ export const cpuMethods = {
   async cpuTurn(): Promise<number> {
     const cur = this.activeShipId;
     if (!this.alive(cur)) return 1;
-    if (!this.flagHealthy()) this.combat.ship(cur).orders |= ShipOrder.RETREAT;
-    this.cpuMaps();
-    this.cpuGoal();
-    this.cpuPath();
-    await this.runPath();
+    if (this.movePts(cur) > 0) {
+      if (!this.flagHealthy()) this.combat.ship(cur).orders |= ShipOrder.RETREAT;
+      this.cpuMaps();
+      this.cpuGoal();
+      this.cpuPath();
+      await this.runPath();
+    }
     await this.cpuAttack();
     return this.endCheck();
   },
@@ -105,11 +107,11 @@ export const cpuMethods = {
         const [tx, ty] = this.pos(T), d = this.dist(x, y, tx, ty);
         if (this.inRange(cur, x, y, tx, ty, dir)) {
           const v = (this.combat.ship(T).hitByDistance[(d) - 1] ?? 0) * g;
-          if (v >= this.mv3[i]) { this.mv3[i] = v; this.mv[i] = dir | MoveCell.MARKED; }
+          if (v >= this.mv3[i]) { this.mv3[i] = v; this.mv[i] = (this.mv[i] & MoveCell.REACHABLE) | dir | MoveCell.MARKED; }
         }
         if (d === 1) {
           const v = this.combat.ship(T).power * b;
-          if (v >= this.mv3[i]) { this.mv3[i] = v; this.mv[i] = dir | MoveCell.MARKED; }
+          if (v >= this.mv3[i]) { this.mv3[i] = v; this.mv[i] = (this.mv[i] & MoveCell.REACHABLE) | dir | MoveCell.MARKED; }
         }
       }
   },
@@ -121,8 +123,9 @@ export const cpuMethods = {
       const nd = (k + dir) % 6, [nx, ny] = this.nb(p, nd), cost = this.stepCost(cur, nd, dir);
       if (!this.inMap(nx, ny) || (this.combat.terrain[this.mapAt(nx, ny)] & BattleCell.OCCUPIED) || cost > pts) continue;
       this.attackVal(nx, ny, nd);
-      this.mv[this.mvAt(p)] |= MoveCell.REACHABLE;
-      this.cpuReach(BATTLE_WIDTH * ny + nx, nd, pts - cost, k === 6 ? m : 0);
+      const q = BATTLE_WIDTH * ny + nx;
+      this.mv[this.mvAt(q)] |= MoveCell.REACHABLE;
+      this.cpuReach(q, nd, pts - cost, k === 6 ? m : 0);
     }
   },
 

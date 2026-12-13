@@ -278,7 +278,8 @@ function showBattleHoverCard(battle: NavalBattle, hit: BattleShipHit) {
   const isOwn = E === currentSide;
   const isFlag = battle.combat.fleet(E).flagshipId === B;
   const factionLabel = isOwn ? "我方" : hit.isAlly ? "盟友" : hit.sideIdx >= 2 ? "敌援" : "敌方";
-  const titleText = isOwn ? `${(fl & Affiliation.INDEX_MASK) + 1}号 ${sName}` : sName;
+  const shipIdx = fl & Affiliation.INDEX_MASK;
+  const titleText = isOwn ? `${shipIdx === 0 ? "旗舰" : `${shipIdx}号`} ${sName}` : sName;
 
   const scr = battle?.c?.scr;
   const canvas = scr?.canvas as HTMLCanvasElement | undefined;

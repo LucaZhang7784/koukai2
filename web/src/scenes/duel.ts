@@ -51,6 +51,7 @@ export interface DuelBattleHost {
   drawPanel(): void;
   redraw(): void;
   fadeIn(): Promise<void>;
+  unmanned?(B: number): void;
 }
 
 export interface DuelStoryHost {
@@ -462,8 +463,12 @@ async function resolveBattleDuel(b: DuelBattleHost, playerChallenged: number, T:
   b.combat.duelHealth = v;
   if (v === 0 || v === 200) {
     if (playerChallenged) {
-      if (!(b.combat.ship(T).affiliation & (Affiliation.REINFORCEMENT | Affiliation.PLAYER_SIDE))) b.combat.endReason = v < 1 ? 7 : 6;
-      else shipSlotByRef(b.c.state.model, b.combat.ship(T).slotRef).crew = 0;       // 原版 写真实船位，不是海战工作区
+      if (v < 1) b.combat.endReason = 7;
+      else if (!(b.combat.ship(T).affiliation & (Affiliation.REINFORCEMENT | Affiliation.PLAYER_SIDE))) b.combat.endReason = 6;
+      else {
+        shipSlotByRef(b.c.state.model, b.combat.ship(T).slotRef).crew = 0;       // 原版 写真实船位，不是海战工作区
+        b.unmanned?.(T);
+      }
     } else b.combat.endReason = v < 1 ? 6 : 7;
   }
   const { palette, scr } = b.c;

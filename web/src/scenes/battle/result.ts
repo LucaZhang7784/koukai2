@@ -6,7 +6,7 @@ import { FleetFlag, GameConst, ShipSlotFlag, PersonFleet, PersonFace, TreatyFlag
 import { appendTradeLog, collectAvailableCaptains, inventoryItems, findFreeShipRecords, findShipRecord, fleetByRef, fleetShipSlot, getCountryExtra, getFleetOfficer, heroShipSlot, lowerMutualRelations, shipSlotByRef } from "../../model/world_helpers.ts";
 import { getWorkState } from "../../model/story/business.ts";
 import type { PrintfArg } from "../../text/printf.ts";
-import type { BattleCaptureShipOpts } from "./types.ts";
+import { BattleEndReason, type BattleCaptureShipOpts } from "./types.ts";
 import { ShipOrder, Affiliation } from "../../model/battle_state.ts";
 
 export const resultMethods = {
@@ -142,7 +142,7 @@ export const resultMethods = {
     const types: (number | null)[] = [Supply.WATER, Supply.FOOD, Supply.MATERIAL, Supply.AMMO, F.cargoGood, null, null, null, null], amt = new Array<number>(9).fill(0);
     for (let i = 0; i < n; i++) {
       const B = list[i], sh = this.combat.ship(B).ammo;
-      const d = m.ship(shipSlotByRef(m, this.combat.ship(B).slotRef).ship).maxCargo - sh - g;
+      const d = Math.max(0, m.ship(shipSlotByRef(m, this.combat.ship(B).slotRef).ship).maxCargo - sh - g);
       const pct = (k: number): number => Math.floor((k * d) / 100);
       amt[0] = amt[0] + pct(this.rnd(5) + 30);
       amt[1] = amt[1] + pct(this.rnd(5) + 30);
@@ -150,7 +150,7 @@ export const resultMethods = {
       amt[3] = amt[3] + sh;
       amt[4] = amt[4] + g;
     }
-    let has = 0; for (let k = 0; k < 9; k++) { if (!amt[k]) types[k] = null; else has = 1; }
+    let has = 0; for (let k = 0; k < 9; k++) { if (amt[k] <= 0) types[k] = null; else has = 1; }
     const captains = this.captureCaptains();
     const left = Math.min(this.emptyFleetBerths().length, findFreeShipRecords(m).length, captains.length, n);
     if (left) {
@@ -218,7 +218,7 @@ export const resultMethods = {
   // 声望
   async repute(): Promise<void> {
     const m = this.m, message = this.c.message!, menu = this.c.menu!, b = this.sea.b;
-    if (this.endReason & 1) return;
+    if ((this.endReason & 1) || this.endReason === BattleEndReason.Cancelled) return;
     const hero = m.globals.hero, H = m.heroPerson();
     const O = m.person(this.combat.fleet(1).admiralId === hero ? this.combat.fleet(2).admiralId : this.combat.fleet(1).admiralId);
     const hn = H.face & PersonFace.NATION_MASK, on = Math.floor(O.fleet / 10);

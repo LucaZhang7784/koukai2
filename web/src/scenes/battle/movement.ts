@@ -5,6 +5,7 @@ import { MessageId } from "../../text/message_ids.ts";
 import { personByRef, shipSlotByRef } from "../../model/world_helpers.ts";
 import { MAX_BATTLE_STEPS, ShipOrder, BattleCell, MoveCell, ROUTE_MARK, DirPick, NO_DIRECTION, BATTLE_WIDTH, BATTLE_VIEW_COLS, BATTLE_VIEW_ROWS, MAX_MOMENTUM, TURN_MOMENTUM } from "../../model/battle_state.ts";
 import { HEX_NEIGHBORS } from "../../data/battle_data.ts";
+import { isSeaFortressType } from "../../domain/gaiden_fortress.ts";
 
 export const movementMethods = {
 
@@ -27,6 +28,7 @@ export const movementMethods = {
   // 移动力
   movePts(B: number): number {
     const m = this.m, S = shipSlotByRef(m, this.combat.ship(B).slotRef), P = personByRef(m, this.combat.ship(B).captainRef);
+    if (m.isGaiden && isSeaFortressType(m.ship(S.ship).typeId)) return 0;
     let power = Math.floor(((S.propulsion * this.combat.wind.strength) << 3) / 150) + 20;
     power = Math.floor((power * this.abil(B, 1)) / 100);
     const a = Math.min(25, Math.floor((P.navLevel * power) / 15) + power);
@@ -165,8 +167,10 @@ export const movementMethods = {
         if (pickedDirection === DirPick.CANCEL) { this.msgArea(); this.redraw(); break; }
         this.msgArea(); this.redraw();
         if (pickedDirection === DirPick.BACK) {
-          this.combat.route[this.combat.routeStep] = NO_DIRECTION;
-          this.combat.routeStep = this.combat.routeStep - Math.min(1, this.combat.routeStep);
+          if (this.combat.routeStep > 0) {
+            this.combat.routeStep -= 1;
+            this.combat.route[this.combat.routeStep] = NO_DIRECTION;
+          }
           continue;
         }
         idx = this.combat.routeStep;

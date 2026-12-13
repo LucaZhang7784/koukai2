@@ -467,12 +467,12 @@ export function runDomBattleInfoModal(
       const slot = shipSlot(B);
       const ship = m.ship(slot.ship);
       const f = battle.combat.ship(B).orders;
-      const num = (battle.combat.ship(B).affiliation & Affiliation.INDEX_MASK) + 1;
+      const num = battle.combat.ship(B).affiliation & Affiliation.INDEX_MASK;
 
       const card = infoEl("div", "uw2-action-box");
       const topRow = infoEl("div", "uw2-info-head-row");
       const titleGrp = infoEl("div", "uw2-row-card-main");
-      titleGrp.appendChild(infoEl("span", "uw2-slot-title", `${num}号 ${shipName(slot)}`));
+      titleGrp.appendChild(infoEl("span", "uw2-slot-title", `${num === 0 ? "旗舰" : `${num}号`} ${shipName(slot)}`));
       if (B === flag) titleGrp.appendChild(makePill("旗舰", "is-gold"));
 
       const tags = infoEl("div", "uw2-meta-tags");
