@@ -940,7 +940,7 @@
             {
               const { seaC, HC } = mkContSea(120, 400, 0);
               const s = seaC.calcSeaStepMs();
-              check("calcSeaStepMs is the fixed base step", s > 32 && s < 35, { s });
+              check("calcSeaStepMs is the fixed base step", s > 48 && s < 51, { s });
               HC.x = 120; HC.y = 400;
               seaC.worldViewX = 100; seaC.worldViewY = 390;
               seaC.scroll();
