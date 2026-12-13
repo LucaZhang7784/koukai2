@@ -40,13 +40,14 @@ export { ItemShop } from "../../web/src/scenes/itemshop.ts";
 export { Gamble } from "../../web/src/scenes/gamble.ts";
 export { GameUI } from "../../web/src/ui/presenter.ts";
 export { decodeUw2EndingParams } from "../../web/src/ui/ending_player/script.ts";
-export { GameConst, ShipSlotFlag, SkillFlag, NobleFlag, ItemFlag, OptionFlag } from "../../web/src/model/flags.ts";
+export { GameConst, ShipSlotFlag, SkillFlag, NobleFlag, ItemFlag, OptionFlag, ItemKind } from "../../web/src/model/flags.ts";
 export { ItemId, DiscoveryFlag, MenuId } from "../../web/src/model/flags.ts";
 export { WorldConst } from "../../web/src/model/world_helpers.ts";
 export { heroFleet, fleetShipSlot, heroOrDockSlot, fleetStrength } from "../../web/src/model/world_helpers.ts";
-export { canCaptureSave } from "../../web/src/game/save_guard.ts";
+export { canCaptureSave, withSaveBlocked } from "../../web/src/game/save_guard.ts";
 export { writeStoryValue } from "../../web/src/model/story/progress.ts";
 export { getWorkState } from "../../web/src/model/story/business.ts";
+export { Commands } from "../../web/src/scenes/commands.ts";
 `,
   "utf8",
 );
@@ -889,6 +890,164 @@ await test("Gaiden Pisa learns negotiation (Knowledge>=80) and Venice learns acc
   await checkSkillHouse("gaiden", 9, "学交涉", M.SkillFlag.NEGOTIATE, 80, 79);
   await checkSkillHouse("gaiden", 13, "学会计", M.SkillFlag.ACCOUNTING, 90, 89);
 }));
+
+await test("Royal summons via WorkState, Rank-0 palace audience, and completed guild job preservation", () => withFakeDom(async ({ fakeBody, findAll }) => {
+  const h = createBuildingHarness(fakeBody);
+  const tick = () => new Promise(r => setImmediate(r));
+  const wk = M.getWorkState(h.m);
+  wk.commissionFameEligible = true;
+  wk.royalRequestPending = false;
+  wk.royalAudienceStarted = false;
+  h.m.heroInfo().rank = 0;
+  h.m.globals.port = 0; // Lisbon (Portugal home port)
+  h.m.heroPerson().face = (h.m.heroPerson().face & ~7) | 0;
+
+  // Before summons: Rank-0 home palace entry is blocked without opening workbench
+  let visit = h.b.enter(5);
+  await tick();
+  assert.equal(findAll(fakeBody, el => el.classList?.contains("uw2-modal")).length, 0);
+  await visit;
+
+  // Summons sets royalRequestPending -> Rank-0 home palace opens and audience button is present
+  wk.royalRequestPending = true;
+  visit = h.b.enter(5);
+  await tick();
+  const audBtn = findAll(fakeBody, el => el.classList?.contains("uw2-btn-primary") && el.textContent === "晋见国王")[0];
+  assert.ok(audBtn && !audBtn.disabled);
+  findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "关闭")[0].click();
+  await visit;
+
+  // Completed guild job with royalRequestPending=false is NOT overwritten at home palace
+  wk.royalRequestPending = false;
+  wk.kind = 3; // guild job
+  wk.status = 1; // completed
+  await new M.Palace(h.b).runAudienceEvents();
+  assert.equal(wk.kind, 3);
+  assert.equal(wk.status, 1);
+}));
+
+await test("UW2 clear-save (mode=2) succeeds inside withSaveBlocked", async () => {
+  const h = createBuildingHarness({ appendChild: () => {}, removeChild: () => {} });
+  const saved = [];
+  h.c.saveStore = { saveNamed: async (slot) => { saved.push(slot); } };
+  h.c.shell = { saveModal: { open: async () => 4 }, showToast: () => {} };
+  const cmd = new M.Commands({ c: h.c, state: h.c.state, isPort: true, panels: () => {} });
+  await M.withSaveBlocked(h.c, async () => {
+    assert.equal(M.canCaptureSave(h.c), false);
+    await cmd.save(2);
+  });
+  assert.deepEqual(saved, [4]);
+});
+
+await test("ItemShop blocks duplicate ItemKind.SURVEY purchase, Gambling tie-breaker & MAX bet work, and Gaiden Fortune Teller checks hero gender", () => withFakeDom(async ({ fakeBody, findAll }) => {
+  const tick = () => new Promise(r => setImmediate(r));
+  // 1. ItemShop duplicate non-tool (kind 3..6 < ItemKind.SURVEY)
+  const h1 = createBuildingHarness(fakeBody);
+  h1.m.globals.port = 0;
+  h1.m.globals.money = 100000;
+  let eqItem = null;
+  for (let id = 0; id < 100; id++) {
+    const k = h1.m.item(id).kindFlags & M.ItemFlag.KIND_MASK;
+    if (k >= 3 && k < M.ItemKind.SURVEY) { eqItem = id; break; }
+  }
+  assert.ok(eqItem !== null);
+  h1.m.item(eqItem).kindFlags &= ~M.ItemFlag.EQUIPPED;
+  h1.m.portEconomy(0).setShopItems(0, eqItem);
+  h1.m.setInventory(0, eqItem);
+  let visit = h1.b.enter(9);
+  await tick();
+  const ownedPill = findAll(fakeBody, el => el.textContent === "已持有");
+  assert.ok(ownedPill.length >= 1);
+  findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "关闭")[0].click();
+  await visit;
+
+  // 2. Gambling MAX bet, mid-round tab lock, & Poker Dice tie-breaker
+  const h2 = createBuildingHarness(fakeBody);
+  h2.m.globals.money = 535;
+  visit = new M.Gamble(h2.b).run();
+  await tick();
+  const maxBtn = findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "MAX")[0];
+  maxBtn.click();
+  await tick();
+  assert.ok(findAll(fakeBody, el => String(el.innerHTML || el.textContent || "").includes("535")).length > 0);
+  const dealBtn = findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "发牌")[0];
+  dealBtn.click();
+  await tick();
+  const diceTab = findAll(fakeBody, el => el.classList?.contains("uw2-tab-btn") && el.textContent === "扑克骰子")[0];
+  assert.equal(diceTab.disabled, true);
+  findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "关闭")[0].click();
+  await visit;
+
+  // Poker Dice tie-breaker via real UI: Pair of 6s beats Pair of 2s
+  const h3 = createBuildingHarness(fakeBody);
+  h3.m.globals.money = 1000;
+  const rolls = [5, 5, 3, 2, 1, 1, 1, 4, 3, 2, 1, 1, 4, 3, 0];
+  h3.c.sys.rng = { random: (n) => n === 6 ? (rolls.shift() ?? 0) : 0 };
+  visit = new M.Gamble(h3.b).run();
+  await tick();
+  findAll(fakeBody, el => el.classList?.contains("uw2-tab-btn") && el.textContent === "扑克骰子")[0].click();
+  await tick();
+  findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "掷骰")[0].click();
+  await tick();
+  findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "开牌")[0].click();
+  await tick();
+  assert.equal(h3.m.globals.money, 1200); // default dcBet=100, won +200
+  findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "关闭")[0].click();
+  await visit;
+
+  // 3. Gaiden Fortune Teller: Miranda (hero 0) disabled, Salvador (hero 1) enabled
+  for (const [heroId, expectDisabled] of [[0, true], [1, false]]) {
+    const hg = createBuildingHarness(fakeBody);
+    hg.c.state.setCampaign("gaiden");
+    hg.m.globals.hero = heroId;
+    hg.m.globals.money = 10000;
+    visit = hg.b.enter(11);
+    await tick();
+    const loveBtn = findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent.includes("爱情运"))[0];
+    assert.equal(loveBtn.disabled, expectDisabled);
+    findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "关闭")[0].click();
+    await visit;
+  }
+}));
+
+await test("Palace naturalization clears aidShipCount & useMedicine consumes item before waitClose", async () => {
+  // 1. Palace naturalization clears aidShipCount
+  await withFakeDom(async ({ fakeBody, findAll }) => {
+    const h = createBuildingHarness(fakeBody);
+    const tick = () => new Promise(r => setImmediate(r));
+    h.m.globals.port = 5;
+    h.m.heroInfo().rank = 1;
+    const newNat = h.m.port(5).region & 7;
+    h.m.heroPerson().face = (h.m.heroPerson().face & ~7) | ((newNat + 1) % 6);
+    h.m.country(newNat).aidShipType = 5;
+    h.m.country(newNat).aidShipCount = 2;
+    const visit = h.b.enter(5);
+    await tick();
+    const natTab = findAll(fakeBody, el => el.classList?.contains("uw2-tab-btn") && el.textContent === "许可与归化")[0];
+    natTab.click();
+    await tick();
+    const natBtn = findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "申请国籍")[0];
+    natBtn.click();
+    await tick();
+    const yesBtn = findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "是")[0];
+    yesBtn.click();
+    await tick();
+    assert.equal(h.m.country(newNat).aidShipType, M.GameConst.EMPTY_SLOT);
+    assert.equal(h.m.country(newNat).aidShipCount, 0);
+    findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "关闭")[0].click();
+    await visit;
+  });
+
+  // 2. useMedicine consumes inventory before waitClose yields
+  const h = createBuildingHarness({ appendChild: () => {}, removeChild: () => {} });
+  h.m.setInventory(0, M.ItemId.RAT_POISON);
+  let invDuringWaitClose = -1;
+  h.c.menu = { waitPrompt: async () => { invDuringWaitClose = h.m.inventory(0); } };
+  h.c.message = () => {};
+  const cmd = new M.Commands({ c: h.c, state: h.c.state, isPort: true, panels: () => {}, closeTalk: async () => {} });
+  await cmd.useMedicine(M.ItemId.RAT_POISON);
+  assert.equal(invDuringWaitClose, null);
+});
 
 console.log(`[building_workbenches_tests] passed=${passed} failed=${failed}`);
 if (failed > 0) process.exit(1);

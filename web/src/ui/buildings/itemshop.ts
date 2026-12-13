@@ -1,4 +1,4 @@
-import { MenuId, GameConst, ItemFlag } from "../../model/flags.ts";
+import { MenuId, GameConst, ItemFlag, ItemKind } from "../../model/flags.ts";
 import { MessageId } from "../../text/message_ids.ts";
 // ui/buildings/itemshop.ts — 道具店一体化工作台
 import { calcItemBuyPrice, calcItemHaggleSellPrice, calcItemSellBasePrice } from "../../domain/economy.ts";
@@ -63,7 +63,7 @@ export async function runDomItemShopWorkbench(shop: ItemShop): Promise<void> {
 
     const isOwnedNonTool = (it: number) => {
       const item = m.item(it);
-      if ((item.kindFlags & ItemFlag.KIND_MASK) >= 3) return false; // ItemKind.NAVI_TOOL
+      if ((item.kindFlags & ItemFlag.KIND_MASK) >= ItemKind.SURVEY) return false;
       for (let i = 0; i < GameConst.INV_SLOTS; i++) if (m.inventory(i) === it) return true;
       return false;
     };

@@ -450,13 +450,14 @@ export function runDomFortuneWorkbench(b: Buildings): Promise<void> {
       const crewIds = partyMembers(b.m);
       if (selCrew >= crewIds.length) selCrew = 0;
 
+      const isFemaleHero = m.isGaiden ? m.globals.hero === 0 : m.globals.hero === 1;
       syncTabButtons(
         shell.toolbar,
         tabLabels.map((lbl: string, idx: number) => ({
           key: idx,
           label: lbl,
           active: tab === idx,
-          disabled: (idx === 3 && crewIds.length === 0) || (idx === 2 && m.globals.hero === 1),
+          disabled: (idx === 3 && crewIds.length === 0) || (idx === 2 && isFemaleHero),
           onClick: () => { tab = idx; reading = ""; render(); },
         })),
       );

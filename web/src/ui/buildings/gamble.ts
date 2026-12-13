@@ -47,19 +47,32 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
     return ace && s <= 11 ? s + 10 : s;
   };
 
-  const evalDiceRank = (d: number[]) => {
+  const evalDiceRank = (d: number[]): number[] => {
     const cnt = new Array(7).fill(0);
     for (const v of d) cnt[v]++;
-    const counts = cnt.filter(x => x > 0).sort((a, b) => b - a);
+    const groups = [6, 5, 4, 3, 2, 1]
+      .filter(f => cnt[f] > 0)
+      .sort((a, b) => cnt[b] - cnt[a] || b - a);
+    const counts = groups.map(f => cnt[f]);
     const sorted = [...d].sort((a, b) => a - b);
     const isStraight = sorted.every((v, i) => i === 0 || v === sorted[i - 1] + 1);
-    if (counts[0] === 5) return 7;
-    if (counts[0] === 4) return 6;
-    if (counts[0] === 3 && counts[1] === 2) return 5;
-    if (isStraight) return 4;
-    if (counts[0] === 3) return 3;
-    if (counts[0] === 2 && counts[1] === 2) return 2;
-    if (counts[0] === 2) return 1;
+    const cat = counts[0] === 5 ? 7
+      : counts[0] === 4 ? 6
+      : counts[0] === 3 && counts[1] === 2 ? 5
+      : isStraight ? 4
+      : counts[0] === 3 ? 3
+      : counts[0] === 2 && counts[1] === 2 ? 2
+      : counts[0] === 2 ? 1
+      : 0;
+    return [cat, ...groups];
+  };
+
+  const cmpDiceRank = (a: number[], b: number[]): number => {
+    const n = Math.max(a.length, b.length);
+    for (let i = 0; i < n; i++) {
+      const d = (a[i] ?? 0) - (b[i] ?? 0);
+      if (d !== 0) return d;
+    }
     return 0;
   };
 
@@ -110,7 +123,10 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
     ]).then(() => render());
 
     const render = () => {
-      cashPill.textContent = `金块 ${gamble.bars}  ·  金币 ${gamble.gold}`;
+      const inRound = (activeTab === 0 && bjPhase === "play") || (activeTab === 1 && dcPhase === "roll");
+      const activeBet = activeTab === 0 && bjPhase === "play" ? bjBet : activeTab === 1 && dcPhase === "roll" ? dcBet : 0;
+      const shownMoney = gamble.money - activeBet;
+      cashPill.textContent = `金块 ${Math.trunc(shownMoney / 10000)}  ·  金币 ${shownMoney % 10000}`;
       toastEl.textContent = activeTab === 0 ? bjMsg : dcMsg;
       syncTabButtons(
         toolbar,
@@ -118,8 +134,10 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
           key: i,
           label: lb,
           active: i === activeTab,
+          disabled: i !== activeTab && inRound,
           className: "uw2-tab-btn",
           onClick: () => {
+            if (i === activeTab || inRound) return;
             activeTab = i;
             bjPhase = "bet";
             dcPhase = "bet";
@@ -151,7 +169,7 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
             slider.step = "10";
             slider.value = String(bjBet);
             const syncBet = (v: number) => {
-              bjBet = Math.max(10, Math.min(maxBet, Math.round(v / 10) * 10));
+              bjBet = v >= maxBet ? maxBet : Math.max(10, Math.min(maxBet, Math.round(v / 10) * 10));
               slider.value = String(bjBet);
               label.innerHTML = `<span class="uw2-kv-label">下注金额</span><span class="uw2-item-price">${bjBet.toLocaleString()} 金币（上限 ${maxBet.toLocaleString()}）</span>`;
             };
@@ -181,7 +199,6 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
             startBtn.style.alignSelf = "flex-start";
             startBtn.textContent = "发牌";
             startBtn.addEventListener("click", () => {
-              gamble.money -= bjBet;
               bjDeck = gamble.shuffle();
               bjPlayer = [bjDeck[0], bjDeck[2]];
               bjDealer = [bjDeck[1], bjDeck[3]];
@@ -264,7 +281,7 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
             slider.step = "10";
             slider.value = String(dcBet);
             const syncBet = (v: number) => {
-              dcBet = Math.max(10, Math.min(maxBet, Math.round(v / 10) * 10));
+              dcBet = v >= maxBet ? maxBet : Math.max(10, Math.min(maxBet, Math.round(v / 10) * 10));
               slider.value = String(dcBet);
               label.innerHTML = `<span class="uw2-kv-label">下注金额</span><span class="uw2-item-price">${dcBet.toLocaleString()} 金币（上限 ${maxBet.toLocaleString()}）</span>`;
             };
@@ -294,7 +311,6 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
             startBtn.style.alignSelf = "flex-start";
             startBtn.textContent = "掷骰";
             startBtn.addEventListener("click", () => {
-              gamble.money -= dcBet;
               dcPlayer = rollFive();
               dcOpp1 = rollFive();
               dcOpp2 = rollFive();
@@ -310,7 +326,7 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
         } else {
           const playerBox = document.createElement("div");
           playerBox.className = "uw2-action-box";
-          const pRank = evalDiceRank(dcPlayer);
+          const pRank = evalDiceRank(dcPlayer)[0];
           const pActor = document.createElement("div");
           pActor.className = "uw2-gamble-actor";
           pActor.innerHTML =
@@ -333,8 +349,8 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
             const oppBox = document.createElement("div");
             oppBox.className = "uw2-action-box";
             oppBox.innerHTML =
-              `<div class="uw2-kv-row"><span style="display:flex;align-items:center;gap:10px;">${opp1PortraitUrl ? `<img class="uw2-gamble-portrait" style="width:40px;height:50px;" src="${opp1PortraitUrl}">` : ""}<span class="uw2-kv-label">对手 A：${dcOpp1.map(v => DICE_FACE[v]).join(" ")}</span></span><span class="uw2-kv-val">${HAND_NAMES[evalDiceRank(dcOpp1)]}</span></div>` +
-              `<div class="uw2-kv-row"><span style="display:flex;align-items:center;gap:10px;">${opp2PortraitUrl ? `<img class="uw2-gamble-portrait" style="width:40px;height:50px;" src="${opp2PortraitUrl}">` : ""}<span class="uw2-kv-label">对手 B：${dcOpp2.map(v => DICE_FACE[v]).join(" ")}</span></span><span class="uw2-kv-val">${HAND_NAMES[evalDiceRank(dcOpp2)]}</span></div>`;
+              `<div class="uw2-kv-row"><span style="display:flex;align-items:center;gap:10px;">${opp1PortraitUrl ? `<img class="uw2-gamble-portrait" style="width:40px;height:50px;" src="${opp1PortraitUrl}">` : ""}<span class="uw2-kv-label">对手 A：${dcOpp1.map(v => DICE_FACE[v]).join(" ")}</span></span><span class="uw2-kv-val">${HAND_NAMES[evalDiceRank(dcOpp1)[0]]}</span></div>` +
+              `<div class="uw2-kv-row"><span style="display:flex;align-items:center;gap:10px;">${opp2PortraitUrl ? `<img class="uw2-gamble-portrait" style="width:40px;height:50px;" src="${opp2PortraitUrl}">` : ""}<span class="uw2-kv-label">对手 B：${dcOpp2.map(v => DICE_FACE[v]).join(" ")}</span></span><span class="uw2-kv-val">${HAND_NAMES[evalDiceRank(dcOpp2)[0]]}</span></div>`;
             h.body.appendChild(oppBox);
           }
 
@@ -380,15 +396,16 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
       const dt = handSum(bjDealer);
       bjPhase = "done";
       if (pt > 21) {
+        gamble.money -= bjBet;
         bjMsg = `爆牌（${pt} 点），输掉 ${bjBet} 金币。`;
       } else if (dt > 21 || pt > dt) {
         const winAmt = pt === 21 && bjPlayer.length === 2 ? Math.trunc(bjBet * 5 / 2) : bjBet * 2;
-        gamble.money += winAmt;
+        gamble.money += winAmt - bjBet;
         bjMsg = `获胜！赢得 ${winAmt - bjBet} 金币。`;
       } else if (pt === dt) {
-        gamble.money += bjBet;
         bjMsg = `平局，退回赌注 ${bjBet} 金币。`;
       } else {
+        gamble.money -= bjBet;
         bjMsg = `庄家胜（${dt} 点），输掉 ${bjBet} 金币。`;
       }
       gamble.b.p.panels();
@@ -397,16 +414,18 @@ export async function runDomGamble(gamble: Gamble): Promise<void> {
 
     const finishDice = () => {
       const pR = evalDiceRank(dcPlayer), o1R = evalDiceRank(dcOpp1), o2R = evalDiceRank(dcOpp2);
-      const bestOpp = Math.max(o1R, o2R);
+      const bestOpp = cmpDiceRank(o1R, o2R) >= 0 ? o1R : o2R;
+      const cmp = cmpDiceRank(pR, bestOpp);
       dcPhase = "done";
-      if (pR > bestOpp) {
-        gamble.money += dcBet * 3;
+      if (cmp > 0) {
+        gamble.money += dcBet * 2;
         dcMsg = `大获全胜！赢得 ${dcBet * 2} 金币。`;
-      } else if (pR === bestOpp) {
-        const share = o1R === o2R ? dcBet : Math.trunc((dcBet * 3) / 2);
-        gamble.money += share;
+      } else if (cmp === 0) {
+        const share = cmpDiceRank(o1R, o2R) === 0 ? dcBet : Math.trunc((dcBet * 3) / 2);
+        gamble.money += share - dcBet;
         dcMsg = `平分彩池，获得 ${share} 金币。`;
       } else {
+        gamble.money -= dcBet;
         dcMsg = `落败，输掉 ${dcBet} 金币。`;
       }
       gamble.b.p.panels();

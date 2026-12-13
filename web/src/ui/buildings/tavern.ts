@@ -434,7 +434,7 @@ export async function runDomTavernWorkbench(b: Buildings, drink: string, onGambl
     const act: { kind: string; arg?: number; action?: string } = pending;
     if (act.kind === "drink") {
       const v = act.arg ?? 1;
-      const heat = Math.trunc((v * 200) / m.portEconomy(b.port).commerce);
+      const heat = Math.min(100, Math.trunc((v * 200) / Math.max(1, m.portEconomy(b.port).commerce)));
       const d = Math.trunc((heat * m.heroPerson().getStats(6)) / 10) + b.tvA;
       b.tvA = Math.min(100, d);
       b.payMoney(drinkPrice * v);
