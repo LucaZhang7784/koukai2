@@ -178,7 +178,20 @@ export const controlMethods = {
       return this.sendFleetHome(fl);
     }
     if (!(fl.flags & FleetFlag.SCENARIO) && this.groupBusy(fl.id)) return this.idle(fl);
-    if (!(targetFl.flags & FleetFlag.AT_SEA) || targetFl.admiral === null || targetFl.id === fl.id) return this.sendFleetHome(fl);
+    if (targetFl.admiral === null || targetFl.id === fl.id) return this.sendFleetHome(fl);
+    if (!(targetFl.flags & FleetFlag.AT_SEA)) {
+      if ((fl.flags & FleetFlag.SCENARIO) && targetFl.admiral === this.hero) {
+        if (!this.leavePort(fl)) return this.idle(fl);
+        if (a !== GameConst.EMPTY_SLOT) fl.mission = a;
+        fl.target = targetFl.admiral;
+        fl.destX = targetFl.x;
+        fl.destY = targetFl.y;
+        fl.routeFlags = RouteFlag.NEEDS_ROUTE;
+        fl.flags = (fl.flags & ~(FleetFlag.IN_PORT | FleetFlag.ARRIVED)) | FleetFlag.AT_SEA;
+        return;
+      }
+      return this.sendFleetHome(fl);
+    }
     if (!this.leavePort(fl)) return this.idle(fl);
     if (a !== GameConst.EMPTY_SLOT) fl.mission = a;
     fl.target = targetFl.admiral;
@@ -192,13 +205,18 @@ export const controlMethods = {
   resume(F: number | FleetView): void {
     const m = this.m;
     const fl = this._fv(F);
+    if ((fl.flags & FleetFlag.SCENARIO) && fl.strength <= 0) this.strength(fl);
     const b = fl.mission;
     if (b <= 3 || b === 9) return this.goPort(GameConst.EMPTY_SLOT, fl.target, fl);
     if (b === 4) {
       if (this.heroRank) this.chaseFleet(GameConst.EMPTY_SLOT, m.heroPerson().fleet, fl);
       return;
     }
-    // 剧情暂停期间目标可能失去指挥权。不能把他的新雇主当成原追击对象。
+    // 剧情暂停期间目标可能失去指挥权。不能把他的新雇主当成原追击对象；
+    // 但剧情舰队在港内触发时主角尚未出港，仍需保留对主角舰队的追击状态。
+    if ((fl.flags & FleetFlag.SCENARIO) && fl.target === this.hero) {
+      return this.chaseFleet(GameConst.EMPTY_SLOT, m.heroPerson().fleet, fl);
+    }
     const target = this.targetFleet(fl.target);
     if (!target) return this.sendFleetHome(fl);
     this.chaseFleet(GameConst.EMPTY_SLOT, target.id, fl);

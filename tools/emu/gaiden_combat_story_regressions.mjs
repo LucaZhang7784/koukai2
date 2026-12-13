@@ -14,7 +14,8 @@ const bundle = buildSync({
       export { NavalBattle, launchSeaFortressBattle } from "./web/src/scenes/battle.ts";
       export { GAIDEN_FORTRESS_BATTLE_UNAVAILABLE } from "./web/src/domain/gaiden_fortress.ts";
       export { writeStoryFlag, writeStoryValue } from "./web/src/model/story/progress.ts";
-      export { GameConst } from "./web/src/model/flags.ts";
+      export { FleetAI } from "./web/src/game/fleetai.ts";
+      export { FleetFlag, ShipSlotFlag, GameConst } from "./web/src/model/flags.ts";
     `,
     resolveDir: process.cwd(),
     loader: "ts",
@@ -29,7 +30,7 @@ const {
   GameState,
   StorySession, ENV_HERO, Duel, duelFromStory, duelFromGaidenIntro, isGaidenIntroDuelWin, NavalBattle, launchSeaFortressBattle,
   GAIDEN_FORTRESS_BATTLE_UNAVAILABLE: unavailable,
-  writeStoryFlag, writeStoryValue, GameConst,
+  writeStoryFlag, writeStoryValue, FleetAI, FleetFlag, ShipSlotFlag, GameConst,
 } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
 
 const json = name => readAssetJson(new URL("../../web/assets/" + name, import.meta.url));
@@ -216,6 +217,45 @@ try {
       assert.equal(c.m.globals.money, expectedMoney);
     }
     console.log("OK   Salvador intro duel: sea deck, temp sabre, and 17000/8000 starting funds");
+  }
+
+  // Issue #10: 萨尔瓦多第3章那不勒斯剧情，雅各布追踪入港主角、单挑获胜后正确结算旗舰消失与战利品
+  {
+    const h = fixture(3, 0, 10);
+    const heroFleet = h.m.fleet(h.m.heroPerson().fleet);
+    heroFleet.flags &= ~FleetFlag.AT_SEA;
+    heroFleet.x = 290;
+    heroFleet.y = 75;
+    const jacob = h.m.fleet(60);
+    jacob.admiral = 60;
+    jacob.mission = 7;
+    jacob.target = 1;
+    jacob.flags = FleetFlag.AT_SEA | FleetFlag.SCENARIO;
+    jacob.strength = 0;
+    const sh = jacob.shipSlot(0);
+    sh.flags = ShipSlotFlag.ACTIVE;
+    sh.type = 22;
+    sh.sailors = 100;
+    sh.guns = 20;
+    sh.durability = 80;
+    const fc = new FleetAI({ c: h.ctx, st: h.m.st, land: () => false });
+    fc.resume(jacob);
+    assert.equal(Boolean(jacob.flags & FleetFlag.AT_SEA), true, "Jacob scenario fleet stays at sea while hero is docked in Naples");
+    assert.equal(jacob.mission, 7);
+    assert.equal(jacob.target, 1);
+    assert.ok(jacob.strength > 0, "Jacob scenario fleet computes positive strength");
+
+    const h2 = fixture(3, 2, null);
+    h2.m.person(60).fleet = 255;
+    writeStoryValue(h2.m.runtime.story.hero, "battleOpponent", 60);
+    writeStoryValue(h2.m.runtime.story.hero, "salvador.fleetXCoordinate", 290);
+    await h2.trigger(0xa2, 60);
+    assert.equal(h2.log.text.some(line => line.includes("敌人的旗舰还在")), false, "post-battle check must not see high-byte X coordinate as remaining flagship");
+    assert.equal(h2.scenario.runner.readNumber("local.salvadorOpponentFleetId2"), 255);
+    assert.ok(h2.m.st.session.party.inventory.includes(71), "awards 豪华之剑 (item 71)");
+    assert.ok(h2.m.st.session.party.inventory.includes(72), "awards 华丽之铠 (item 72)");
+    assert.equal(h2.g.heroChap, 4, "advances Salvador to chapter 4");
+    console.log("OK   Issue #10: Jacob chases docked hero and post-duel victory advances chapter");
   }
 } finally {
   Duel.prototype.body = realDuelBody;

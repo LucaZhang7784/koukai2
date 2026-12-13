@@ -462,12 +462,10 @@ export class StoryRunner {
       case "assign":this.assign(step.to,step.expression);return SIG_NONE;
       case "observe_story_world": {
         // These three source observations can retain a prior numeric context.
-        // Do not discard it: the original later comparisons used that context.
-        const previous=this.numberExpression(step.contextBefore);
         const entity=this.numberExpression(step.entity);
         const observed=step.observation==="tradeRegion"?this.m.portEconomy(entity).priceRegion:
           step.observation==="opponentFleet"?this.m.person(entity).fleet:this.m.barmaid(entity).affection;
-        this.writeValue(step.contextResult,(previous&0xff00)|observed);
+        this.writeValue(step.contextResult,observed);
         return SIG_NONE;
       }
       case "assign_ship_record_for_type":
