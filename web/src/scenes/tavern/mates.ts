@@ -1,7 +1,7 @@
 // scenes/tavern/mates.ts — 酒馆: 水手雇用、解雇与任务物品
 // 这组方法由 buildings.ts 的 mixinMethods 挂到 Buildings.prototype 上；方法里的 this 即 Buildings（ThisType）。
 import { MessageId } from "../../text/message_ids.ts";
-import { DiscoveryFlag, GameConst, ItemId, PersonTrait, PersonFace, WorkKind } from "../../model/flags.ts";
+import { DiscoveryFlag, GameConst, ItemId, PersonTrait, PersonFace } from "../../model/flags.ts";
 import { WorldConst, enlistCrew, personByRef, setPartySalaryUnit } from "../../model/world_helpers.ts";
 import { getWorkState, isPendingDebtor, receiveCommission } from "../../model/story/business.ts";
 import type { Buildings } from "../buildings.ts";
@@ -34,8 +34,9 @@ export const matesMethods = {
       message!(MessageId.BattleRejectPirateDemand * this.aef0 + 0x2d);
       mul = 1;
     }
-    await this.wait();
+    // 停在答谢台词时也可能自动存档，酒钱和好感要在同一次操作里结清。
     M.loyalty = Math.min((M.flags & PersonTrait.WARM ? 2 : 1) * 6 * mul + M.loyalty, 100);
+    await this.wait();
     let mx = 0;
     let best = 0;
     for (let i = 0; i < 5; i++) {
@@ -157,18 +158,19 @@ export const matesMethods = {
       await this.wait();
       return 1;
     }
-    this.talkClear();
-    message!(MessageId.RecruitmentAccepted);
-    await this.wait();
+    // 成功台词期间可以自动存档，先一次写入归属、好感和薪水。
     for (let i = 0; i < GameConst.PARTY_SLOTS; i++) {
       if (m.partyCrew(i) === null) {
         enlistCrew(m, i, this.mateNo);
         M.loyalty = Math.min(M.loyalty + 10, 100);
         setPartySalaryUnit(m, i, Math.trunc(fee / 10));
-        break;
+        this.talkClear();
+        message!(MessageId.RecruitmentAccepted);
+        await this.wait();
+        return 0;
       }
     }
-    return 0;
+    return 1;
   },
 
   // 酒馆、海上交涉和事务所共用同一次寻宝交易。
@@ -196,17 +198,12 @@ export const matesMethods = {
     message!(MessageId.MapSaleOffer);
     if (!(await menu!.yesNo())) return;
     this.talkClear();
-    if (work.targetItem !== item || owned()) return end(MessageId.MapAlreadyPurchased);
     if (this.money < 1000) return end(MessageId.MapSaleInsufficientFunds);
     for (let i = 0; i < GameConst.INV_SLOTS; i++) {
       if (m.inventory(i) === null) {
         const site = m.discovery(m.item(map).power);
         m.setInventory(i, map);
         site.flags |= DiscoveryFlag.KNOWN;
-        // 旧档可能在丢图后空手搜索就被标记成已领取，当前委托补买时恢复该目标。
-        if (m.globals.commonChap && work.curKind === WorkKind.TREASURE_MAP && site.item === item && (site.flags & DiscoveryFlag.FOUND)) {
-          site.flags &= ~DiscoveryFlag.REPORTED;
-        }
         this.money -= 1000;
         this.p.panels();
         return end(MessageId.MapSaleAccepted);
@@ -227,7 +224,6 @@ export const matesMethods = {
     this.talkTop(hero);
     message!(MessageId.DebtCollectionIntroduction, M.givenName, M.familyName);
     await this.wait();
-    if (!isPendingDebtor(m, who)) return 1;
     const n = w.rewardScale;
     if (50000 * n > GameConst.MAX_CASH - this.money) {
       this.talkClear();

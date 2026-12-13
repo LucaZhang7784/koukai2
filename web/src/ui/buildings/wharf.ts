@@ -71,16 +71,10 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
       let customPortName = portName;
 
       // 购物车暂存：每艘船的目标 4 项补给数（修改时随时可增可减，不提前扣款，确认时一次性结算）
-      const port = b.port;
-      const draft = new Map<number, { ship: number; initial: Supplies; values: Supplies }>();
-      let prices: number[];
+      const draft = new Map<number, Supplies>();
       const resetDraft = () => {
         draft.clear();
-        prices = [0, 1, 2, 3].map(unitPrice);
-        for (const slot of b.fleetSlots()) {
-          const initial = readShipVals(slot);
-          draft.set(slot, { ship: heroOrDockSlot(m, slot).ship, initial, values: [...initial] });
-        }
+        for (const slot of b.fleetSlots()) draft.set(slot, readShipVals(slot));
       };
       resetDraft();
 
@@ -93,13 +87,16 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
         resetDraft();
       };
 
-      const getDraft = (slot: number) => draft.get(slot)?.values ?? readShipVals(slot);
+      const getDraft = (slot: number) => {
+        let v = draft.get(slot);
+        if (!v) { v = readShipVals(slot); draft.set(slot, v); }
+        return v;
+      };
       const availableCash = () => Math.max(0, b.money);
 
-      // 预览与确认均按现役船逐艘取整。草稿不能覆盖换船后的库存或按变动后的价格扣款。
       const evaluateDraft = () => {
         const fleet = b.fleetSlots();
-        let cost = 0, dirty = false, stale = fleet.length !== draft.size;
+        let cost = 0, dirty = false;
         let noDriver = false, waterT = 0, foodT = 0, dailyWater = 0, dailyFood = 0;
         const ships = [];
         for (const slot of fleet) {
@@ -107,14 +104,10 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
           const crew = slotView.crew;
           const drv = Math.trunc(crew * cs.lookRatio / 100), look = Math.trunc(crew * cs.navRatio / 100);
           if (!drv) noDriver = true;
-          const entry = draft.get(slot), orig = readShipVals(slot), vals = getDraft(slot);
-          if (!entry || entry.ship !== slotView.ship || entry.initial.some((v, k) => v !== orig[k])) stale = true;
+          const orig = readShipVals(slot), vals = getDraft(slot);
           for (let k = 0; k < 4; k++) {
             if (vals[k] !== orig[k]) dirty = true;
-            if (vals[k] > orig[k]) {
-              if (prices[k] !== unitPrice(k)) stale = true;
-              cost += (vals[k] - orig[k]) * prices[k];
-            }
+            if (vals[k] > orig[k]) cost += (vals[k] - orig[k]) * unitPrice(k);
           }
           waterT += supplyAmount(vals[0], cs.water);
           foodT += supplyAmount(vals[1], cs.food);
@@ -122,24 +115,18 @@ export async function runDomWharfWorkbench(b: Buildings): Promise<number> {
           dailyFood += dailySupplyCost(crew, m.party.foodRation);
           const used = goodsUsed(slot) + vals[0] + vals[1] + vals[2] + vals[3];
           const max = ship.maxCargo;
-          // 允许旧档中已超载的船卸货，不允许继续增加载重。
-          if (used > max && used > b.cargoUsed(slot)) stale = true;
           ships.push({
             slot, name: dec(ship.name), drv, look, deck: Math.max(0, crew - drv - look),
             used, max, free: Math.max(0, max - used), vals,
           });
         }
         const days = fleet.length ? Math.floor(Math.min(waterT / dailyWater, foodT / dailyFood)) : 0;
-        return { cost, dirty, stale, fleet, ships, noDriver, days };
+        return { cost, dirty, fleet, ships, noDriver, days };
       };
 
       const checkDraft = (depart: boolean) => {
-        if (b.port !== port || b.m !== m) return null;
         const plan = evaluateDraft();
-        if (plan.stale) {
-          resetDraft();
-          toastMsg = "船只、库存或价格已变化，请重新确认补给";
-        } else if (plan.cost > availableCash()) {
+        if (plan.cost > availableCash()) {
           toastMsg = b.captureMessage(MessageId.InsufficientGold) || "金币不足";
         } else if (depart && (!plan.fleet.length || plan.noDriver)) {
           toastMsg = b.captureMessage(MessageId.CannotDepart);

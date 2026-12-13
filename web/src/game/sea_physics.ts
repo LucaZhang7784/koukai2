@@ -98,7 +98,9 @@ export function computeContinuousVelocity(
   dirX: ArrayLike<number>,
   dirY: ArrayLike<number>,
 ): [number, number] {
-  const stepSec = Math.max(0.05, stepMs / 1000);
+  // 航速单位是每个游戏时刻的 1/60 格。正常时刻约 33 ms，不能按 50 ms 折算。
+  if (!Number.isFinite(stepMs) || stepMs <= 0) return [0, 0];
+  const stepSec = stepMs / 1000;
   const shipStepX = Math.sin(headingRad) * (shipSpeed / 60);
   const shipStepY = -Math.cos(headingRad) * (shipSpeed / 60);
   let curStepX = 0;

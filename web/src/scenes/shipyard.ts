@@ -1,6 +1,5 @@
 // scenes/shipyard.ts — 造船厂状态与折抵/余货桥接 (现代工作台逻辑见 ui/buildings/shipyard.ts)
 import { GameConst, DailyFlag, Supply } from "../model/flags.ts";
-import { findShipRecord, heroOrDockSlot } from "../model/world_helpers.ts";
 import { withSaveBlocked } from "../game/save_guard.ts";
 import type { Buildings } from "./buildings.ts";
 
@@ -72,20 +71,6 @@ export class ShipyardMethods {
     if (captain === undefined) return 0;
     this.deliveryCaptain = captain;
     return 1;
-  }
-
-  // 旧存档可能有多个船位共用一条记录，或直接引用船型模板。
-  // 只在确认改名、改舱时分离记录，分离失败时保留旧船且不收费。
-  editableShip(this: Buildings, slot: number) {
-    const m = this.m, s = heroOrDockSlot(m, slot);
-    const record = findShipRecord(m, slot);
-    if (record < 0) return null;
-    const ship = m.ship(record);
-    if (record !== s.ship) {
-      Object.assign(ship.data, m.ship(s.ship).data);
-      s.ship = record;
-    }
-    return ship;
   }
 
   // 交新船时被折抵的旧船已经换到原建造位，价款在换位前核定。

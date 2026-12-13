@@ -92,7 +92,7 @@ export class Land {
     }
     try {
       const r = this.workbench ? await this.workbench.play(() => menu!.yesNo()) : await menu!.yesNo();
-      return !!r && !(this.workbench ? this.mustLeave() : this.explorationInterrupted());
+      return !!r && (!this.workbench || !this.mustLeave());
     } finally {
       this.ui.primitives.endTalk();
     }
@@ -111,7 +111,6 @@ export class Land {
       message!(MessageId.ConfirmLanding);
       const ok = await menu!.yesNo();
       this.ui.primitives.endTalk();
-      if (this.explorationInterrupted()) return;
       if (!ok) {
         g.discoveryId = null;
         return;
@@ -130,7 +129,6 @@ export class Land {
   async leave(): Promise<0 | 1> { return (await this.ask(0x1a1)) ? 0 : 1; }
 
   stay(discovery: boolean): void {
-    if (this.explorationInterrupted()) return;
     const g = this.m.globals;
     g.seaFlags2 = (g.seaFlags2 & ~(SeaFlag2.AUTO_MASK | SeaFlag2.LANDED_MASK)) | SeaFlag2.STOPPED | (discovery ? SeaFlag2.LANDED_DISCOVERY : this.flag ? SeaFlag2.LANDED_COAST : SeaFlag2.LANDED_SHORE);
   }
@@ -216,7 +214,7 @@ export class Land {
   }
 
   explorationInterrupted(): boolean {
-    return this.visitId !== this.sea.landVisitId || this.rt !== this.c.landRT
+    return this.visitId !== this.sea.landVisitId
       || Boolean(this.c.palette!.ending) || this.sea.timeAbort() || this.m.globals.port !== null;
   }
 
@@ -355,7 +353,6 @@ export class Land {
     }
     if (this.workbench && this.mustLeave()) this.ui.primitives.endTalk();
     else await this.finishTalk();
-    if (this.explorationInterrupted()) return;
     const charm = hero.getStats(6);
     hero.setStats(6, Math.max(charm >= 50 ? 50 : 0, charm - 2));
     hero.setStats(7, Math.max(0, hero.getStats(7) - 2));
@@ -399,11 +396,9 @@ export class Land {
     const m = this.m;
     const sea = this.sea;
     const slots = this.shipSlots();
-    if (!slots.includes(slot) || !Number.isInteger(sel) || sel < 0 || sel > 2 || this.explorationInterrupted()) return;
     const total = slots.reduce((sum, i) => sum + m.crewSlot(i).material, 0);
     if (!total) return this.talk(0x1a3);
     const S = heroShipSlot(m, slot);
-    const ship = S.ship;
     const row = this.repairRows(S)[sel];
     if (row.cur >= row.max) return this.talk(0x1a4);
     const max = Math.min(total, Math.ceil((row.max - row.cur) / 5));
@@ -415,18 +410,15 @@ export class Land {
       this.ui.primitives.endTalk();
       if (this.mustLeave()) return;
       amount = (await this.workbench.repairAmount(text, max)) ?? 0;
-      if (this.mustLeave()) return;
+      if (!amount || this.mustLeave()) return;
     } else {
       amount = (await this.b.numpad.input(0, max)) ?? 0;
       this.ui.primitives.endTalk();
+      if (!amount) return;
     }
-    // 输入期间可能换船、离岸或消耗资材。按当前缺口核验，不能少扣多修。
-    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > max || this.explorationInterrupted()
-      || !this.present(slot) || S.ship !== ship) return;
-    const current = this.repairRows(S)[sel];
-    if (amount > Math.ceil((current.max - current.cur) / 5) || !this.takeSupply("material", amount)) return;
+    if (!this.takeSupply("material", amount)) return;
     const key = (["durability", "turn", "propulsion"] as const)[sel];
-    S[key] = Math.min(current.max, current.cur + amount * 5);
+    S[key] = Math.min(row.max, row.cur + amount * 5);
     sea.fleetDurability(sea.fleet);
     sea.seaPanel();
   }
@@ -521,7 +513,6 @@ export class Land {
   }
 
   applyWater(adds: Iterable<[number, number]>): void {
-    if (this.explorationInterrupted()) return;
     const m = this.m;
     for (const [slot, add] of adds) {
       if (!Number.isInteger(slot) || slot < 0 || slot >= GameConst.FLEET_SHIPS || !this.present(slot)

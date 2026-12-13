@@ -295,9 +295,7 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
               btn.style.alignSelf = "flex-start";
               btn.textContent = `${tabLabels[1]}「${name}」（+${pay.toLocaleString()} 金币）`;
               btn.addEventListener("click", () => {
-                if (!(noble.flags & NobleFlag.CONTRACTED) || !getReportableDiscs().includes(n) || !receiveReportPayment(pay)) {
-                  render(); return;
-                }
+                if (!receiveReportPayment(pay)) { render(); return; }
                 speechText = capMsg(c, 0x1e6 + Math.trunc(v / 25), colonyEntry(c, n).name, pay);
                 notice = speechText;
                 const hd = m.heroInfo(), add = (v === 100 ? 15 : 8) * v;
@@ -431,8 +429,7 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
               btn.style.alignSelf = "flex-start";
               btn.textContent = `${tabLabels[2]}（+${pay.toLocaleString()} 金币）`;
               btn.addEventListener("click", () => {
-                if (reportedGeo || !(noble.flags & NobleFlag.CONTRACTED) || m.runtime.exploration.unreported !== unrep ||
-                    !receiveReportPayment(pay)) { render(); return; }
+                if (reportedGeo || !receiveReportPayment(pay)) { render(); return; }
                 reportedGeo = true;
                 const total = getWorkState(m).exploreTotal;
                 const hd = m.heroInfo();
@@ -466,7 +463,6 @@ export async function runDomHouseWorkbench(house: House): Promise<void> {
               btn.textContent = `${tabLabels[3]}（20,000 金币）`;
               btn.addEventListener("click", () => {
                 if (house.money < 20000) { speechText = capMsg(c, 0xef); notice = speechText; render(); return; }
-                if (firstTreasureMap() !== map) { render(); return; }
                 const d = m.discovery(m.item(map).power);
                 let lonOffset = (d.x + (SEA_WORLD_W - GREENWICH_X)) % SEA_WORLD_W, latOffset = EQUATOR_Y - d.y, ew = 0x80;
                 if (lonOffset > SEA_WORLD_W / 2) { ew = 0x81; lonOffset = SEA_WORLD_W - lonOffset; }

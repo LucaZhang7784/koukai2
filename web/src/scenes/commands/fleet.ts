@@ -7,7 +7,6 @@ import { WorldConst, captainSlot, getPartySalaryUnit, heroOrDockSlot, heroShipSl
 import { GOODS_CATEGORY_ENDS } from "../../data/fleet_tables.ts";
 import { dailySupplyCost } from "../../domain/fleet.ts";
 import { calcWageRaise } from "../../domain/economy.ts";
-import type { PersonView } from "../../model/schema_views.ts";
 
 export const fleetMethods = {
 
@@ -42,7 +41,6 @@ export const fleetMethods = {
 
   setCaptain(slot: number, p: number): void {
     const m = this.m;
-    if (!this.b.fleetSlots().includes(slot) || !this.b.heroAndCrew().includes(p)) return;
     const M = m.crewSlot(slot);
     const oldP = m.person(M.captain);
     const P = m.person(p);
@@ -96,22 +94,21 @@ export const fleetMethods = {
   async scrapShip(slot: number): Promise<void> {
     const m = this.m;
     const b = this.b;
-    if (!b.fleetSlots().includes(slot)) return;
-    const ship = m.ship(heroShipSlot(m, slot).ship);
-    const captain = m.crewSlot(slot).captain;
-    if (captain === m.globals.hero) {
+    const M = m.crewSlot(slot);
+    const S = heroShipSlot(m, slot);
+    if ((S.flags & ShipSlotFlag.STATE_MASK) !== ShipSlotFlag.ACTIVE) return;
+    const ship = m.ship(S.ship);
+    if (M.captain === m.globals.hero) {
       await this.ui.primitives.notice(() => this.c.messageString!(MessageId.CannotDiscardFlagship));
       return;
     }
     const yes = await this.ui.primitives.confirmDialog(
       () => this.c.messageString!(MessageId.ConfirmDiscardShip, ship.name),
     );
-    if (!yes) return;
-    const fleet = b.fleetSlots();
-    if (fleet.length <= 1 || !fleet.includes(slot) || m.ship(heroShipSlot(m, slot).ship) !== ship
-      || m.crewSlot(slot).captain !== captain || captain === m.globals.hero) return;
-    b.removeShip(slot);
-    b.fleetRecalc();
+    if (yes) {
+      b.removeShip(slot);
+      b.fleetRecalc();
+    }
   },
 
   // 命令
@@ -224,10 +221,8 @@ export const fleetMethods = {
     return { idx, person, current: 10 * getPartySalaryUnit(m, idx), max: 2000, locked };
   },
 
-  applyWage({ idx, person, current }: { idx: number; person: PersonView; current: number }, value: number): boolean {
-    const live = this.wageTerms(person.id);
-    if (live.locked || live.idx !== idx || live.person !== person || live.current !== current) return false;
-    const offer = calcWageRaise(current, value, live.max, person.loyalty);
+  applyWage({ idx, person, current }: { idx: number; person: { loyalty: number }; current: number }, value: number): boolean {
+    const offer = calcWageRaise(current, value, 2000, person.loyalty);
     if (!offer) return false;
     setPartySalaryUnit(this.m, idx, offer.units);
     person.loyalty = offer.loyalty;

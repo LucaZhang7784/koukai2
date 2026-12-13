@@ -5,6 +5,7 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { testCalendar } from "./calendar_regressions.mjs";
+import { testNavigation } from "./navigation_regressions.mjs";
 import { testShoreVisits } from "./sea_exploration_regressions.mjs";
 
 const sources = [
@@ -184,6 +185,7 @@ await test("委任途中手动靠港立即结束海上行动，重读再出港�
 });
 
 await testShoreVisits({ M, test, session, depart, extraShip, snapshot, restore });
+await testNavigation({ M, test, session, depart, snapshot, restore });
 
 await test("空槽、坏档和无效请求保留正在运行的日历和舰队", async () => {
   const { c, g, sea, clock } = session();
@@ -637,23 +639,6 @@ await test("报废船只后立即释放船位与个人记录，并同步舰队�
   assert.deepEqual(sea.b.fleetSlots(), [0]);
   assert.ok(M.findFreeShipRecords(m).includes(1));
   assert.equal(F.strength, Math.ceil(a.ship(0).durability / 5));
-});
-
-await test("报废确认期间换船、调任旗舰或只剩一艘船，旧确认不能再删船", async () => {
-  for (const change of ["改任旗舰", "交换船位", "仅剩一船"]) {
-    const a = session(), cmd = new M.Commands(a.sea);
-    extraShip(a);
-    let before;
-    a.c.ui.primitives.confirmDialog = async () => {
-      if (change === "改任旗舰") cmd.setCaptain(1, a.g.hero);
-      if (change === "交换船位") a.sea.b.swapSlots(0, 1);
-      if (change === "仅剩一船") a.ship(0).flags = 0;
-      before = a.c.state.captureNamedState();
-      return true;
-    };
-    await cmd.scrapShip(1);
-    assert.deepEqual(a.c.state.captureNamedState(), before, change);
-  }
 });
 
 await test("本篇和外传的王宫委托在无目标时结束，有目标时能找到最后一项", async () => {

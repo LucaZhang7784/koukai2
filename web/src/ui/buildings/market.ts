@@ -486,9 +486,8 @@ export function runDomMarketWorkbench(market: Market): Promise<void> {
           confirmLabel: tabLabels[2],
           onAmountChange: v => { investAmt = v; },
           onConfirm: amt => {
-            if (!b.invest(E.id, "commerce", amt)) {
-              investReply = "可投资金额已变化，请重新确认。"; render(); return;
-            }
+            if (amt <= 0) return;
+            b.invest("commerce", amt);
             b.p.panels();
             investReply = b.captureMessage(amt < 500 ? 0x0e : amt < 10000 ? 0x0f : 0x10);
             investAmt = 0;

@@ -529,19 +529,14 @@ export class Buildings {
     });
   }
 
-  // 金额控件中的上限是打开时的快照，确认时按本港实时余额和当月投资额重验。
-  invest(port: number, kind: "commerce" | "industry", amount: number): boolean {
-    if (port !== this.port || port >= WorldConst.NORMAL_PORTS || this.isCapital() ||
-        !Number.isSafeInteger(amount) || amount <= 0 || amount > this.money) return false;
-    const eco = this.m.portEconomy(port);
+  invest(kind: "commerce" | "industry", amount: number): void {
+    const eco = this.m.portEconomy(this.port);
     const key = kind === "commerce" ? "commerceInvest" : "industryInvest";
-    if (amount > GameConst.MAX_INVEST - eco[key] || eco[kind] <= 0) return false;
     eco[key] += amount;
-    this.money -= amount;
+    this.money = (this.money - amount) | 0;
     const nation = this.m.heroPerson().face & PersonFace.NATION_MASK;
-    transferPortInfluence(this.m.port(port), eco, nation, amount / eco[kind]);
+    transferPortInfluence(this.m.port(this.port), eco, nation, amount / eco[kind]);
     this.investOwner();
-    return true;
   }
 
   // 支持度 ≥ 75 的国家取得本港; 主角国家新取得时加声望

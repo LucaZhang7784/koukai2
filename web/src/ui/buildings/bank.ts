@@ -169,26 +169,27 @@ export function runDomBankWorkbench(bank: Bank): Promise<void> {
         okBtn.style.alignSelf = "flex-start";
         okBtn.textContent = `确认${tabLabels[tab]}`;
         okBtn.addEventListener("click", () => {
-          if (settled || !Number.isSafeInteger(amt) || amt <= 0) return;
-          // 确认时以实时余额与现金为准，避免旧金额覆盖另一笔已完成的交易。
-          const limit = getLimitAndBlock();
-          if (bank.bal !== bal || amt > limit.max) {
-            notice = limit.blockMsg || "可办理金额已变化，请重新确认。";
-            render();
-            return;
-          }
+          if (amt <= 0) return;
           if (tab === 0) {
             const nb = (bal + amt) | 0;
             bank.store(nb, "normal");
             bank.money = (bank.money - amt) | 0;
             notice = capMsg(c, 0x6a, amt);
           } else if (tab === 1) {
+            if (bank.money + amt > GameConst.MAX_CASH) { notice = capMsg(c, 0x6d); render(); return; }
             const nb = (bal - amt) | 0;
             bank.store(nb, "normal");
             bank.money = (bank.money + amt) | 0;
             notice = capMsg(c, 0x6e, amt);
           } else if (tab === 2) {
-            const nb = (bal - amt) | 0;
+            // A stale draft must never create debt for cash that cannot be received.
+            const limit = getLimitAndBlock();
+            if (amt > limit.max) {
+              notice = limit.blockMsg || "可借金额已变化，请重新确认。";
+              render();
+              return;
+            }
+            const nb = (bank.bal - amt) | 0;
             bank.store(nb, "loan");
             bank.money = (bank.money + amt) | 0;
             notice = capMsg(c, 0x74, amt);

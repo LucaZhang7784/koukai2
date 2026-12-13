@@ -219,7 +219,9 @@ export const controlMethods = {
       F.mission = 0;
       F.routeFlags = RouteFlag.NEEDS_ROUTE;
     } else F.routeFlags = RouteFlag.NEEDS_ROUTE | RouteFlag.TO_DESTINATION;
-    g.seaFlags2 = (g.seaFlags2 & ~SeaFlag2.STOPPED) | SeaFlag2.DELEGATED;
+    // 保留自动操舵标记，用指定目的地位区分水格和港口，读档后仍按原目标航行。
+    g.seaFlags2 = (g.seaFlags2 & ~(SeaFlag2.STOPPED | SeaFlag2.AUTO_MASK)) | SeaFlag2.DELEGATED
+      | (pickedPid === null ? SeaFlag2.AUTO_DESTINATION : 0);
     return 1;
   },
 
@@ -231,7 +233,7 @@ export const controlMethods = {
     const fix = this.heroFixDelegate(F);
     const targetPid = fix ? this.resolveDelegatedPortId(F) : null;
     if (targetPid !== null ? this.isAtTargetDockRing(F, targetPid) : F.x === F.destX && F.y === F.destY) {
-      await this.dock(targetPid); 
+      await this.dock(targetPid);
       if (g.port !== null) return 0;
       this.stopNavigation();
       if (!(await this.chooseDest())) return 8;

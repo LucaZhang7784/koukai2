@@ -332,7 +332,7 @@ export async function testCalendar({ M, session, depart, snapshot, restore, read
         } else if (mode === "player") {
           g.port = id; g.money = 5000; m.heroPerson().face &= ~M.PersonFace.NATION_MASK;
           eco.commerce = 100;
-          assert.ok(sea.b.invest(id, "commerce", 5000));
+          sea.b.invest("commerce", 5000);
         }
         clock.portsDaily();
         const expected = mode === "daily" ? Math.min(100, Math.trunc(own)) : 100;

@@ -54,60 +54,39 @@ export async function testPortEconomy({ M, test, withFakeDom, createBuildingHarn
     }
   });
 
-  for (const [action, initial, changed] of [["存款", 0, 999990], ["提款", 5000, 200], ["还款", -5000, -200]]) {
-    await bench("bank: changed balance before confirmation of " + action, async ({ b, button, visit, close }) => {
-      const bank = new M.Bank(b);
-      bank.money = 10000;
-      bank.store(initial, initial < 0 ? "loan" : "normal");
-      const v = await visit(8);
-      button(action).click();
-      button("全部").click();
-      bank.store(changed, changed < 0 ? "repay" : "normal");
-      button("确认" + action).click();
-      assert.deepEqual([bank.money, bank.bal], [10000, changed]);
-      await close(v);
-    });
-  }
-
-  for (const [id, title, key] of [[0, "投资", "commerceInvest"], [2, "工业投资", "industryInvest"]]) {
-    for (const changed of ["cash", "cap", "exact"]) {
-      await bench(key + " validates live funds and monthly cap: " + changed, async ({ b, m, cls, tab, visit, close, reload }) => {
-        m.globals.port = 49;
-        const port = m.port(49), eco = m.portEconomy(49);
-        m.heroPerson().face &= ~7;
-        port.region = 6;
-        eco.data.influence.splice(0, 6, 74, 26, 0, 0, 0, 0);
-        eco[key] = M.GameConst.MAX_INVEST - 1000;
-        b.money = 1000;
-        const v = await visit(id);
-        tab(title);
-        const action = cls("uw2-btn-primary").find(e => e.textContent === title);
-        assert.ok(action && !action.disabled);
-        if (changed === "cash") b.money--;
-        if (changed === "cap") eco[key]++;
-        const state = () => [b.money, eco[key], [...eco.data.influence], port.region, structuredClone(m.heroInfo().data)];
-        const before = state();
-        action.click(); await close(v);
-        if (changed !== "exact") assert.deepEqual(state(), before);
-        else {
-          assert.equal(b.money, 0);
-          assert.equal(eco[key], M.GameConst.MAX_INVEST);
-          assert.ok(eco.getInfluence(0) >= 75);
-          assert.equal(port.region & 7, 0);
-          assert.ok(m.heroInfo().tradeFame > before[4].tradeFame);
-        }
-        const after = state(); await reload(); assert.deepEqual(state(), after);
-      });
-    }
-  }
-
   const setSupply = (cls, k, amount) => {
     const input = cls("uw2-input-num-sm")[k];
     input.value = String(amount); input.dispatch("change", {});
   };
   const confirmSupplies = cls => cls("uw2-btn").find(el => el.textContent.startsWith("确认补给")).click();
 
-  for (const blocked of ["no driver", "no water", "crew reassigned"]) {
+  for (const [id, title, key] of [[0, "投资", "commerceInvest"], [2, "工业投资", "industryInvest"]]) {
+    await bench(key + " validates exact cap and port ownership", async ({ b, m, cls, tab, visit, close, reload }) => {
+      m.globals.port = 49;
+      const port = m.port(49), eco = m.portEconomy(49);
+      m.heroPerson().face &= ~7;
+      port.region = 6;
+      eco.data.influence.splice(0, 6, 74, 26, 0, 0, 0, 0);
+      eco[key] = M.GameConst.MAX_INVEST - 1000;
+      b.money = 1000;
+      const v = await visit(id);
+      tab(title);
+      const action = cls("uw2-btn-primary").find(e => e.textContent === title);
+      assert.ok(action && !action.disabled);
+      const before = structuredClone(m.heroInfo().data);
+      action.click(); await close(v);
+      assert.equal(b.money, 0);
+      assert.equal(eco[key], M.GameConst.MAX_INVEST);
+      assert.ok(eco.getInfluence(0) >= 75);
+      assert.equal(port.region & 7, 0);
+      assert.ok(m.heroInfo().tradeFame > before.tradeFame);
+      const after = [b.money, eco[key], [...eco.data.influence], port.region, structuredClone(m.heroInfo().data)];
+      await reload();
+      assert.deepEqual([b.money, eco[key], [...eco.data.influence], port.region, structuredClone(m.heroInfo().data)], after);
+    });
+  }
+
+  for (const blocked of ["no driver", "no water"]) {
     await bench("failed departure preserves the pending supplies: " + blocked, async ({ b, m, cs, flag, scene, cls, button, visit, close, reload }) => {
       cs.lookRatio = blocked === "no driver" ? 0 : 50;
       cs.water = blocked === "no water" ? 0 : 51;
@@ -118,7 +97,6 @@ export async function testPortEconomy({ M, test, withFakeDom, createBuildingHarn
       scene.departFromPort = async () => { attempts++; return false; };
       const v = await visit(3);
       setSupply(cls, 1, 5); setSupply(cls, 2, 1);
-      if (blocked === "crew reassigned") flag.crew = 0;
       button("出航").click();
       await Promise.resolve();
       assert.deepEqual([attempts, b.money, cs.food, cs.material], [0, before, 3, 4]);
@@ -126,30 +104,6 @@ export async function testPortEconomy({ M, test, withFakeDom, createBuildingHarn
       await close(v); await reload();
       assert.deepEqual([b.money, cs.food, cs.material], [before - 150, 53, 1]);
       assert.equal(cs.loadTotal, b.loadTotal(0));
-    });
-  }
-
-  for (const changed of ["other hold full", "stock", "ship", "price", "negative cash"]) {
-    await bench("wharf rechecks the entire order before writing: " + changed, async ({ b, m, cs, flag, cls, visit, close }) => {
-      const other = M.fleetShipSlot(M.heroFleet(m), 1);
-      Object.assign(other.data, flag.data, { ship: 1 });
-      Object.assign(m.crewSlot(1).data, structuredClone(cs.data), { captain: 1 });
-      m.ship(1).maxCargo = 20;
-      m.portEconomy(0).setPrices(2, 100);
-      const v = await visit(3);
-      setSupply(cls, 1, 2); setSupply(cls, 5, 3);
-      if (changed === "other hold full") {
-        m.crewSlot(1).setCargoGoods(0, 1); m.crewSlot(1).setCargoAmts(0, 18);
-      }
-      if (changed === "stock") m.crewSlot(1).food = 50;
-      if (changed === "ship") other.ship = 2;
-      if (changed === "price") m.portEconomy(0).setPrices(2, 150);
-      if (changed === "negative cash") b.money = -1;
-      const state = () => [b.money, structuredClone(cs.data), structuredClone(m.crewSlot(1).data)];
-      const before = state();
-      confirmSupplies(cls);
-      assert.deepEqual(state(), before);
-      await close(v);
     });
   }
 

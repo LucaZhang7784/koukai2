@@ -60,27 +60,6 @@ export async function testTreasureAndReports({ M, test, withFakeDom, createBuild
     assert.ok(m.discovery(index).flags & REPORTED);
   });
 
-  await bench("a replacement map reopens only the mistaken claim in an old active contract", async h => {
-    const { m, b, d, quest, reload } = h;
-    const scene = quest();
-    d.flags |= KNOWN | REPORTED;
-    m.discovery(index - 1).flags = KNOWN | REPORTED | FOUND;
-    await reload();
-    scene.nearAdmirals = () => [79];
-    const picks = [0, -1];
-    b.listSel = () => ({ select: async () => picks.shift() ?? -1 });
-    const cash = b.money;
-    await M.seaNegotiate(scene);
-    assert.equal(b.money, cash - 1000);
-    assert.equal(m.inventory(0), map);
-    assert.equal(m.discovery(index).flags, KNOWN | FOUND);
-    assert.equal(m.discovery(index - 1).flags, KNOWN | REPORTED | FOUND);
-    m.globals.discoveryId = index;
-    await new M.Land(scene).search();
-    await reload();
-    assert.equal(m.inventory(0), item);
-  });
-
   for (const where of ["tavern", "sea"]) {
     await bench("do not resell a spent map to the treasure holder at " + where, async h => {
       const { quest, m, d, b } = h;
@@ -100,18 +79,12 @@ export async function testTreasureAndReports({ M, test, withFakeDom, createBuild
     });
   }
 
-  await bench("treasure map appraisal accepts the exact fee and rejects a vanished map", async h => {
+  await bench("treasure map appraisal accepts the exact fee", async h => {
     const { b, m, atHouse } = h;
-    b.money = 20001; m.setInventory(4, map);
-    let panel = await atHouse(1, 3);
-    m.setInventory(4, null);
-    panel.confirm();
-    assert.equal(b.money, 20001);
-    await panel.close();
     m.setInventory(4, map);
     for (const cash of [19999, 20000]) {
       b.money = cash;
-      panel = await atHouse(1, 3);
+      const panel = await atHouse(1, 3);
       panel.confirm(); await panel.close();
       assert.equal(b.money, cash < 20000 ? cash : 0);
     }

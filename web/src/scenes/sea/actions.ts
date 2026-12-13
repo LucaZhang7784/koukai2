@@ -56,15 +56,11 @@ export const actionsMethods = {
   },
 
   async landExplore(site?: LandSite): Promise<void> {
-    const visitId = this.landVisitId;
     if (site) this.landSite = site;
     try {
       await new Land(this).run();
     } finally {
-      if (this.landVisitId === visitId) {
-        this.landVisitId++;
-        if (!(this.m.globals.seaFlags2 & SeaFlag2.LANDED_MASK)) this.landSite = undefined;
-      }
+      if (!(this.m.globals.seaFlags2 & SeaFlag2.LANDED_MASK)) this.landSite = undefined;
     }
   },
 

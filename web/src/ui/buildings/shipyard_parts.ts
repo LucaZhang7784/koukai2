@@ -187,9 +187,6 @@ export function mountNegotiateAndNameBox(opts: {
   pInfo.style.color = "var(--uw2-ink)";
 
   const tryCommit = (offer: number) => {
-    if (avail !== shipyardFunds(b, opts.tradeInSlot)) {
-      opts.onNotice("现金或折抵价已变化，请重新确认。"); opts.onRender(); return;
-    }
     if (offer < floor) {
       if (!rng.random(5)) {
         m.globals.dailyFlags |= DailyFlag.SHIPYARD_ANGRY;

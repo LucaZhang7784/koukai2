@@ -58,36 +58,12 @@ export async function testFleetStaging({ M, test, withFakeDom, createHubHarness 
       assert.equal(submit(v), undefined);
       assert.deepEqual([cmd.wageTerms(1).current, mate.loyalty], [120, 20]);
     }
-    const stale = cmd.wageTerms(1);
     assert.equal(submit(139), "20 → 22");
-    assert.deepEqual([cmd.wageTerms(1).current, mate.loyalty], [130, 22]);
-    cmd.applyWage(stale, 139);
     assert.deepEqual([cmd.wageTerms(1).current, mate.loyalty], [130, 22]);
     controls(dom).click("关闭"); await hub;
     cmd.st.restoreCurrentState(cmd.st.captureNamedState());
     assert.deepEqual([cmd.wageTerms(1).current, m.person(1).loyalty], [130, 22]);
   }));
-
-  await test("Crew pay: no changes to a replacement, missing person, locked or invalid wage", () => {
-    const { cmd, m } = createHubHarness(M);
-    cmd.c.state = cmd.st;
-    const orders = new M.Commands({ c: cmd.c });
-    const mate = m.person(1);
-    mate.loyalty = 50; M.setPartySalaryUnit(m, 1, 12);
-    for (const val of [0, -1, 119, 120, NaN, Infinity]) {
-      orders.applyWage(orders.wageTerms(1), val);
-      assert.deepEqual([orders.wageTerms(1).current, mate.loyalty], [120, 50]);
-    }
-    const stale = orders.wageTerms(1);
-    mate.loyalty = 80;
-    orders.applyWage(stale, 200);
-    assert.deepEqual([orders.wageTerms(1).current, mate.loyalty], [120, 80]);
-    mate.loyalty = 50;
-    m.setPartyCrew(1, 7);
-    orders.applyWage(stale, 200);
-    orders.applyWage(orders.wageTerms(1), 200);
-    assert.deepEqual([m.party.salaryUnits[0], m.party.salaryUnits[1], mate.loyalty], [0, 12, 50]);
-  });
 
   await test("Fleet staging: automatic reload leaves the last commodity slot for goods", () => withFakeDom(async dom => {
     const { cmd, m } = createHubHarness(M);

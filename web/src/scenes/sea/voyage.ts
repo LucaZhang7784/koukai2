@@ -56,6 +56,8 @@ export const voyageMethods = {
   resolveDelegatedPortId(F: FleetView): number | null {
     const m = this.m, g = m.globals;
     if (!(g.seaFlags2 & SeaFlag2.AUTO_MASK)) return null;
+    // 手选海面坐标不能按旧档的近港泊位规则反推目的港。
+    if (g.seaFlags2 & SeaFlag2.AUTO_DESTINATION) return null;
     if (this._delegatedPortId !== undefined) return this._delegatedPortId;
     if (!(g.seaFlags2 & SeaFlag2.DELEGATED) || F.mission !== 0) return null;
     for (let i = 0; i < WorldConst.TOTAL_PORTS; i++) {

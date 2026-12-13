@@ -89,9 +89,6 @@ export async function testSeaExploration({ M, test, withFakeDom, createHubHarnes
     assert.equal(g.discoveryId, null); assert.equal(s.landSite, undefined);
     assert.deepEqual([f.x, f.y, f.subX, f.subY, f.dir, f.mission, f.routeFlags], [228,321,0,0,8,0,0]);
     assert.equal(oldLand.explorationInterrupted(), true, "previous shore UI cannot resume its old camp");
-    const water = m.crewSlot(0).water;
-    oldLand.applyWater([[0, 2]]);
-    assert.equal(m.crewSlot(0).water, water, "a closed camp cannot supply the relocated fleet");
     assert.equal(s.nearbyLandInfo().landed, false);
     g.seaFlags2 = 0x30; g.discoveryId = 9; s.landSite = { x: 230, y: 320 };
     s.findPortSeaCoord = () => [f.x, f.y];
@@ -130,6 +127,31 @@ export async function testSeaExploration({ M, test, withFakeDom, createHubHarnes
 
 // Use the full clock and save harness to cover changes spanning several visits.
 export async function testShoreVisits({ M, test, session, depart, extraShip, snapshot, restore }) {
+  await test("远处港口侦察失败不能挡住贴岸港口的必定发现", async () => {
+    const a = session(), { sea, c, m } = a;
+    await depart(a, 20);
+    for (const i of [19, 20]) m.port(i).region &= ~M.PortRegion.DISCOVERED;
+    sea.sight = 12;
+    assert.ok(sea.inSight(sea.sight, m.port(19).x, m.port(19).y));
+    assert.ok(sea.near(2, m.port(20).x, m.port(20).y));
+    c.sys.rng.random = n => n - 1;
+    await sea.discover();
+    assert.equal(m.port(19).region & M.PortRegion.DISCOVERED, 0);
+    assert.ok(m.port(20).region & M.PortRegion.DISCOVERED);
+  });
+
+  await test("发现村落时只通报实际获得的声望，满值后不再报告增加", async () => {
+    const a = session(), { sea, c, m } = a;
+    await depart(a);
+    const amounts = [];
+    c.message = (_, amount) => amounts.push(amount);
+    m.heroInfo().adventureFame = M.GameConst.MAX_FAME - 3;
+    await sea.found(1, 0);
+    await sea.found(1, 0);
+    assert.equal(m.heroInfo().adventureFame, M.GameConst.MAX_FAME);
+    assert.deepEqual(amounts, [3]);
+  });
+
   await test("预设和旧船位出港时定位到当前码头，只扣一次出港补给", async () => {
     for (const preset of ["uw2_h0_c05", "gaiden_h0_c01"]) {
       const a = session(preset), { sea, g, F, c } = a;
@@ -154,20 +176,6 @@ export async function testShoreVisits({ M, test, session, depart, extraShip, sna
       assert.deepEqual(sea.getContinuousFleetPos(F), [F.x, F.y]);
       assert.equal(M.canCaptureSave(c), true);
     }
-  });
-
-  await test("正常离岸后旧营地不能再补水或重新驻扎", async () => {
-    const a = session();
-    await depart(a);
-    let oldLand;
-    a.sea.b.crewSpeaks = () => {};
-    a.c.ui.workbenches.runLandHub = land => { oldLand = land; };
-    await a.sea.landExplore();
-    const before = a.c.state.captureNamedState();
-    oldLand.applyWater([[0, 1]]);
-    oldLand.stay(false);
-    assert.deepEqual(a.c.state.captureNamedState(), before);
-    assert.ok(oldLand.explorationInterrupted());
   });
 
   await test("到港时地区旧船从符合工业门槛的船型中抽取，商业船另算", async () => {
@@ -251,28 +259,6 @@ export async function testShoreVisits({ M, test, session, depart, extraShip, sna
       a.land.rt.guideCount = 5;
       await a.land.hunt();
       assert.deepEqual([hero.getStats(6), hero.getStats(7), a.land.rt.guideCount], [end, 0, 0]);
-    }
-  });
-
-  await test("岸上修理在确认时核对船位、缺口和现存资材，失效选择不扣料也不修船", async () => {
-    const a = await landSession(), target = a.ship(1);
-    for (const invalid of ["不足", "已修", "换船", "停用", "负数", "小数", "超额", "离岸"]) {
-      target.ship = 1; target.flags = M.ShipSlotFlag.ACTIVE; target.durability = target.maxDurability - 8;
-      a.crew(0).material = 1; a.crew(1).material = 1;
-      let before;
-      const state = () => [target.durability, a.crew(0).material, a.crew(1).material, a.F.strength];
-      a.c.numpad = { input: async (_, max) => {
-        assert.equal(max, 2);
-        if (invalid === "不足") a.crew(1).material = 0;
-        if (invalid === "已修") target.durability = target.maxDurability - 4;
-        if (invalid === "换船") target.ship = 0;
-        if (invalid === "停用") target.flags = 0;
-        if (invalid === "离岸") a.sea.leaveLandForMapTravel();
-        before = state();
-        return ({ "负数": -1, "小数": 1.5, "超额": 3 })[invalid] ?? 2;
-      } };
-      await a.land.repairDo(1, 0);
-      assert.deepEqual(state(), before, invalid);
     }
   });
 

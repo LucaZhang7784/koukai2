@@ -357,7 +357,8 @@ export const motionMethods = {
       }
       const routeAng = this.computeContinuousRouteHeading(fl, body.wx, body.wy);
       if (routeAng !== null) body.targetHeadingRad = routeAng;
-      this.physics.stepBody(fl, dt, body.npcSpeed, curDir, curStr, stepMs, dirX, dirY, isLand, NPC_TURN_RATE_RAD);
+      // 其他舰队的 fleetSpeed 已按相对航向计入洋流，与侦察报告使用同一速度。
+      this.physics.stepBody(fl, dt, body.npcSpeed, 0, 0, stepMs, dirX, dirY, isLand, NPC_TURN_RATE_RAD);
     }
   },
 

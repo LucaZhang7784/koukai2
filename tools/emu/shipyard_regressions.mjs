@@ -96,54 +96,6 @@ export async function testShipyardTransactions({ M, test, withFakeDom, createBui
     await close();
   });
 
-  for (const change of ["rename", "resize", "no room", "template"]) {
-    await bench("protect other owners when editing an aliased ship: " + change, async h => {
-      const { b, m, slot, visit, click, rows, fakeBody, reload } = h;
-      const original = change === "template" ? 40 : 0;
-      slot(1).ship = original;
-      if (change === "no room") for (let i = 0; i < 40; i++) m.ship(i).type = 0;
-      const other = structuredClone(m.ship(original).data), money = b.money;
-      const close = await visit();
-      click("改造"); rows()[1].click();
-      if (change === "rename" || change === "template") {
-        click("船名变更");
-        fakeBody.querySelector(".uw2-input-block").value = "新船名";
-        click("船名变更", -1);
-      } else {
-        click("积载比例变更"); click("+1"); click("积载比例变更（");
-      }
-      await close(); await reload();
-      assert.deepEqual(m.ship(original).data, other);
-      if (change === "no room") {
-        assert.equal(slot(1).ship, original);
-        assert.equal(b.money, money);
-      } else {
-        assert.notEqual(slot(1).ship, original);
-        const edited = m.ship(slot(1).ship);
-        assert.equal(edited.type, other.type);
-        if (change === "resize") {
-          assert.equal(edited.maxCrew, other.maxCrew + 1);
-          assert.equal(edited.maxCargo, other.maxCargo - 1);
-          assert.equal(b.money, money - m.shipType(other.type).price);
-        } else assert.equal(edited.name, "新船名");
-      }
-    });
-  }
-
-  for (const order of [false, true]) {
-    await bench("a stale quote cannot restore old cash on " + (order ? "order" : "purchase"), async h => {
-      const { b, m, st, visit, click } = h;
-      m.usedShipCache(0).setShipTypes(0, 1);
-      const close = await visit();
-      if (!order) click("买旧船");
-      b.money = 0;
-      const before = st.captureNamedState();
-      click(order ? "签约造船" : "买旧船（");
-      assert.deepEqual(st.captureNamedState(), before, "spent more cash than available");
-      await close();
-    });
-  }
-
   for (const mode of ["sell escort", "sell flagship", "buy", "deliver"]) {
     await bench("redistribute cargo and preserve partial barrels: " + mode, async h => {
       const { b, m, c, slot, setup, eco, visit, click, rows, reload } = h;

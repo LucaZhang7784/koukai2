@@ -2,7 +2,7 @@
 // 这组方法由 sea.ts 的 mixinMethods 挂到 SeaScene.prototype 上； 方法里的 this 即 SeaScene（ThisType）。
 import type { SeaScene } from "../sea.ts";
 import { MessageId } from "../../text/message_ids.ts";
-import { SEA_ENCOUNTERS } from "../../data/bin_json.ts";
+import { SEA_ENCOUNTERS, WeatherHazard } from "../../data/bin_json.ts";
 import { withSaveBlocked } from "../../game/save_guard.ts";
 import { appendTradeLog, heroFleet, heroShipSlot, WorldConst } from "../../model/world_helpers.ts";
 import { PortRegion, DiscoveryFlag, ShipSlotFlag, Weather, GameConst } from "../../model/flags.ts";
@@ -32,7 +32,7 @@ export const discoveryMethods = {
       const x = R.x, y = R.y;
       if (!this.near(2, x, y)) {
         if (!this.inSight(sight, x, y)) continue;
-        if (rng.random(200) >= skill) return;
+        if (rng.random(200) >= skill) continue;
       }
       appendTradeLog(m, this.c.rt!, 9, portId, 0, 0);
       R.region |= PortRegion.DISCOVERED;
@@ -45,7 +45,7 @@ export const discoveryMethods = {
       const x = R.x, y = R.y;
       if (!this.near(2, x, y)) {
         if (!this.inSight(sight, x, y)) continue;
-        if (rng.random(200) >= skill) return;
+        if (rng.random(200) >= skill) continue;
       }
       R.flags |= DiscoveryFlag.SEEN_AT_SEA;
       await this.found(1, 0);
@@ -59,7 +59,7 @@ export const discoveryMethods = {
   },
 
   inSight(r: number, x: number, y: number): boolean {
-    if ((this.m.globals.weather & Weather.KIND_MASK) === 3) return false;
+    if ((this.m.globals.weather & Weather.KIND_MASK) === WeatherHazard.Fog) return false;
     if (!this.near(r, x, y)) return false;
     return x >= this.worldViewX && x < this.worldViewX + 24 && y >= this.worldViewY && y < this.worldViewY + 24;
   },
@@ -74,10 +74,11 @@ export const discoveryMethods = {
       printf(this.SS.foundPort, m.port(id).name);
       fame = id >= WorldConst.NORMAL_PORTS ? 50 : 25 * m.portEconomy(id).regionGroup;
     } else textOut.puts(this.SS.foundVillage);
-    if (fame) {
-      const H = m.heroInfo();
-      H.adventureFame = H.adventureFame + Math.min(50000 - H.adventureFame, fame);
-      message(MessageId.AdventureFameIncreased, fame);
+    const H = m.heroInfo();
+    const gain = Math.min(GameConst.MAX_FAME - H.adventureFame, fame);
+    if (gain > 0) {
+      H.adventureFame += gain;
+      message(MessageId.AdventureFameIncreased, gain);
     }
     await menu.waitPrompt(); this.ui.primitives.endTalk();
   },

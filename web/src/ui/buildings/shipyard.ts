@@ -436,14 +436,12 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
               if (cost > b.money) { notice = capMsg(c, 0xcf); render(); return; }
               const nextCargo = Math.max(0, stype.capacity - designState.crew - designState.guns);
               if (b.cargoUsed(slot) > nextCargo) { notice = capMsg(c, 0x14); render(); return; }
-              const edited = b.editableShip(slot);
-              if (!edited) { notice = "没有空闲的船只记录，未改造或扣款。"; render(); return; }
               b.money -= cost;
-              edited.maxCargo = nextCargo;
-              edited.maxCrew = designState.crew;
-              edited.maxGuns = designState.guns;
-              slotView.crew = Math.min(slotView.crew, edited.maxCrew);
-              slotView.guns = Math.min(slotView.guns, edited.maxGuns);
+              ship.maxCargo = nextCargo;
+              ship.maxCrew = designState.crew;
+              ship.maxGuns = designState.guns;
+              slotView.crew = Math.min(slotView.crew, ship.maxCrew);
+              slotView.guns = Math.min(slotView.guns, ship.maxGuns);
               if (!slotView.guns) slotView.flags &= ~ShipSlotFlag.CANNON_MASK;
               m.crewSlot(slot).loadTotal = b.loadTotal(slot);
               b.p.panels();
@@ -465,9 +463,7 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
             btn.addEventListener("click", () => {
               const nv = singleLine(inp.value);
               if (!nv) return;
-              const edited = b.editableShip(slot);
-              if (!edited) { notice = "没有空闲的船只记录，未改名。"; render(); return; }
-              edited.name = nv;
+              ship.name = nv;
               b.p.panels();
               notice = nv;
               render();
@@ -977,9 +973,7 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
             onAmountChange: v => { investAmt = v; },
             onConfirm: v => {
               if (v <= 0) { investReply = capMsg(c, 0x0d); render(); return; }
-              if (!b.invest(eco.id, "industry", v)) {
-                investReply = "可投资金额已变化，请重新确认。"; render(); return;
-              }
+              b.invest("industry", v);
               b.p.panels();
               investReply = capMsg(c, v < 500 ? 0x0e : v < 10000 ? 0x0f : 0x10);
               investAmt = 0;

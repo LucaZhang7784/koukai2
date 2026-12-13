@@ -152,7 +152,7 @@ export const dockingMethods = {
     this.resetDelegateRouteState(pid);
     F.destX = R.x; F.destY = R.y;
     F.routeFlags = RouteFlag.NEEDS_ROUTE; F.mission = 0;
-    m.globals.seaFlags2 = (m.globals.seaFlags2 & ~SeaFlag2.STOPPED) | SeaFlag2.DELEGATED;
+    m.globals.seaFlags2 = (m.globals.seaFlags2 & ~(SeaFlag2.STOPPED | SeaFlag2.AUTO_MASK)) | SeaFlag2.DELEGATED;
     return 1;
   },
 
@@ -228,7 +228,7 @@ export const dockingMethods = {
 
   delegatedPortName(): string {
     const m = this.m, g = m.globals;
-    if (!(g.seaFlags2 & SeaFlag2.DELEGATED)) return "";
+    if (!(g.seaFlags2 & SeaFlag2.DELEGATED) || (g.seaFlags2 & SeaFlag2.AUTO_DESTINATION)) return "";
     const F = heroFleet(m);
     const pid = this.resolveDelegatedPortId(F);
     if (pid !== null) return cleanText(m.port(pid).name);
@@ -256,7 +256,7 @@ export const dockingMethods = {
     this.resetDelegateRouteState(portId);
     F.destX = R.x; F.destY = R.y;
     F.routeFlags = RouteFlag.NEEDS_ROUTE; F.mission = 0;
-    m.globals.seaFlags2 = (m.globals.seaFlags2 & ~SeaFlag2.STOPPED) | SeaFlag2.DELEGATED;
+    m.globals.seaFlags2 = (m.globals.seaFlags2 & ~(SeaFlag2.STOPPED | SeaFlag2.AUTO_MASK)) | SeaFlag2.DELEGATED;
     return 1;
   },
 
