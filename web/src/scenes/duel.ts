@@ -540,7 +540,10 @@ export function duelFromGaidenIntro(c: GameContext): Promise<number> {
     const m = c.state.model;
     const ui = getUI(c);
     const prevStage = ui.stage.pushStage();
+    const prevSong = c.bgm?.song ?? 0xff;
+    const prevIsGaiden = Boolean(c.bgm?.songIsGaiden);
     await c.palette?.fadeBlack?.();
+    c.bgm?.playSong?.(0x10);
     const d = new Duel(c, c.portAssets!);
     d.bgModeOverride = "sea";
     // 开局萨尔瓦多背包为空，序章临时佩带佩剑(#15)上阵，不修改玩家背包。
@@ -549,6 +552,10 @@ export function duelFromGaidenIntro(c: GameContext): Promise<number> {
     await d.body();
     const hp = d.healthBalance;
     await c.palette?.fadeBlack?.();
+    if (prevSong <= 0x17) {
+      if (prevIsGaiden) c.bgm?.playGaidenSong?.(prevSong);
+      else c.bgm?.playSong?.(prevSong);
+    }
     ui.stage.popStage(prevStage);
     ui.stage.hideDuelHud();
     c.duelHealthBalance = undefined;

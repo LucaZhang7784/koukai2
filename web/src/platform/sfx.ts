@@ -22,7 +22,7 @@ export const UW2_SFX_TABLE: Record<number, { file: string; loop?: boolean }> = {
   0x0c70: { file: "sfx/uw2_0c70.wav" },
 };
 
-export const GAIDEN_WAV_SFX_IDS = new Set([15, 16, 20, 21, 22, 23, 25, 26, 27, 35, 36, 37, 40, 41, 42]);
+export const GAIDEN_WAV_SFX_IDS = new Set(Array.from({ length: 31 }, (_, i) => i + 14));
 
 export class SfxPort {
   baseUrl: string | null;

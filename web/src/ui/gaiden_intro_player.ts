@@ -1,5 +1,5 @@
 // ui/gaiden_intro_player.ts — 外传独立开场视频 (open.webm) 与米兰达/萨尔瓦多全屏实机序章演出
-import { introHeadingDir, type GaidenIntroData, type IntroDialogLine, type IntroSeaLegStep } from "../game/gaiden_intro.ts";
+import { introHeadingDir, type GaidenIntroData, type IntroDialogLine, type IntroHeading, type IntroSeaLegStep } from "../game/gaiden_intro.ts";
 import { hideDomWorldHud } from "./world_hud.ts";
 import { createDialogCard, setDialogCardVisible, updateDialogCard } from "./dialog_card.ts";
 import { loadPortAssets } from "../scenes/port/util.ts";
@@ -456,10 +456,12 @@ export async function runGaidenHeroIntro(ctx: any, heroId: number): Promise<void
       if (!skipped && act1Lines.length >= 3) {
         await playDialogList(act1Lines.slice(0, 1));
         creditor.hidden = false;
+        if (!skipped) ctx.sfx?.playGaidenSfx?.(24);
         await walkPortActors(genoaStage, [
           { actor: creditor, path: [[49, 54]], speedTilesPerSec: 11 },
         ]);
         await playDialogList(act1Lines.slice(1, 3));
+        if (!skipped) ctx.sfx?.playGaidenSfx?.(25);
         await walkPortActors(
           genoaStage,
           [
@@ -513,6 +515,7 @@ export async function runGaidenHeroIntro(ctx: any, heroId: number): Promise<void
             },
           ]);
           mirandaDock.hidden = true;
+          if (!skipped) ctx.sfx?.playGaidenSfx?.(25);
           await playDialogList(act3Lines.slice(7));
         } else {
           await playDialogList(act3Lines);
@@ -531,14 +534,28 @@ export async function runGaidenHeroIntro(ctx: any, heroId: number): Promise<void
 
       const s1Lines = night.dialog;
       if (s1Lines.length >= 6) {
+        if (!skipped) {
+          ctx.sfx?.playGaidenSfx?.(31);
+          setTimeout(() => { if (!skipped) ctx.sfx?.playGaidenSfx?.(31); }, 220);
+          setTimeout(() => { if (!skipped) ctx.sfx?.playGaidenSfx?.(32); }, 460);
+        }
         await playDialogList(s1Lines.slice(0, 3));
+        if (!skipped) ctx.sfx?.playGaidenSfx?.(25);
         await walkPortActors(algiersNight, [
           { actor: jose, path: [[49, 84], [43, 84]], speedTilesPerSec: 8 },
         ]);
         jose.hidden = true;
+        if (!skipped) {
+          ctx.sfx?.playGaidenSfx?.(26);
+          setTimeout(() => { if (!skipped) ctx.sfx?.playGaidenSfx?.(15); }, 260);
+        }
         await playDialogList(s1Lines.slice(3, 5));
         aydin.hidden = false;
         hilton.hidden = false;
+        if (!skipped) {
+          ctx.sfx?.playGaidenSfx?.(25);
+          setTimeout(() => { if (!skipped) ctx.sfx?.playGaidenSfx?.(34); }, 220);
+        }
         await walkPortActors(algiersNight, [
           { actor: aydin, path: [[45, 84]], speedTilesPerSec: 9 },
           { actor: hilton, path: [[44, 84]], speedTilesPerSec: 8 },
@@ -573,9 +590,11 @@ export async function runGaidenHeroIntro(ctx: any, heroId: number): Promise<void
           20,
         );
         if (!skipped) {
+          ctx.sfx?.playGaidenSfx?.(26);
           await playDialogList(pursuit.boardingDialog);
         }
         if (!skipped) {
+          ctx.sfx?.playGaidenSfx?.(15);
           if (ctx.ui?.stage?.hasActiveTitleScreen?.()) await ctx.ui.stage.fadeOutTitleScreen();
           document.querySelectorAll(".uw2-title-screen").forEach(el => el.remove());
           delete document.body.dataset.uw2TitleActive;
@@ -593,6 +612,28 @@ export async function runGaidenHeroIntro(ctx: any, heroId: number): Promise<void
           writeStoryValue(ctx.state.session.runtime.story.hero, "salvador.tributePayment", wonDuel ? 1 : 0);
           await playDialogList(wonDuel ? pursuit.postDuelDialog : (pursuit.defeatPostDuelDialog ?? pursuit.postDuelDialog));
           await playDialogList(pursuit.yorkDialog);
+          if (!skipped) {
+            const oppositeHeading: Record<IntroHeading, IntroHeading> = {
+              north: "south",
+              northEast: "southWest",
+              east: "west",
+              southEast: "northWest",
+              south: "north",
+              southWest: "northEast",
+              west: "east",
+              northWest: "southEast",
+            };
+            const returnCourse: IntroSeaLegStep[] = [...pursuit.course]
+              .reverse()
+              .map(step => ({ heading: oppositeHeading[step.heading], steps: step.steps }));
+            await playSeaLeg(
+              seaStage,
+              playerShip,
+              returnCourse,
+              { ship: targetShip, startLead: pursuit.targetLead.end, endLead: 2 },
+              16,
+            );
+          }
         }
       }
     }

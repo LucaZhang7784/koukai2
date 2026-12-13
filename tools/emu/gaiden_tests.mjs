@@ -270,13 +270,56 @@ await test("ArtRegistry resolves UW2 named, Gaiden overlay, and kaoParts assets 
   }
 });
 
-await test("Gaiden BGM overlay maps all 14 tracks & every referenced MP3 exists on disk", () => {
+await test("Gaiden BGM overlay maps all 14 tracks & every referenced MP3 exists on disk", async () => {
   const bgmGaiden = M.GAIDEN_BGM;
   assert.equal(Object.keys(bgmGaiden.songs).length, 14);
   for (const [id, rel] of Object.entries(bgmGaiden.songs)) {
     const full = path.join(ROOT, "web/bgm", rel);
     assert.ok(fs.existsSync(full), `Missing BGM track ${id}: ${full}`);
   }
+  for (const packName of ["ps1", "pc98"]) {
+    for (const [id, rel] of Object.entries(bgmGaiden.packs[packName])) {
+      const full = path.join(ROOT, "web/bgm", rel);
+      assert.ok(fs.existsSync(full), `Missing Gaiden ${packName} track ${id}: ${full}`);
+    }
+  }
+  // Verify hot-switching BGM pack in Gaiden keeps the same Gaiden track ID (never remaps via UW2_TO_GAIDEN_SONG)
+  const bgm = new M.BGM("");
+  const played = [];
+  bgm.playFile = async (f) => { played.push(f); bgm.cur = f; };
+  bgm.setCampaignOverlay(bgmGaiden);
+  await bgm.playGaidenSong(10);
+  assert.equal(bgm.song, 10);
+  await bgm.setPack("pc98");
+  assert.equal(bgm.song, 10);
+  assert.equal(played.at(-1), "pc98/pc98_42.mp3");
+  await bgm.setPack("ps1");
+  assert.equal(bgm.song, 10);
+  assert.equal(played.at(-1), "ps1_10.mp3");
+  await bgm.setPack("cd30");
+  assert.equal(bgm.song, 10);
+  assert.equal(played.at(-1), "cd30/cd30_11.mp3");
+  // Genoa (UW2 10 -> Gaiden 5) & Algiers (UW2 11 -> Gaiden 5) both play Empty Eyes across CD30, PS1 & PC-98
+  await bgm.setPack("cd30");
+  await bgm.playSong(10);
+  assert.equal(bgm.song, 5);
+  assert.equal(played.at(-1), "cd30/cd30_06.mp3");
+  await bgm.setPack("ps1");
+  assert.equal(bgm.song, 5);
+  assert.equal(played.at(-1), "ps1_16.mp3");
+  await bgm.setPack("pc98");
+  assert.equal(bgm.song, 5);
+  assert.equal(played.at(-1), "pc98/pc98_36.mp3");
+  await bgm.setPack("cd30");
+  await bgm.playSong(11);
+  assert.equal(bgm.song, 5);
+  assert.equal(played.at(-1), "cd30/cd30_06.mp3");
+  await bgm.setPack("ps1");
+  assert.equal(bgm.song, 5);
+  assert.equal(played.at(-1), "ps1_16.mp3");
+  await bgm.setPack("pc98");
+  assert.equal(bgm.song, 5);
+  assert.equal(played.at(-1), "pc98/pc98_36.mp3");
   assert.ok(fs.existsSync(path.join(assets, "gaiden/video/open.webm")), "Missing open.webm");
 });
 
@@ -867,7 +910,7 @@ await test("Phase 8: Duel bg modes (sea/port/cliff), Gaiden blackout intertitles
   assert.ok(events.some(e => e[0] === "face" && e[1] === 53925), `Expected full 16-bit portrait 53925, got ${JSON.stringify(events)}`);
   assert.ok(events.some(e => e[0] === "blackoutText" && e[1] === "在山崖上"), `Expected blackoutText 在山崖上, got ${JSON.stringify(events)}`);
   assert.ok(events.some(e => e[0] === "refreshBuilding" && e[1] === 1), `Expected gd_call(3,1) refreshBuilding(1), got ${JSON.stringify(events)}`);
-  assert.equal(st2.model.globals.port, 49, "Expected gd_call(3,1) to restore g.port=49 when g.port=null & lastPort=null");
+  assert.equal(st2.model.globals.port, null, "Expected gd_call(3,1) at sea to refresh building art without mutating g.port into a port");
   assert.equal(warns.length, 0, `Unexpected warnings: ${warns}`);
 });
 
