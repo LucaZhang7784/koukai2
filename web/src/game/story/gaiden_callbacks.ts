@@ -66,8 +66,6 @@ export async function runGaidenAction(runner:StoryRunner,step:GaidenAction):Prom
       return;
     }
     case "refresh_port_building":{
-      const g=runner.m.globals;
-      if(g.port===null)g.port=g.lastPort!==null&&g.lastPort<130?g.lastPort:49;
       await runner.closeAll();runner.blackout=false;
       if(runner.host.refreshBuilding)await runner.host.refreshBuilding(step.building);else runner.panels();
       return;

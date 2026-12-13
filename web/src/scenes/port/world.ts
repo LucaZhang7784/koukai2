@@ -60,7 +60,7 @@ export const worldMethods = {
     await this.ui.stage.enterPortInterior(this);
   },
 
-  colonyChurch(): boolean { return this.port! < 100 && this.P.portLayouts.ports[this.port!].styleId === 2; },
+  colonyChurch(): boolean { return this.port !== null && this.port < 100 && this.P.portLayouts.ports[this.port].styleId === 2; },
 
   // ================= 行人 =================
   outOfView(x: number, y: number): boolean {
