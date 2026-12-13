@@ -551,6 +551,12 @@ out vec4 fragColor;
 
 ${GLSL_ENV_HELPERS}
 
+highp float hash21(highp vec2 p) {
+  highp vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
 void evalProcHarborWater(highp vec2 tc, out vec3 alb, out vec3 nrm) {
   float d1 = sin(tc.x * 1.15 + cos(tc.y * 0.95) * 1.3) * 0.5 + 0.5;
   float d2 = cos(tc.x * 0.48 - tc.y * 0.62) * 0.5 + 0.5;
@@ -724,7 +730,7 @@ void main() {
       float rowId = floor(worldPx.y / slabSize.y);
       vec2 cellUv = vec2(mod(worldPx.x + mod(rowId, 2.0) * slabSize.x * 0.5, slabSize.x) / slabSize.x, mod(worldPx.y, slabSize.y) / slabSize.y);
       float colId = floor((worldPx.x + mod(rowId, 2.0) * slabSize.x * 0.5) / slabSize.x);
-      float slabRnd = texture(uNoiseTex, (vec2(colId, rowId) + 0.5) * (1.0 / 256.0)).r;
+      float slabRnd = hash21(vec2(colId, rowId));
       float dEdge = min(min(cellUv.x, 1.0 - cellUv.x) * slabSize.x, min(cellUv.y, 1.0 - cellUv.y) * slabSize.y);
       float mortar = 1.0 - smoothstep(0.6, 2.1, dEdge);
       vec2 bevelDir = vec2(
@@ -822,12 +828,12 @@ void main() {
   }
 
   if (uAtmosphereLevel > 1.5) {
-    vec2 pCoord = vUV * vec2(12.0, 7.0) + vec2(uTimeSec * 0.10, -uTimeSec * 0.06);
-    vec2 cell = floor(pCoord);
-    vec2 fcell = fract(pCoord);
-    float rnd = texture(uNoiseTex, (cell + 0.5) * (1.0 / 256.0)).r;
+    highp vec2 pCoord = vUV * vec2(12.0, 7.0) + vec2(uTimeSec * 0.10, -uTimeSec * 0.06);
+    highp vec2 cell = floor(pCoord);
+    highp vec2 fcell = fract(pCoord);
+    highp float rnd = hash21(cell);
     if (rnd > 0.89) {
-      vec2 center = vec2(0.5) + 0.26 * vec2(sin(uTimeSec * 0.85 + rnd * 25.0), cos(uTimeSec * 0.65 + rnd * 19.0));
+      highp vec2 center = vec2(0.5) + 0.26 * vec2(sin(uTimeSec * 0.85 + rnd * 25.0), cos(uTimeSec * 0.65 + rnd * 19.0));
       float mote = smoothstep(0.075, 0.0, length(fcell - center)) * (0.35 + 0.65 * sin(uTimeSec * 2.0 + rnd * 30.0));
       vec3 moteCol = mix(vec3(1.10, 0.92, 0.58), vec3(1.30, 0.76, 0.26), uNightMix + uDuskMix * 0.5);
       lit += moteCol * mote * (0.12 + 0.30 * (uNightMix + uDuskMix));
