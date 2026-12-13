@@ -93,7 +93,7 @@ export const motionMethods = {
 
   /** 海上单个逻辑步的基准时长（ms），倍速由 sys.timeScale 控制 */
   calcSeaStepMs(): number {
-    const DEFAULT_SEA_STEP_MS = TICK_MS * 2;
+    const DEFAULT_SEA_STEP_MS = TICK_MS * 3;
     return DEFAULT_SEA_STEP_MS;
   },
 
