@@ -33,6 +33,7 @@ function resolveBuildInfo() {
 }
 
 export default defineConfig({
+  base: "./",
   plugins: [{
     name: "uw2-runtime-assets",
     apply: "build",
