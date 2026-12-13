@@ -257,6 +257,21 @@ try {
     assert.equal(h2.g.heroChap, 4, "advances Salvador to chapter 4");
     console.log("OK   Issue #10: Jacob chases docked hero and post-duel victory advances chapter");
   }
+
+  // Issue #11: 剧情对话连续使用 win 0/1/2 时，第 3 个窗口也必须入栈并在结束时全部关闭
+  {
+    const h = fixture(0, 1, 4);
+    const opened = [];
+    const closed = [];
+    h.ctx.storyHost.openWindow = w => { opened.push(w); };
+    h.ctx.storyHost.closeWindow = async w => { closed.push(w); };
+    writeStoryFlag(h.m.runtime.story.hero, "chapter.salvador.victoryShipReceived", true);
+    writeStoryFlag(h.m.runtime.story.hero, "chapter.salvador.togoReprimandConversation", false);
+    await h.trigger(4, 11);
+    assert.deepEqual(opened, [0, 1, 2], "opens all three windows 0, 1, 2");
+    assert.deepEqual(closed, [2, 1, 0], "closes all three windows in reverse order");
+    console.log("OK   Issue #11: 3-window story dialog opens and closes all windows cleanly");
+  }
 } finally {
   Duel.prototype.body = realDuelBody;
   NavalBattle.prototype.run = realBattle;

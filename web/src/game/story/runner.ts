@@ -225,8 +225,10 @@ export class StoryRunner {
     if (b >= 4) return;
     if (this.cur >= 0 && this.cur !== 3) this.clearText();
     this.cur = b;
-    if (this.stack[0] === b || this.stack[1] === b) { this.selectWin(); return; }
-    if (this.count >= 2) return;
+    for (let i = 0; i < this.count; i++) {
+      if (this.stack[i] === b) { this.selectWin(); return; }
+    }
+    if (this.count >= 4) return;
     this.stack[this.count++] = b;
     this.openTop();
   }
