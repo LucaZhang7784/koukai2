@@ -221,11 +221,13 @@ export const renderMethods = {
     gl.bindVertexArray(this.vao);
 
     // ---- 1. 地形 / 海面前向绘制 ----
+    let seaMatTex: WebGLTexture | null = null;
     if (isSea) {
       this.syncMapTexture(p.mapBytes, p.mapW, p.mapH);
       const albTex = this.getImageTex("sea_alb", p.albSheet, true, urls?.alb);
       const nrmTex = this.getImageTex("sea_nrm", p.nrmSheet, true, urls?.nrm);
       const matTex = this.getImageTex("sea_mat", p.matSheet, true, urls?.mat);
+      seaMatTex = matTex;
       const wo = p.worldOriginPx ?? [p.camPxX, p.camPxY];
       const md = p.heroMoveDir ?? [0, 0];
       const od = p.oceanDrift ?? [0, 0];
@@ -317,9 +319,15 @@ export const renderMethods = {
       const uRectL = this.uLoc(this.progEntity, "uRect");
       const uUvL = this.uLoc(this.progEntity, "uUvRect");
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, usePortShadow ? this.texShadow : dummyTex);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.texMap);
       gl.uniform1i(this.uLoc(this.progEntity, "uShadowTex"), 3);
+      gl.uniform1i(this.uLoc(this.progEntity, "uSeaMapTex"), 4);
       gl.uniform1f(this.uLoc(this.progEntity, "uUseShadowTex"), usePortShadow ? 1.0 : 0.0);
       gl.uniform2f(uViewL, p.vw, p.vh);
+      gl.uniform2f(this.uLoc(this.progEntity, "uCamPx"), p.camPxX, p.camPxY);
+      gl.uniform2f(this.uLoc(this.progEntity, "uMapSize"), p.mapW, p.mapH);
+      gl.uniform1f(this.uLoc(this.progEntity, "uTilePx"), p.tilePx);
+      gl.uniform2f(this.uLoc(this.progEntity, "uAtlasGrid"), p.sheetCols, p.sheetRows);
       gl.uniform1f(this.uLoc(this.progEntity, "uTimeSec"), p.timeSec);
 
       const bindSet = (alb: WebGLTexture, nrm: WebGLTexture, mat: WebGLTexture, mode: number) => {
@@ -344,20 +352,33 @@ export const renderMethods = {
         }
       }
 
-      // 2b) 角色/战船脚底软影
+      // 2b) 港内角色脚底软影 / 海上战船动态水面倒影
       if (sortedSpr.length > 0) {
-        const footShearX = p.mode === "dusk" ? 0.42 : p.mode === "dawn" ? -0.34 : -0.18;
-        bindSet(chAlbTex, chNrmTex, dummyTex, 5.0);
-        gl.uniform1f(uShdModeL, 1.0);
-        gl.uniform1f(uCutL, 0.12);
-        gl.uniform1f(uShdAlphaL, isSea ? 0.20 : 0.28);
-        gl.uniform2f(uShearL, isSea ? footShearX * 0.60 : footShearX, isSea ? 0.22 : 0.24);
-        for (const sp of sortedSpr) {
-          const col = sp.spriteIdx % p.charsCols;
-          const row = Math.floor(sp.spriteIdx / p.charsCols);
-          gl.uniform4f(uRectL, sp.xPx, sp.yPx, sp.w, sp.h);
-          gl.uniform4f(uUvL, col / p.charsCols + padU, row / p.charsRows + padV, (col + 1) / p.charsCols - padU, (row + 1) / p.charsRows - padV);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (isSea) {
+          bindSet(chAlbTex, chNrmTex, seaMatTex ?? dummyTex, 5.0);
+          gl.uniform1f(uShdModeL, 2.0);
+          gl.uniform1f(uCutL, 0.08);
+          for (const sp of sortedSpr) {
+            const col = sp.spriteIdx % p.charsCols;
+            const row = Math.floor(sp.spriteIdx / p.charsCols);
+            gl.uniform4f(uRectL, sp.xPx, sp.yPx, sp.w, sp.h);
+            gl.uniform4f(uUvL, col / p.charsCols + padU, row / p.charsRows + padV, (col + 1) / p.charsCols - padU, (row + 1) / p.charsRows - padV);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          }
+        } else {
+          const footShearX = p.mode === "dusk" ? 0.42 : p.mode === "dawn" ? -0.34 : -0.18;
+          bindSet(chAlbTex, chNrmTex, dummyTex, 5.0);
+          gl.uniform1f(uShdModeL, 1.0);
+          gl.uniform1f(uCutL, 0.12);
+          gl.uniform1f(uShdAlphaL, 0.28);
+          gl.uniform2f(uShearL, footShearX, 0.24);
+          for (const sp of sortedSpr) {
+            const col = sp.spriteIdx % p.charsCols;
+            const row = Math.floor(sp.spriteIdx / p.charsCols);
+            gl.uniform4f(uRectL, sp.xPx, sp.yPx, sp.w, sp.h);
+            gl.uniform4f(uUvL, col / p.charsCols + padU, row / p.charsRows + padV, (col + 1) / p.charsCols - padU, (row + 1) / p.charsRows - padV);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          }
         }
       }
 

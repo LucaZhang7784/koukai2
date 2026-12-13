@@ -837,7 +837,7 @@ void main() {
   fragColor = vec4(packFinalColor(lit, vUV), 1.0);
 }`;
 
-// 1-Pass 统一实体与斜向投影顶点着色器（建筑 / 门前箭头 / 草木 / 停泊船 / 角色 / 航行舰船）
+// 1-Pass 统一实体、港内脚底软影与海上战船水面倒影顶点着色器
 export const VS_ENTITY = `#version 300 es
 precision highp float;
 in vec2 aQuad;
@@ -845,15 +845,24 @@ uniform highp vec2 uViewSize;
 uniform vec4 uRect; // x, y, w, h (top-left origin pixels)
 uniform vec4 uUvRect;
 uniform highp float uEntityMode; // 0=建筑, 1=门前箭头, 2=贴地草丛, 3=立面树木, 4=停泊帆船, 5=角色/海上战船
-uniform highp float uShadowMode; // 0=实体本体, 1=角色/战船脚底软影
+uniform highp float uShadowMode; // 0=实体本体, 1=港内角色脚底软影, 2=海上战船水面倒影
 uniform vec2 uShadowShear;
 out highp vec2 vTexUV;
 out highp vec2 vScreenUV;
+out highp vec2 vLocalUV;
 
 void main() {
   vec2 px;
-  if (uShadowMode > 0.5) {
-    // 角色/海上战船脚底紧凑软影
+  if (uShadowMode > 1.5) {
+    // 海上战船水面倒影：沿船底水线垂直倒映向下延伸
+    float waterY = uRect.y - 3.0 + uRect.w * 0.92;
+    float up = 0.94 - aQuad.y;
+    px = vec2(
+      uRect.x + aQuad.x * uRect.z,
+      waterY + up * uRect.w * 0.66
+    );
+  } else if (uShadowMode > 0.5) {
+    // 港内角色脚底紧凑软影
     float footX = uRect.x + uRect.z * 0.5;
     float footY = uRect.y + uRect.w - 3.0;
     float up = 1.0 - aQuad.y;
@@ -869,19 +878,29 @@ void main() {
   gl_Position = vec4(ndc, 0.0, 1.0);
   vTexUV = mix(uUvRect.xy, uUvRect.zw, aQuad);
   vScreenUV = ndc * 0.5 + 0.5;
+  vLocalUV = aQuad;
 }`;
 
 export const FS_ENTITY_FORWARD = `#version 300 es
 precision mediump float;
+precision highp int;
+precision highp usampler2D;
 in highp vec2 vTexUV;
 in highp vec2 vScreenUV;
+in highp vec2 vLocalUV;
 
 uniform sampler2D uAlbTex;
 uniform sampler2D uNrmTex;
 uniform sampler2D uMatTex;
 uniform sampler2D uShadowTex;
+uniform usampler2D uSeaMapTex;
 uniform float uUseShadowTex;
 uniform highp vec2 uViewSize;
+uniform highp vec4 uUvRect;
+uniform highp vec2 uCamPx;
+uniform highp vec2 uMapSize;
+uniform highp float uTilePx;
+uniform highp vec2 uAtlasGrid;
 uniform highp float uEntityMode;
 uniform highp float uShadowMode;
 uniform float uAlphaCut;
@@ -893,6 +912,46 @@ out vec4 fragColor;
 ${GLSL_ENV_HELPERS}
 
 void main() {
+  if (uShadowMode > 1.5) {
+    // 海上战船动态水波倒影（仅在水面绘制，靠岸时按海岸水体掩码自然裁切）
+    highp vec2 screenPx = vec2(vScreenUV.x * uViewSize.x, (1.0 - vScreenUV.y) * uViewSize.y);
+    highp vec2 tileCoord = (screenPx + uCamPx) / max(uTilePx, 1.0);
+    ivec2 mMax = max(ivec2(uMapSize) - 1, ivec2(0));
+    uint tid = texelFetch(uSeaMapTex, clamp(ivec2(floor(tileCoord)), ivec2(0), mMax), 0).r;
+    float waterMask = 1.0;
+    if (tid != 0x00u) {
+      vec2 cellF = clamp(fract(tileCoord), vec2(0.02), vec2(0.98));
+      highp vec2 mUV = (vec2(float(tid & 15u), float(tid >> 4u)) + cellF) / max(uAtlasGrid, vec2(1.0));
+      waterMask = smoothstep(0.20, 0.72, texture(uMatTex, mUV).r);
+      if (waterMask < 0.02) discard;
+    }
+
+    float depth = clamp((0.94 - vLocalUV.y) / 0.94, 0.0, 1.0);
+    highp vec2 wavePx = screenPx + uCamPx;
+    float wave = sin(wavePx.y * 0.36 + uTimeSec * 3.1 + wavePx.x * 0.032) * 0.62
+               + sin(wavePx.y * 0.74 - uTimeSec * 4.2 - wavePx.x * 0.055) * 0.38;
+    vec2 cellSize = uUvRect.zw - uUvRect.xy;
+    float rippleX = wave * (0.010 + 0.030 * depth) * cellSize.x;
+    float rippleY = cos(wavePx.y * 0.30 + uTimeSec * 2.5) * 0.010 * depth * cellSize.y;
+    highp vec2 rUV = clamp(vTexUV + vec2(rippleX, rippleY), uUvRect.xy, uUvRect.zw);
+    vec4 rAlb = texture(uAlbTex, rUV);
+    if (rAlb.a < uAlphaCut) discard;
+
+    vec3 sunCol = calcSunCol();
+    vec3 skyAmb = calcSkyAmb();
+    vec3 rAlbedo = pow(max(rAlb.rgb, vec3(0.001)), vec3(1.04));
+    vec3 waterTint = mix(vec3(0.54, 0.76, 0.94), vec3(0.86, 0.60, 0.48), uDuskMix);
+    waterTint = mix(waterTint, vec3(0.76, 0.64, 0.74), uDawnMix);
+    waterTint = mix(waterTint, vec3(0.30, 0.42, 0.62), uNightMix);
+    waterTint = mix(waterTint, vec3(0.62, 0.68, 0.74), uOvercastMix * 0.65);
+    vec3 reflLit = rAlbedo * (skyAmb * 0.90 + sunCol * 0.50) * waterTint;
+    float fadeY = 1.0 - smoothstep(0.04, 0.96, depth);
+    float rippleBreak = 0.76 + 0.24 * sin(wavePx.y * 0.50 - uTimeSec * 3.8 + wavePx.x * 0.038);
+    float reflAlpha = rAlb.a * waterMask * fadeY * rippleBreak * mix(0.46, 0.28, uNightMix) * (1.0 - uOvercastMix * 0.18);
+    fragColor = vec4(packFinalColor(reflLit, vScreenUV), reflAlpha);
+    return;
+  }
+
   vec4 alb = texture(uAlbTex, vTexUV);
   if (alb.a < uAlphaCut) discard;
 

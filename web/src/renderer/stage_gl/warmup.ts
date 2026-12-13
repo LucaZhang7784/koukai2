@@ -229,12 +229,18 @@ export const warmupMethods = {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pickTex("bld_nrm"));
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pickTex("bld_mat"));
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dummyTex);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.texMap);
       gl.uniform1i(this.uLoc(this.progEntity, "uAlbTex"), 0);
       gl.uniform1i(this.uLoc(this.progEntity, "uNrmTex"), 1);
       gl.uniform1i(this.uLoc(this.progEntity, "uMatTex"), 2);
       gl.uniform1i(this.uLoc(this.progEntity, "uShadowTex"), 3);
+      gl.uniform1i(this.uLoc(this.progEntity, "uSeaMapTex"), 4);
       gl.uniform1f(this.uLoc(this.progEntity, "uUseShadowTex"), 0.0);
       gl.uniform2f(this.uLoc(this.progEntity, "uViewSize"), vw, vh);
+      gl.uniform2f(this.uLoc(this.progEntity, "uCamPx"), 0, 0);
+      gl.uniform2f(this.uLoc(this.progEntity, "uMapSize"), 1, 1);
+      gl.uniform1f(this.uLoc(this.progEntity, "uTilePx"), 48);
+      gl.uniform2f(this.uLoc(this.progEntity, "uAtlasGrid"), 16, 8);
       gl.uniform1f(this.uLoc(this.progEntity, "uEntityMode"), 0.0);
       gl.uniform1f(this.uLoc(this.progEntity, "uShadowMode"), 0.0);
       gl.uniform1f(this.uLoc(this.progEntity, "uAlphaCut"), 0.04);
