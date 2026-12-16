@@ -73,7 +73,7 @@ export const OptionFlag = {
 
 /** 船位 flags (+0x08) */
 export const ShipSlotFlag = {
-  CANNON_MASK: 0x07,    // 低 3 位: 炮种
+  CANNON_MASK: 0x0f,    // 低 4 位: 炮种 (本篇 0..7, 外传 0..8)
   STATE_MASK: 0x30,     // bit4-5: 状态
   ACTIVE: 0x10,         // 舰队出航 / 现役船
   BUILDING: 0x20,       // 建造中 / 援助船待交船

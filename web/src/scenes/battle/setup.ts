@@ -6,7 +6,7 @@ import { withCombatSession } from "../../game/combat_lifecycle.ts";
 import { SEA_FORTRESS_HEX_OFFSETS, isSeaFortressType } from "../../domain/gaiden_fortress.ts";
 import { fleetByRef, fleetShipSlot, heroShipSlot, personByRef, shipSlotByRef, updateFleetStrength } from "../../model/world_helpers.ts";
 import { getWorkState } from "../../model/story/business.ts";
-import { CANNON_GUNNERY } from "../../data/battle_data.ts";
+import { cannonGunnery } from "../../data/battle_data.ts";
 import { BattleEndReason } from "./types.ts";
 import { ShipOrder, BattleCell, Affiliation, BATTLE_WIDTH, BATTLE_HEIGHT, BATTLE_VIEW_COLS, BATTLE_VIEW_ROWS } from "../../model/battle_state.ts";
 import { ShipSlotFlag, PersonFace, ShipFlag, GameConst } from "../../model/flags.ts";
@@ -202,7 +202,7 @@ export const setupMethods = {
       }
       mul = first ? 3 : 2;
     }
-    const { range, hitScale } = CANNON_GUNNERY[slot.flags & ShipSlotFlag.CANNON_MASK];
+    const { range, hitScale } = cannonGunnery(slot.flags & ShipSlotFlag.CANNON_MASK, m.isGaiden);
     this.combat.ship(ship).range = range;
     const row = Math.max(range - 1, 0);
     for (let i = 0; i < 5; i++) this.combat.ship(ship).hitByDistance[i] = T[5 * row + i] * hitScale;

@@ -1,11 +1,11 @@
-import { LIQUOR_PRICES, CANNON_PRICES, CANNON_WEIGHTS, SHIP_TYPES_BY_REGION, FLEET_SURVEY_BOUNDARIES, SHIP_TYPE_SPEED_RATES, SUPPLY_NAMES } from "../data/port_rules.ts";
+import { LIQUOR_PRICES, cannonPrices, cannonWeights, SHIP_TYPES_BY_REGION, FLEET_SURVEY_BOUNDARIES, SHIP_TYPE_SPEED_RATES, SUPPLY_NAMES } from "../data/port_rules.ts";
 import { BARMAID_TEXT } from "../text/port_text.ts";
 // scenes/buildings.ts — 港口建筑共用框架与分派器 (处理函数表)
 // 各建筑实现已拆分为独立模块:
 //   0 交易所 (market.ts) / 1 酒馆 (tavern.ts + gamble.ts) / 2 造船厂 (shipyard.ts) / 3 码头 (wharf.ts)
 //   4 旅馆 + 10 教会 + 11 占卜师 (church_inn_fortune.ts) / 5 王宫 (palace.ts) / 6 事务所 (office.ts)
 //   7 住宅 (house.ts) / 8 银行 (bank.ts) / 9 道具店 (itemshop.ts)
-import { crewRoleItems, itemCategoryItems, nameItems } from "../data/name_items.ts";
+import { cannonItems, crewRoleItems, itemCategoryItems, nameItems } from "../data/name_items.ts";
 import type { GameContext } from "../ports/context.ts";
 import { calcCargoUsed, calcShipLoadTotal, calcShipSpeed } from "../domain/fleet.ts";
 import type { GameState } from "../model/state.ts";
@@ -78,7 +78,9 @@ export class Buildings {
   T: TavernTables;
   BG: BargirlTables;
   _bt?: BuildTables;
+  _btGaiden?: boolean;
   _lo?: LeftoverTables;
+  _loGaiden?: boolean;
 
   marketM?: Market;
   palaceM?: Palace;
@@ -466,11 +468,13 @@ export class Buildings {
 
   // 造新船 / 买旧船 / 改造 ----------
   get BT(): BuildTables {                                 // 造船规则
-    if (!this._bt) {
+    const isGaiden = this.m.isGaiden;
+    if (!this._bt || this._btGaiden !== isGaiden) {
+      this._btGaiden = isGaiden;
       this._bt = {
         availableShipTypeIds: SHIP_TYPES_BY_REGION.map(row => [...row]),
-        cannonPrice: [...CANNON_PRICES],
-        cannons: nameItems(this.c, "cannons").map(s => s),
+        cannonPrice: [...cannonPrices(isGaiden)],
+        cannons: [...cannonItems(this.c, isGaiden)],
       };
     }
     return this._bt;
@@ -490,11 +494,13 @@ export class Buildings {
 
   // 折抵旧船剩余货物重新分配 ----------
   get LO(): LeftoverTables {                              // 船舶载重与航速规则
-    if (!this._lo) {
+    const isGaiden = this.m.isGaiden;
+    if (!this._lo || this._loGaiden !== isGaiden) {
+      this._loGaiden = isGaiden;
       this._lo = {
         goods: nameItems(this.c, "goods").map(s => s),
         speedRate: [...SHIP_TYPE_SPEED_RATES],
-        gunWeight: [...CANNON_WEIGHTS],
+        gunWeight: [...cannonWeights(isGaiden)],
         supplies: SUPPLY_NAMES.map(s => s),
       };
     }
@@ -504,7 +510,7 @@ export class Buildings {
   // 船位 slot 的总载重 = 已用载货 + 炮重 + 水手
   loadTotal(slot: number): number {
     const S = heroOrDockSlot(this.m, slot);
-    return calcShipLoadTotal(this.cargoUsed(slot), this.LO.gunWeight[S.flags & ShipSlotFlag.CANNON_MASK], S.guns, S.crew);
+    return calcShipLoadTotal(this.cargoUsed(slot), this.LO.gunWeight[S.flags & ShipSlotFlag.CANNON_MASK] ?? 0, S.guns, S.crew);
   }
 
   // 船速

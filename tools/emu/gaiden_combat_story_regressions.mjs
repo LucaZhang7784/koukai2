@@ -13,9 +13,11 @@ const bundle = buildSync({
       export { Duel, duelFromStory, duelFromGaidenIntro, isGaidenIntroDuelWin } from "./web/src/scenes/duel.ts";
       export { NavalBattle, launchSeaFortressBattle } from "./web/src/scenes/battle.ts";
       export { GAIDEN_FORTRESS_BATTLE_UNAVAILABLE } from "./web/src/domain/gaiden_fortress.ts";
-      export { writeStoryFlag, writeStoryValue } from "./web/src/model/story/progress.ts";
+      export { writeStoryFlag, writeStoryValue, readStoryValue } from "./web/src/model/story/progress.ts";
       export { FleetAI } from "./web/src/game/fleetai.ts";
       export { FleetFlag, ShipSlotFlag, GameConst } from "./web/src/model/flags.ts";
+      export { cannonGunnery } from "./web/src/data/battle_data.ts";
+      export { cannonItems } from "./web/src/data/name_items.ts";
     `,
     resolveDir: process.cwd(),
     loader: "ts",
@@ -30,7 +32,7 @@ const {
   GameState,
   StorySession, ENV_HERO, Duel, duelFromStory, duelFromGaidenIntro, isGaidenIntroDuelWin, NavalBattle, launchSeaFortressBattle,
   GAIDEN_FORTRESS_BATTLE_UNAVAILABLE: unavailable,
-  writeStoryFlag, writeStoryValue, FleetAI, FleetFlag, ShipSlotFlag, GameConst,
+  writeStoryFlag, writeStoryValue, readStoryValue, FleetAI, FleetFlag, ShipSlotFlag, GameConst, cannonGunnery, cannonItems,
 } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
 
 const json = name => readAssetJson(new URL("../../web/assets/" + name, import.meta.url));
@@ -271,6 +273,89 @@ try {
     assert.deepEqual(opened, [0, 1, 2], "opens all three windows 0, 1, 2");
     assert.deepEqual(closed, [2, 1, 0], "closes all three windows in reverse order");
     console.log("OK   Issue #11: 3-window story dialog opens and closes all windows cleanly");
+  }
+
+  // Issue #12-1: 外传火炮 #7 重加农炮 (射程4) / #8 臼炮 (射程5) 与低 4 位 CANNON_MASK、汉堡码头检查一致
+  {
+    assert.equal(ShipSlotFlag.CANNON_MASK, 0x0f);
+    assert.deepEqual(cannonGunnery(7, true), { range: 4, hitScale: 20 });
+    assert.deepEqual(cannonGunnery(8, true), { range: 5, hitScale: 20 });
+    assert.deepEqual(cannonGunnery(7, false), { range: 5, hitScale: 20 });
+    assert.equal(cannonItems({}, true)[7], "重加农炮");
+    assert.equal(cannonItems({}, true)[8], "臼炮");
+    assert.equal(cannonItems({}, false)[7], "臼炮");
+
+    // Ch11 s5 汉堡码头 h_215 检查重加农炮 (#7)
+    const h7 = fixture(11, 5, 35);
+    writeStoryValue(h7.m.runtime.story.hero, "salvador.gunpowderMissionResolved", 1);
+    const s7 = h7.m.fleet(h7.m.heroPerson().fleet).shipSlot(0);
+    s7.flags = ShipSlotFlag.ACTIVE | 7;
+    await h7.trigger(35, 3);
+    assert.equal(h7.log.text.some(line => line.includes("没有装备新型炮")), false, "equipped Heavy Cannon #7 passes h_215");
+
+    // Ch20 s5 汉堡码头 h_63 检查臼炮 (#8 = bit3)
+    const h8 = fixture(20, 5, 35);
+    writeStoryValue(h8.m.runtime.story.hero, "salvador.finalDiscoveryResolved", 1);
+    const s8 = h8.m.fleet(h8.m.heroPerson().fleet).shipSlot(0);
+    s8.flags = ShipSlotFlag.ACTIVE | 8;
+    assert.equal(s8.flags & ShipSlotFlag.CANNON_MASK, 8, "CANNON_MASK preserves mortar #8");
+    await h8.trigger(35, 3);
+    assert.equal(h8.log.text.some(line => line.includes("还没有装配新型炮")), false, "equipped Mortar #8 passes h_63");
+    console.log("OK   Issue #12-1: Gaiden cannons #7 (重加农炮) and #8 (臼炮) preserve 4-bit mask and pass story checks");
+  }
+
+  // Issue #12-2: 萨尔瓦多第5章与约克竞争海盗声望时，海战结算写入 salvador.battleContribution 并由 h_2021 累加
+  {
+    const h = fixture(5, 3, 4);
+    const m = h.m;
+    const today = (h.ctx.rt.year * 12 + h.ctx.rt.month) * 30 + h.ctx.rt.day;
+    writeStoryValue(m.runtime.story.hero, "salvador.missionStartDate", today - 5);
+    writeStoryValue(m.runtime.story.hero, "salvador.missionDeadline", today + 55);
+    writeStoryValue(m.runtime.story.hero, "salvador.battleContributionTotal", 0);
+    // 准备一个海盗敌方提督 (fleet 61 -> nation 6, battleLevel 10)
+    const enemyId = 61;
+    m.person(enemyId).fleet = 61;
+    m.person(enemyId).battleLevel = 10;
+    const beforeFame = m.heroInfo().pirateFame;
+    const battleStub = {
+      m,
+      c: {
+        message: no,
+        messageString: () => "",
+        menu: { waitPrompt: asyncNo },
+        bgm: { playSong: no },
+        rt: h.ctx.rt,
+        palette: { ending: 0 },
+      },
+      ui: { primitives: { showStoryCard: asyncNo } },
+      sea: { b: { closeTalk: asyncNo }, ai: { goPort: no } },
+      nations: ["葡萄牙","西班牙","奥斯曼帝国","英国","义大利","荷兰","海盗"],
+      endReason: 4,
+      classify: () => 0,
+      loot: asyncNo,
+      leave: no,
+      fadeOutField: asyncNo,
+    };
+    await NavalBattle.prototype.result.call(battleStub, enemyId);
+    const expectedGain = (10 * 10 * 9) + 200; // pirate hero => fameScale = 3*3 = 9
+    assert.equal(m.heroInfo().pirateFame, Math.min(50000, beforeFame + expectedGain));
+    assert.equal(readStoryValue(m.runtime.story.hero, "salvador.battleContribution"), expectedGain);
+    await h.trigger(0xa2, enemyId);
+    assert.equal(readStoryValue(m.runtime.story.hero, "salvador.battleContributionTotal"), expectedGain);
+
+    // 下一场日落休战 (endReason=1) 不得重复累加前一场贡献
+    battleStub.endReason = 1;
+    await NavalBattle.prototype.result.call(battleStub, enemyId);
+    assert.equal(readStoryValue(m.runtime.story.hero, "salvador.battleContribution"), 0);
+    await h.trigger(0xa2, enemyId);
+    assert.equal(readStoryValue(m.runtime.story.hero, "salvador.battleContributionTotal"), expectedGain);
+
+    // 回到阿尔及尔海盗总部 (port=4, building=7 -> h_32) 汇报应显示提高了 expectedGain 点海盗声望
+    h.log.text.length = 0;
+    await h.trigger(4, 7);
+    assert.equal(h.log.text.some(line => line.includes("还没有提高")), false, "Algiers HQ must not claim no pirate fame gain");
+    assert.ok(h.log.text.some(line => line.includes(`${expectedGain}点海盗声望`)), `Algiers HQ reports exact ${expectedGain} gain`);
+    console.log("OK   Issue #12-2: Salvador battle fame gain feeds salvador.battleContribution and York contest");
   }
 } finally {
   Duel.prototype.body = realDuelBody;

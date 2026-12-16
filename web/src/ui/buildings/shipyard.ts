@@ -1,6 +1,7 @@
 // ui/buildings/shipyard.ts — 造船厂一体化工作台与剩余货物分配弹窗
 import { figureheadItems, hullMaterialItems } from "../../data/name_items.ts";
 import { GameConst, ShipSlotFlag, ShipFlag, DailyFlag } from "../../model/flags.ts";
+import { readStoryValue } from "../../model/story/progress.ts";
 import { findFreeFleetSlot, findShipRecord, getPortEcoExtra, heroOrDockSlot, WorldConst } from "../../model/world_helpers.ts";
 import { cleanText, singleLine } from "../../text/text_util.ts";
 import { createScrollMemory } from "../modal_base/stack.ts";
@@ -37,7 +38,7 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
   const baseFigCount = () => Math.min(8, Math.trunc(eco.commerce / 100) + 1);
   const baseGunCount = () => Math.min(6, Math.trunc((eco.industry + eco.commerce) / 200) + 1);
   let figCount = baseFigCount();
-  let gunCount = baseGunCount();
+  let uw2RareGunRolled = false;
   const specialMsgText = capMsg(c, 0x10a);
   const rollFigureheads = () => {
     const base = baseFigCount();
@@ -49,14 +50,30 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
     figCount = Math.max(figCount, rolled);
     return figCount > base;
   };
-  const rollGuns = () => {
-    const base = baseGunCount();
-    let rolled = base;
-    if (eco.industry > 900 && eco.commerce > 900 && hero.getStats(7) > 90 && !rng.random(20)) {
-      rolled++;
+  const specialGuns = (): number[] => {
+    if (m.isGaiden) {
+      // 外传的重加农炮 (#7) 与臼炮 (#8) 仅由萨尔瓦多在汉堡 (#35) 的沃尔夫博士剧情解锁，不可提前随机刷出
+      if (m.globals.hero !== 1 || b.port !== 35) return [];
+      const unlocked: number[] = [];
+      if (readStoryValue(m.runtime.story.hero, "salvador.gunpowderMissionResolved") === 1) unlocked.push(7);
+      if (readStoryValue(m.runtime.story.hero, "salvador.finalDiscoveryResolved") === 1) unlocked.push(8);
+      return unlocked;
     }
-    gunCount = Math.max(gunCount, rolled);
-    return gunCount > base;
+    return uw2RareGunRolled ? [7] : [];
+  };
+  const availableGuns = (): number[] => {
+    const base = baseGunCount();
+    const guns: number[] = [];
+    for (let v = 1; v <= base; v++) guns.push(v);
+    for (const v of specialGuns()) guns.push(v);
+    return guns;
+  };
+  const rollGuns = () => {
+    if (m.isGaiden) return false;
+    if (!uw2RareGunRolled && eco.industry > 900 && eco.commerce > 900 && hero.getStats(7) > 90 && !rng.random(20)) {
+      uw2RareGunRolled = true;
+    }
+    return uw2RareGunRolled;
   };
 
   const calcQuotedPrice = (rawBasePrice: number, mat?: number): number => {
@@ -105,10 +122,7 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
       }
     } else if (rmSub === 1) {
       if (rollGuns()) {
-        const rares: string[] = [];
-        for (let v = baseGunCount() + 1; v <= gunCount; v++) {
-          rares.push(cleanText(b.BT.cannons[v]));
-        }
+        const rares = specialGuns().map(v => cleanText(b.BT.cannons[v]));
         notice = `${specialMsgText}（稀有武装：${rares.join(" / ")}）`;
       } else if (notice.startsWith(specialMsgText)) {
         notice = initGreet;
@@ -342,13 +356,11 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
             });
             box.appendChild(okBtn);
           } else if (rmSub === 1) {
-            if (selGun > gunCount) selGun = 1;
-            const baseG = baseGunCount();
-            if (gunCount > baseG) {
-              const rares: string[] = [];
-              for (let v = baseG + 1; v <= gunCount; v++) {
-                rares.push(cleanText(b.BT.cannons[v]));
-              }
+            const guns = availableGuns();
+            const specials = specialGuns();
+            if (!guns.includes(selGun)) selGun = guns[0] ?? 1;
+            if (!m.isGaiden && specials.length > 0) {
+              const rares = specials.map(v => cleanText(b.BT.cannons[v]));
               const rareBan = document.createElement("div");
               rareBan.style.cssText = "padding:6px 10px;border-radius:6px;background:rgba(218,165,32,0.16);border:1px solid rgba(184,134,11,0.55);color:#7c4d08;font-size:12.5px;font-weight:700;";
               rareBan.textContent = `★ 稀有武装已出现：${rares.join(" / ")}`;
@@ -356,10 +368,10 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
             }
             const gGrid = document.createElement("div");
             gGrid.style.cssText = "display:grid;grid-template-columns:repeat(2,1fr);gap:6px;";
-            for (let v = 1; v <= gunCount; v++) {
+            for (const v of guns) {
               const nm = cleanText(b.BT.cannons[v]);
               const unitP = b.BT.cannonPrice[v];
-              const isRare = v > baseG;
+              const isRare = specials.includes(v);
               const gb = document.createElement("button");
               gb.className = `uw2-row-card ${selGun === v ? "selected" : ""}`;
               gb.style.cssText =

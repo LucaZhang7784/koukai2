@@ -1,6 +1,6 @@
 // ui/expedition_modal/navigators.ts — 航海士页与舰船辅助计算
-import { CANNON_WEIGHTS } from "../../data/port_rules.ts";
-import { figureheadItems, nameItems } from "../../data/name_items.ts";
+import { cannonWeights } from "../../data/port_rules.ts";
+import { cannonItems, figureheadItems, nameItems } from "../../data/name_items.ts";
 import { GameConst, SkillFlag, PersonFace, PersonFleet, ShipSlotFlag } from "../../model/flags.ts";
 import { WorldConst, heroOrDockSlot, personPortrait } from "../../model/world_helpers.ts";
 import { calcCargoUsed, calcShipLoadTotal } from "../../domain/fleet.ts";
@@ -250,11 +250,12 @@ export function getShipHelperNames(ctx: any): {
   goods: string[];
   gunWeight: number[];
 } {
-  const cannonsRaw = nameItems(ctx, "cannons");
+  const isGaiden = Boolean(ctx?.state?.model?.isGaiden ?? ctx?.state?.campaign === "gaiden");
+  const cannonsRaw = cannonItems(ctx, isGaiden);
   const figRaw = figureheadItems(ctx);
   const goodsRaw = nameItems(ctx, "goods");
-  const gunWeight = [...CANNON_WEIGHTS];
-  const cannons = Array.from({ length: 8 }, (_, i) =>
+  const gunWeight = [...cannonWeights(isGaiden)];
+  const cannons = Array.from({ length: cannonsRaw.length }, (_, i) =>
     (cannonsRaw[i] ? cannonsRaw[i] : "") || (i === 0 ? "无武装" : `火炮 #${i}`),
   );
   const figureheads = Array.from({ length: 11 }, (_, i) =>

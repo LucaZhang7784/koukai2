@@ -107,6 +107,11 @@ export class StoryHost implements IStoryHost {
       existing.buffer = "";
       existing.pendingClear = false;
       existing.textEl.textContent = "";
+      existing.speakerEl.textContent = "";
+      existing.speakerEl.style.display = "none";
+      existing.portraitImg.classList.remove("is-building");
+      existing.portraitImg.removeAttribute("src");
+      existing.portraitImg.style.display = "none";
       return existing;
     }
 
@@ -162,7 +167,6 @@ export class StoryHost implements IStoryHost {
   }
 
   private paneByWin(w: number): StoryTalkPane | null {
-    if (w === 3) return null;
     for (const pane of [this.panes.top, this.panes.bottom]) {
       if (pane && pane.win === w) return pane;
     }
@@ -170,7 +174,7 @@ export class StoryHost implements IStoryHost {
   }
 
   private activePane(): StoryTalkPane {
-    const w = this.curWin !== null && this.curWin !== 3 ? this.curWin : 0;
+    const w = this.curWin !== null ? this.curWin : 0;
     return this.ensurePane(w);
   }
 
@@ -178,7 +182,7 @@ export class StoryHost implements IStoryHost {
     const top = this.panes.top;
     const bottom = this.panes.bottom;
     const activeSlot =
-      this.curWin !== null && this.curWin !== 3
+      this.curWin !== null
         ? (this.paneByWin(this.curWin)?.slot ?? preferredSlotForWindow(this.curWin))
         : bottom
           ? "bottom"
@@ -325,6 +329,10 @@ export class StoryHost implements IStoryHost {
   }
 
   private refreshPaneSpeaker(pane: StoryTalkPane, extractedTag: string | null = null): void {
+    if (pane.win === 3 && pane.faceId === null && !extractedTag && !pane.speaker) {
+      this.syncSpeaker(pane, null);
+      return;
+    }
     const speaker = resolveUnifiedSpeaker({
       ctx: this.c,
       faceId: pane.faceId,
@@ -403,20 +411,11 @@ export class StoryHost implements IStoryHost {
   }
 
   async closeWindow(w: number): Promise<void> {
-    if (w === 3 && this.pictureDialog) {
-      const { parent } = this.pictureDialog;
+    let restoreParent: number | null = null;
+    if (w === 3) {
+      restoreParent = this.pictureDialog?.parent ?? null;
       this.pictureDialog = null;
       this.destroyCg();
-      if (parent !== null && parent !== 3 && this.paneByWin(parent)) {
-        this.curWin = parent;
-        this.syncActiveVisuals();
-      } else if (!this.panes.top && !this.panes.bottom) {
-        this.destroyAllCards();
-      } else {
-        this.curWin = this.panes.bottom?.win ?? this.panes.top?.win ?? null;
-        this.syncActiveVisuals();
-      }
-      return;
     }
     const pane = this.paneByWin(w);
     if (pane) {
@@ -430,7 +429,9 @@ export class StoryHost implements IStoryHost {
         animateVerticalShift(survivor.cardEl, survivorBeforeTop - survivorAfterTop);
       }
     }
-    if (this.curWin === w) {
+    if (restoreParent !== null && restoreParent !== 3 && this.paneByWin(restoreParent)) {
+      this.curWin = restoreParent;
+    } else if (this.curWin === w) {
       this.curWin = this.panes.bottom?.win ?? this.panes.top?.win ?? null;
     }
     if (!this.panes.top && !this.panes.bottom) {
@@ -442,6 +443,12 @@ export class StoryHost implements IStoryHost {
 
   closeAllPictures(): void {
     this.destroyCg();
+  }
+
+  cleanup(): void {
+    this.pictureDialog = null;
+    this.destroyAllCards();
+    this.destroyTheaterLayers();
   }
 
   clearWindowText(w: number): void {

@@ -5,6 +5,7 @@ import { MessageId } from "../../text/message_ids.ts";
 import { FleetFlag, GameConst, ShipSlotFlag, PersonFleet, PersonFace, TreatyFlag, Portrait, WorkFlag, Supply, EndingCode } from "../../model/flags.ts";
 import { appendTradeLog, collectAvailableCaptains, inventoryItems, findFreeShipRecords, findShipRecord, fleetByRef, fleetShipSlot, getCountryExtra, getFleetOfficer, heroShipSlot, lowerMutualRelations, shipSlotByRef } from "../../model/world_helpers.ts";
 import { getWorkState } from "../../model/story/business.ts";
+import { writeStoryValue } from "../../model/story/progress.ts";
 import type { PrintfArg } from "../../text/printf.ts";
 import { BattleEndReason, type BattleCaptureShipOpts } from "./types.ts";
 import { ShipOrder, Affiliation } from "../../model/battle_state.ts";
@@ -21,6 +22,9 @@ export const resultMethods = {
     const palette = this.c.palette!;
     const b = this.sea.b, H = m.heroPerson();
     const r = this.endReason;
+    if (m.isGaiden && m.globals.hero === 1) {
+      writeStoryValue(m.runtime.story.hero, "salvador.battleContribution", 0);
+    }
     if (r === 8) return;
     let fameScale = 3, loot = 0;
     const P = m.person(other), f = P.fleet, F = m.fleet(f);
@@ -48,6 +52,9 @@ export const resultMethods = {
         const A = m.heroInfo(), lv = P.battleLevel;
         const v = ((Math.min(lv, 30) * Math.min(lv, 15)) * fameScale) + 200;
         A.pirateFame = Math.min(50000, A.pirateFame + v);
+        if (m.isGaiden && m.globals.hero === 1) {
+          writeStoryValue(m.runtime.story.hero, "salvador.battleContribution", v);
+        }
         break;
       }
       case 1:

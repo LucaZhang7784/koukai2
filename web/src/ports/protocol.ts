@@ -267,6 +267,8 @@ export interface IStoryHost {
   showPicture(pic: number): Promise<void>;
   showBlackoutText?(text: string): Promise<void>;
   closeAllPictures?(): void;
+  /** 剧情会话结束后的 DOM 兜底清理，确保任何路径都不残留对话卡片 */
+  cleanup?(): void;
   sleep?(ticks: number): Promise<void>;
   screenOp?(mode: number): Promise<void>;
   discardItem?(): Promise<void>;

@@ -500,9 +500,14 @@ export class StoryRunner {
         return SIG_NONE;
       case "win_close_all": await this.closeAll(); return SIG_NONE;
       case "win_select":
-        if (step.win < 4 && (this.stack[0] === step.win || this.stack[1] === step.win)) {
-          this.cur = step.win;
-          this.selectWin();
+        if (step.win < 4) {
+          for (let i = 0; i < this.count; i++) {
+            if (this.stack[i] === step.win) {
+              this.cur = step.win;
+              this.selectWin();
+              break;
+            }
+          }
         }
         return SIG_NONE;
       case "face":

@@ -31,6 +31,7 @@ export class StorySession {
   env: StoryEnv;
   fileNo: number;
   scene?: StorySceneRef;
+  private _runDepth = 0;
 
   constructor(ctx: GameContext) {
     this.c = ctx;
@@ -129,6 +130,12 @@ export class StorySession {
   async run(env: StoryEnv): Promise<unknown> {
     this.env = env;
     this.runner.env = env;
-    return withSaveBlocked(this.c, () => this.runner.runHandler(this.F!, env));
+    this._runDepth++;
+    try {
+      return await withSaveBlocked(this.c, () => this.runner.runHandler(this.F!, env));
+    } finally {
+      this._runDepth--;
+      if (this._runDepth === 0) this.host.cleanup?.();
+    }
   }
 }

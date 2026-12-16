@@ -68,3 +68,21 @@ export const CANNON_GUNNERY = [
   { range: 5, hitScale: 20 },
 ] as const;
 
+// 外传火炮射程与命中系数：#7 为重加农炮 (射程 4、最高威力)，#8 为臼炮 (射程 5、最高威力)。
+export const GAIDEN_CANNON_GUNNERY = [
+  { range: 0, hitScale: 0 },
+  { range: 3, hitScale: 20 },
+  { range: 2, hitScale: 14 },
+  { range: 2, hitScale: 10 },
+  { range: 5, hitScale: 10 },
+  { range: 5, hitScale: 4 },
+  { range: 2, hitScale: 4 },
+  { range: 4, hitScale: 20 },
+  { range: 5, hitScale: 20 },
+] as const;
+
+export function cannonGunnery(kind: number, isGaiden: boolean): { readonly range: number; readonly hitScale: number } {
+  const table = isGaiden ? GAIDEN_CANNON_GUNNERY : CANNON_GUNNERY;
+  return table[kind] ?? table[0];
+}
+

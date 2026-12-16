@@ -1,5 +1,5 @@
 // ui/battle_hud/info_modal.ts — 战场情报弹窗
-import { CANNON_WEIGHTS } from "../../data/port_rules.ts";
+import { cannonWeight } from "../../data/port_rules.ts";
 import { createDomModal } from "../modal_base/modal.ts";
 import { createScrollMemory, getPersonPortraitSrc } from "../modal_base/stack.ts";
 import type { NavalBattle } from "../../scenes/battle.ts";
@@ -96,7 +96,7 @@ export function runDomBattleInfoModal(
     const isHeroShip = heroSlotIdx !== undefined;
     const cannonIdx = slot.flags & ShipSlotFlag.CANNON_MASK;
     const cannonName = cannons[cannonIdx] ? dec(cannons[cannonIdx]) : "无";
-    const gunWeight = cannonIdx ? ((CANNON_WEIGHTS[cannonIdx] * slot.guns) << 16) >> 16 : 0;
+    const gunWeight = cannonIdx ? ((cannonWeight(cannonIdx, m.isGaiden) * slot.guns) << 16) >> 16 : 0;
 
     const fragment = document.createDocumentFragment();
 

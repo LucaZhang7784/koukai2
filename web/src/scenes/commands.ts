@@ -1,14 +1,14 @@
 // scenes/commands.ts — 港口画面右侧 4 个指令按钮 (远程函数表) 与其在港内可用的子功能
 // 类壳（字段 / 构造 / getter）在这里，方法按主题分在 scenes/commands/*.ts，由文件末尾的 mixinMethods 挂回 Commands.prototype。
 import { COMMAND_TEXT } from "../text/port_text.ts";
-import { CANNON_WEIGHTS } from "../data/port_rules.ts";
+import { cannonWeights } from "../data/port_rules.ts";
 import type { GameClockRuntime, GameContext } from "../ports/context.ts";
 import type { GameState } from "../model/state.ts";
 import type { WorldModel } from "../model/schema_views.ts";
 import { getUI } from "../ports/protocol.ts";
 import type { IGameUI } from "../ports/protocol.ts";
 import { Buildings } from "./buildings.ts";
-import { nameItems } from "../data/name_items.ts";
+import { cannonItems, nameItems } from "../data/name_items.ts";
 import { mixinMethods } from "../platform/mixin.ts";
 import type { CommandsSceneHost, CommandsTables } from "./commands/types.ts";
 import { windowsMethods, type WindowsMethods } from "./commands/windows.ts";
@@ -20,15 +20,27 @@ export class Commands {
   p: CommandsSceneHost;
   c: GameContext;
   S: Record<string, string>;
-  T: CommandsTables;
+  _t?: CommandsTables;
+  _tGaiden?: boolean;
   posts: (number | null)[] = [null, null, null];
 
   constructor(scene: CommandsSceneHost) {
     this.p = scene;
     this.c = scene.c;
     this.S = COMMAND_TEXT;
-    const labels = (group: "cannons" | "skills"): string[] => [...nameItems(this.c, group)];
-    this.T = { cannonWeight: [...CANNON_WEIGHTS], cannons: labels("cannons"), skills: labels("skills") };
+  }
+
+  get T(): CommandsTables {
+    const isGaiden = this.c.state?.model?.isGaiden ?? false;
+    if (!this._t || this._tGaiden !== isGaiden) {
+      this._tGaiden = isGaiden;
+      this._t = {
+        cannonWeight: [...cannonWeights(isGaiden)],
+        cannons: [...cannonItems(this.c, isGaiden)],
+        skills: [...nameItems(this.c, "skills")],
+      };
+    }
+    return this._t;
   }
 
   get st(): GameState { return this.c.state; }

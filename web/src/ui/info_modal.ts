@@ -1,6 +1,6 @@
 import { MenuId, DiscoveryFlag, GameConst, ShipSlotFlag, SkillFlag, SeaWind } from "../model/flags.ts";
 import { MessageId } from "../text/message_ids.ts";
-import { CANNON_GUNNERY } from "../data/battle_data.ts";
+import { cannonGunnery } from "../data/battle_data.ts";
 import { collectTradeLogEntries, fleetShipSlot, getPartySalaryUnit, hasTradeLogEntries, heroFleet, heroOrDockSlot, personPortrait } from "../model/world_helpers.ts";
 import { colonyEntry } from "../game/list_rows.ts";
 import { cleanText } from "../text/text_util.ts";
@@ -112,7 +112,7 @@ export async function runDomInfoHub(cmd: any, initialTab = 0): Promise<void> {
           const capP = m.person(cs.captain), pc = capP.navLevel, pd = capP.getStats(1);
           sumGuns = sumGuns + slot.guns;
           const deck = Math.min(300, Math.trunc(((100 - r9 - r8) * sail) / 100));
-          const { range, hitScale } = CANNON_GUNNERY[slot.flags & ShipSlotFlag.CANNON_MASK];
+          const { range, hitScale } = cannonGunnery(slot.flags & ShipSlotFlag.CANNON_MASK, m.isGaiden);
           const g = Math.trunc((Math.min(slot.guns, deck) * (2 * range + hitScale)) / 10);
           sumX = sumX + 2 * slot.durability + g + deck;
           const di2 = cmd.windFactor(wind, shipType.buildLevel) * s5;

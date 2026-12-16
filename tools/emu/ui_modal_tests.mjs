@@ -75,6 +75,7 @@ export { runDomSettings } from "../../web/src/ui/settings_controller.ts";
 export { findEditableTarget, showEditContextMenu, closeEditContextMenu, initEditContextMenu } from "../../web/src/ui/edit_context_menu.ts";
 export { pickCrewSpeaker, setHeroMoney, setPartySalaryUnit, fleetShipSlot, heroFleet, heroOrDockSlot } from "../../web/src/model/world_helpers.ts";
 export { GameConst, ShipSlotFlag, SkillFlag } from "../../web/src/model/flags.ts";
+export { writeStoryValue } from "../../web/src/model/story/progress.ts";
 export { playUw2Ending } from "../../web/src/ui/ending_player/uw2.ts";
 export { playGaidenEnding } from "../../web/src/ui/ending_player.ts";
 export { applyGraphicsQuality, getGraphicsQualityProfile, applyGraphicsPresetToPrefs } from "../../web/src/platform/graphics_quality.ts";
@@ -178,6 +179,7 @@ function withFakeDom(fn) {
       get childElementCount() { return children.length; },
       setAttribute(k, v) { el.attributes[k] = String(v); },
       getAttribute(k) { return el.attributes[k] ?? null; },
+      removeAttribute(k) { delete el.attributes[k]; },
       hasAttribute(k) { return k in el.attributes; },
       contains(other) {
         let cur = other;
@@ -226,9 +228,20 @@ function withFakeDom(fn) {
       },
       querySelectorAll(sel) { return findAll(el, node => node !== el && matchesSel(node, sel)); },
       querySelector(sel) { return el.querySelectorAll(sel)[0] ?? null; },
+      getBoundingClientRect() { return { top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0 }; },
       focus() { fakeDoc.activeElement = el; },
       scrollIntoView(arg) { el._scrolledTo = arg; fakeDoc._scrollLog.push({ el, arg }); },
       click() { el.dispatch("click", { target: el }); },
+      replaceWith(...nodes) {
+        if (!el.parentNode) return;
+        const parent = el.parentNode;
+        const idx = parent.children.indexOf(el);
+        if (idx < 0) return;
+        const list = nodes.map(n => typeof n === "string" ? { tagName: "#TEXT", textContent: n, children: [], parentNode: parent } : n);
+        for (const n of list) n.parentNode = parent;
+        parent.children.splice(idx, 1, ...list);
+        el.parentNode = null;
+      },
       remove() {
         if (!el.parentNode) return;
         const idx = el.parentNode.children.indexOf(el);
@@ -3081,6 +3094,122 @@ await test("PortMove.reachableMask handles walls, guards, and open-door blocking
   for (let k = 0; k < 12; k++) {
     assert.equal(M.PortMove.reachable(fakePort, k), (mask & (1 << k)) !== 0, `reachable(k=${k}) matches mask`);
   }
+});
+
+await test("Issue #12-1: Gaiden shipyard blocks random mortar roll and unlocks #7/#8 via Salvador Hamburg story", async () => {
+  await withFakeDom(async ({ fakeBody, findAll }) => {
+    const runArmament = async ({ isGaiden, hero, port, gunpowder, finalDisc }) => {
+      const st = new M.GameState();
+      st.setCampaign(isGaiden ? "gaiden" : "uw2");
+      const m = st.model;
+      m.globals.hero = hero;
+      m.globals.port = port;
+      m.heroPerson().fleet = 0;
+      m.heroPerson().setStats(7, 100);
+      m.portEconomy(port).industry = 1000;
+      m.portEconomy(port).commerce = 1000;
+      m.port(port).name = port === 35 ? "汉堡" : "安特卫普";
+      const slot0 = M.fleetShipSlot(M.heroFleet(m), 0);
+      slot0.flags = M.ShipSlotFlag.ACTIVE | 1;
+      slot0.ship = 0;
+      slot0.guns = 0;
+      m.ship(0).name = "旗舰";
+      m.ship(0).type = 1;
+      m.ship(0).maxGuns = 20;
+      m.shipType(1).capacity = 180;
+      m.shipType(1).maxGuns = 20;
+      if (gunpowder) M.writeStoryValue(m.runtime.story.hero, "salvador.gunpowderMissionResolved", 1);
+      if (finalDisc) M.writeStoryValue(m.runtime.story.hero, "salvador.finalDiscoveryResolved", 1);
+      const ctx = {
+        state: st,
+        art: null,
+        menuItems: () => Array.from({ length: 10 }, () => "项"),
+        sys: { rng: { random: () => 0 } },
+        portAssets: { data: { shipyard: { shipNames: ["旗舰"] }, build: { materials: ["柚木"], figureheads: ["海兽"] } } },
+        message: () => {}, messageString: () => "", printfString: () => "", composeText: () => "", textOut: { putc() {} },
+      };
+      const b = new M.Buildings({ c: ctx, st, port, panels() {} });
+      b.money = 100000;
+      const done = M.runDomShipyardWorkbench(b);
+      await new Promise(r => setTimeout(r, 10));
+      const mainTabs = findAll(fakeBody, el => el.classList?.contains("uw2-tab-btn"));
+      mainTabs[4].dispatch("click", {}); // 改造
+      const subBtns = findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "武装");
+      subBtns[0].dispatch("click", {});
+      const labels = findAll(fakeBody, el => el.classList?.contains("uw2-row-card")).map(el => el.innerHTML);
+      const equipMortar = labels.findIndex(html => html.includes("臼炮"));
+      if (isGaiden && finalDisc && equipMortar >= 0) {
+        const gunCards = findAll(fakeBody, el => el.classList?.contains("uw2-row-card"));
+        gunCards[equipMortar].dispatch("click", {});
+        const buyBtn = findAll(fakeBody, el => el.tagName === "BUTTON" && el.classList?.contains("uw2-btn-primary") && el.textContent === "武装")[0];
+        buyBtn.dispatch("click", {});
+      }
+      findAll(fakeBody, el => el.tagName === "BUTTON" && el.textContent === "关闭")[0].dispatch("click", {});
+      await done;
+      return { labels, cannonCode: slot0.flags & M.ShipSlotFlag.CANNON_MASK };
+    };
+
+    // 外传剧情未解锁时，即使汉堡商工业 1000 + 运气 100 + rng=0 也不得刷出重加农炮或臼炮
+    const before = await runArmament({ isGaiden: true, hero: 1, port: 35, gunpowder: false, finalDisc: false });
+    assert.equal(before.labels.some(s => s.includes("臼炮") || s.includes("重加农炮")), false, "Gaiden blocks early mortar/heavy cannon roll");
+
+    // 外传萨尔瓦多第11/12章解锁重加农炮 (#7)
+    const heavy = await runArmament({ isGaiden: true, hero: 1, port: 35, gunpowder: true, finalDisc: false });
+    assert.equal(heavy.labels.some(s => s.includes("重加农炮")), true, "Hamburg sells 重加农炮 after gunpowderMissionResolved");
+    assert.equal(heavy.labels.some(s => s.includes("臼炮")), false, "Hamburg does not sell 臼炮 before ch20");
+
+    // 外传萨尔瓦多第20章解锁臼炮 (#8)，装备后写入 4-bit 炮种 8
+    const mortar = await runArmament({ isGaiden: true, hero: 1, port: 35, gunpowder: true, finalDisc: true });
+    assert.equal(mortar.labels.some(s => s.includes("臼炮")), true, "Hamburg sells 臼炮 after finalDiscoveryResolved");
+    assert.equal(mortar.cannonCode, 8, "equipping Gaiden 臼炮 writes cannon code 8");
+
+    // 本篇高商工业+高运气依然能正常刷出本篇臼炮 (#7)
+    const uw2 = await runArmament({ isGaiden: false, hero: 0, port: 35, gunpowder: false, finalDisc: false });
+    assert.equal(uw2.labels.some(s => s.includes("臼炮")), true, "UW2 keeps original rare 臼炮 roll");
+  });
+});
+
+await test("Issue #13: StoryHost closes win 3 system reward dialog cleanly with zero leftover cards", async () => {
+  await withFakeDom(async ({ fakeDoc, findAll }) => {
+    const root = fakeDoc.createElement("div");
+    fakeDoc.body.appendChild(root);
+    const st = new M.GameState();
+    st.setCampaign("gaiden");
+    st.model.globals.hero = 0;
+    st.model.globals.port = 10;
+    const host = new M.StoryHost(
+      { state: st, storyFallbackSpeaker: "住宅", art: null },
+      root,
+      () => null,
+      { runDuel: async () => {}, triggerEnding: async () => {} },
+    );
+
+    // 复现外传女主完成狮身人面像任务流程：win 1 说话 -> win_open(3) -> say("得到了2个金块。") -> win_close(3) -> closeWindow(1)
+    host.openWindow(1);
+    host.drawFace(16, 1);
+    host.showText("嘻嘻嘻，做得很好，拿着吧。");
+    host.openWindow(3);
+    host.showText("得到了2个金块。");
+
+    const textsWhileOpen = findAll(root, el => el.classList?.contains("uw2-dialog-floating-text")).map(el => el.textContent);
+    assert.equal(textsWhileOpen.includes("得到了2个金块。"), true, "win 3 reward text renders while open");
+
+    await host.closeWindow(3);
+    const textsAfterWin3 = findAll(root, el => el.classList?.contains("uw2-dialog-floating-text")).map(el => el.textContent);
+    assert.equal(textsAfterWin3.includes("得到了2个金块。"), false, "closeWindow(3) immediately removes reward dialog");
+    assert.equal(textsAfterWin3.length, 1, "win 1 remains open until closeWindow(1)");
+
+    await host.closeWindow(1);
+    assert.equal(findAll(root, el => el.classList?.contains("uw2-story-talk-card")).length, 0, "no leftover talk cards");
+    assert.equal(findAll(root, el => el.classList?.contains("uw2-story-talk-stack")).length, 0, "talk stack removed");
+
+    // 未开窗直接输出文本/选项时，StorySession 退出调用 cleanup() 也能兜底清零
+    host.showText("临时提示");
+    assert.equal(findAll(root, el => el.classList?.contains("uw2-story-talk-card")).length, 1);
+    host.cleanup();
+    assert.equal(findAll(root, el => el.classList?.contains("uw2-story-talk-card")).length, 0, "cleanup removes any orphan card");
+    assert.equal(findAll(root, el => el.classList?.contains("uw2-story-talk-stack")).length, 0, "cleanup removes talk stack");
+  });
 });
 
 console.log(`[ui_modal_tests] passed=${passed} failed=${failed}`);

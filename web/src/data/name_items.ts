@@ -1,4 +1,4 @@
-import { NAME_CATALOG } from "../text/name_catalog.ts";
+import { NAME_CATALOG, GAIDEN_CANNON_NAMES } from "../text/name_catalog.ts";
 type NameGroup = "countries" | "goods" | "goodsCategories" | "liquors" | "cannons" | "crewRoles"
   | "skills" | "stats" | "shipSlots" | "hullMaterials" | "figureheads" | "discoveryCategories"
   | "itemCategories" | "titles" | "ottomanTitles";
@@ -6,6 +6,11 @@ type NameGroup = "countries" | "goods" | "goodsCategories" | "liquors" | "cannon
 export function nameItems(ctx: { names?: unknown }, kind: NameGroup): readonly string[] {
   const catalog = ctx.names as Partial<Record<NameGroup, readonly string[]>> | undefined;
   return catalog?.[kind] ?? NAME_CATALOG[kind];
+}
+
+export function cannonItems(ctx: { names?: unknown; state?: { campaign?: string } }, isGaiden?: boolean): readonly string[] {
+  if (isGaiden ?? ctx.state?.campaign === "gaiden") return GAIDEN_CANNON_NAMES;
+  return nameItems(ctx, "cannons");
 }
 
 // These original tables include a leading entry absent from the catalog.
