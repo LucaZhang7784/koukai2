@@ -37,6 +37,8 @@ export class NavalBattle {
   _wideMsg = "";
   /** 消息区 打开后为 true：之后的 message / printf 文字同时进宽屏讯息栏；状态栏 / 船号 / 是否确认改写文字区时关闭 */
   msgBarOn = false;
+  /** 外传终章洋上要塞直连海战：跳过重入 StorySession 钩子、战前普通交涉与常规战利品/回海面流程 */
+  seaFortressMode = false;
 
   constructor(sea: SeaScene) {
     this.sea = sea;
@@ -86,6 +88,7 @@ export async function launchSeaFortressBattle(runner: { c: GameContext }): Promi
     if (u) await c.art.loadImage(u).catch(() => {});
   }
   const nb = new NavalBattle(sea);
+  nb.seaFortressMode = true;
   prepareSeaFortressEnemyFleet(m, 60);
   await nb.run(m.globals.hero, 60, null, null);
   return mapFortressBattleResult(nb.combat.endReason);

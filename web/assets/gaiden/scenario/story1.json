@@ -1295,7 +1295,7 @@
                                 {"op": "say", "win": 2, "face": 130, "text": "还是爸爸最好。", "wait": true},
                                 {"op": "assign", "to": {"variable": "local.mirandaGoldAmount2"}, "expression": {"arithmetic": "mul", "left": {"variableValue": "local.mirandaRandomChoice3"}, "right": 100}},
                                 {"op": "win_open", "win": 3},
-                                {"op": "say", "text": "金货{{value:local.mirandaGoldAmount2}}枚をもらった", "wait": true},
+                                {"op": "say", "text": "得到了{{value:local.mirandaGoldAmount2}}枚金币。", "wait": true},
                                 {"op": "win_close"},
                                 {"op": "money_add", "amount": {"variableValue": "local.mirandaGoldAmount2"}},
                                 {

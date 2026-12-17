@@ -6,7 +6,7 @@
 //   - 贴图: art.sheet("battle_fortress"), 0..6 完好形态, 7..13 损毁形态。
 import type { WorldModel } from "../model/schema_views.ts";
 import { FleetFlag, ShipSlotFlag } from "../model/flags.ts";
-import { fleetShipSlot, shipSlotByRef } from "../model/world_helpers.ts";
+import { fleetShipSlot, heroFleet, shipSlotByRef } from "../model/world_helpers.ts";
 import { ShipOrder } from "../model/battle_state.ts";
 
 export const FORTRESS_CORE_TYPE = 25;
@@ -84,6 +84,11 @@ export function isFortressCoreProtected(battle: any, targetB: number): boolean {
 export function prepareSeaFortressEnemyFleet(m: WorldModel, bossPersonId = 60): void {
   const boss = m.person(bossPersonId);
   const fl = m.fleet(boss.fleet);
+  const hFl = heroFleet(m);
+  fl.x = hFl.x;
+  fl.y = hFl.y;
+  fl.subX = hFl.subX;
+  fl.subY = hFl.subY;
   fl.flags = (fl.flags | FleetFlag.AT_SEA) & ~FleetFlag.IN_PORT;
   for (let i = 0; i < 10; i++) {
     const sv = fleetShipSlot(fl, i);

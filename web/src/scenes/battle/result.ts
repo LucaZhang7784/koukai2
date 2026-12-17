@@ -7,6 +7,7 @@ import { appendTradeLog, collectAvailableCaptains, inventoryItems, findFreeShipR
 import { getWorkState } from "../../model/story/business.ts";
 import { writeStoryValue } from "../../model/story/progress.ts";
 import type { PrintfArg } from "../../text/printf.ts";
+import { isSeaFortressType } from "../../domain/gaiden_fortress.ts";
 import { BattleEndReason, type BattleCaptureShipOpts } from "./types.ts";
 import { ShipOrder, Affiliation } from "../../model/battle_state.ts";
 
@@ -128,7 +129,9 @@ export const resultMethods = {
     const m = this.m, b = this.sea.b;
     const list = new Array<number>(10).fill(0); let n = 0, t = 0;
     for (let B = this.combat.fleet(E).flagshipId; B; B = this.combat.ship(B).nextShipId) {
-      if (!shipSlotByRef(m, this.combat.ship(B).slotRef).durability) continue;     // 耐久 0 (击沉)
+      const slot = shipSlotByRef(m, this.combat.ship(B).slotRef);
+      if (!slot.durability) continue;     // 耐久 0 (击沉)
+      if (m.isGaiden && isSeaFortressType(m.ship(slot.ship).typeId)) continue;
       t++;                                                            // 撤出或不在视野的船保留自己的货物份额
       if (this.combat.ship(B).orders & ShipOrder.OUT) continue;
       const [x, y] = this.pos(B);
@@ -197,7 +200,8 @@ export const resultMethods = {
     const m = this.m, b = this.sea.b, S = shipSlotByRef(m, sRef), R = m.ship(S.ship);
     const i = this.emptyFleetBerths()[0], n = findShipRecord(m);
     if (i === undefined || n < 0 || !this.captureCaptains().includes(capt) || !S.durability ||
-        (S.flags & ShipSlotFlag.STATE_MASK) !== ShipSlotFlag.ACTIVE || R.type === null) return false;
+        (S.flags & ShipSlotFlag.STATE_MASK) !== ShipSlotFlag.ACTIVE || R.type === null ||
+        (m.isGaiden && isSeaFortressType(R.typeId))) return false;
     const D = heroShipSlot(m, i), M = m.crewSlot(i);
     const N = m.ship(n);
     D.maxDurability = S.maxDurability; D.durability = S.durability; D.turn = S.turn; D.propulsion = S.propulsion; D.guns = S.guns;
@@ -284,7 +288,7 @@ export const resultMethods = {
     (this.c.scr as { _battleMsg?: string | null })._battleMsg = null;
     this.c.art?.retainPortStyle?.(null);
     await this.fadeOutField();
-    if (this.c.palette!.ending) return;
+    if (this.c.palette!.ending || (this.seaFortressMode && this.endReason !== BattleEndReason.Ongoing)) return;
     await this.sea.enterSea();
   },
 } satisfies ThisType<NavalBattle>;

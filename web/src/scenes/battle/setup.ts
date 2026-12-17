@@ -26,7 +26,7 @@ export const setupMethods = {
     // HDAT.PUT → (移植版已改由 PNG 图集渲染)
     this.endReason = BattleEndReason.Ongoing;
     const ally = { a: attackerAlly, d: defenderAlly };
-    await this.allies(attacker, defender, ally);
+    if (!this.seaFortressMode) await this.allies(attacker, defender, ally);
     const totalDurability = (await this.open(attacker, defender, ally.a, ally.d)) ?? 0;
     if (this.endReason === 0) await this.mainLoop();
     const other = hero === attacker ? defender : attacker;
@@ -72,9 +72,9 @@ export const setupMethods = {
     this._marks.clear();
     this.ui.stage.activateBattleStage(this);
     await this.fadeIn();
-    // 剧本: 先跑共用剧本和主角剧本的开战事件; 剧本要求时不打
+    // 剧本: 先跑共用剧本和主角剧本的开战事件; 剧本要求时不打 (洋上要塞由剧本内直接启动，禁止重入 StorySession)
     let commonEvent = 0;
-    if (!this.c.noEvents) {
+    if (!this.c.noEvents && !this.seaFortressMode) {
       const sc = (this.c.events ??= new StorySession(this.c));
       sc.scene = this.sea;
       const no = (): null => { this.endReason = BattleEndReason.Cancelled; return null; };
@@ -82,7 +82,7 @@ export const setupMethods = {
       commonEvent = await sc.check(ENV_COMMON, 0xa1, ws.commonBattleTarget);
       if (commonEvent && !(await sc.run(ENV_COMMON))) return no();
     }
-    if (ws.commonEvent === 0 && ws.heroEvent === 0) {
+    if (!this.seaFortressMode && ws.commonEvent === 0 && ws.heroEvent === 0) {
       if (await this.parley(commonEvent)) return null;
     }
     await this.desert();
@@ -308,13 +308,32 @@ export const setupMethods = {
     }
   },
 
+  isFortressFleet(E: number): boolean {
+    if (!this.m.isGaiden) return false;
+    const flag = this.combat.fleet(E).flagshipId;
+    if (!flag) return false;
+    const slotRef = this.combat.ship(flag).slotRef;
+    if (!slotRef) return false;
+    return isSeaFortressType(this.m.ship(shipSlotByRef(this.m, slotRef).ship).typeId);
+  },
+
   // 配置: 各方方向, 以方 1 舰队的位置为准换算成 5 × 5 的格
   place(): void {
     const m = this.m, B1 = fleetByRef(m, this.combat.fleet(2).fleetRef), x0 = B1.x, y0 = B1.y;
-    for (let k = 0; k < 4; k++) {
+    const fortressDefender = this.isFortressFleet(2);
+    const order = fortressDefender ? [1, 0, 2, 3] : [0, 1, 2, 3];
+    for (const k of order) {
       const E = k + 1;
       if (!this.combat.fleet(E).fleetRef) continue;
       this.sideDir(E);
+      if (fortressDefender && E === 2) {
+        this.placeSide(E, 26, 24);
+        continue;
+      }
+      if (fortressDefender && E === 1) {
+        this.placeSide(E, 26, 30);
+        continue;
+      }
       const F = fleetByRef(m, this.combat.fleet(E).fleetRef);
       let gx = F.x - x0 + 2; const cy = F.y - y0 + 2;
       if (gx < 0) gx = 0;
@@ -342,8 +361,20 @@ export const setupMethods = {
     const flagSlot = shipSlotByRef(this.m, this.combat.ship(ship).slotRef);
     const isFortress = Boolean(this.m.isGaiden && flagSlot && isSeaFortressType(this.m.ship(flagSlot.ship).typeId));
     if (isFortress) {
-      x = Math.max(4, Math.min(47, cx));
-      y = Math.max(4, Math.min(43, cy));
+      // 六角格邻接偏移仅在偶数列严格构成 1 格环形；同时清出周围航道及南侧主角出阵水域，避免大河陆地阻断炮台或卡住主角布阵
+      x = Math.max(4, Math.min(46, cx)) & ~1;
+      y = Math.max(4, Math.min(38, cy));
+      const heroY = y + 6;
+      for (let sy = Math.max(1, y - 4); sy <= Math.min(BATTLE_HEIGHT - 2, heroY + 5); sy++) {
+        for (let sx = Math.max(1, x - 5); sx <= Math.min(BATTLE_WIDTH - 2, x + 5); sx++) {
+          if (this.dist(x, y, sx, sy) > 3 && this.dist(x, heroY, sx, sy) > 4) continue;
+          const q = BATTLE_WIDTH * sy + sx;
+          if (!(this.combat.terrain[q] & (BattleCell.SIDE_A | BattleCell.SIDE_B))) {
+            this.combat.terrain[q] = 1;
+          }
+        }
+      }
+      this.coastTiles();
       const bit = BattleCell.SIDE_A << (this.side(ship) & 1);
       let partIdx = 0;
       for (; ship; ship = this.combat.ship(ship).nextShipId, partIdx++) {
@@ -351,9 +382,8 @@ export const setupMethods = {
         const sx = Math.max(1, Math.min(50, x + ox));
         const sy = Math.max(1, Math.min(46, y + oy));
         const q = BATTLE_WIDTH * sy + sx;
-        this.combat.terrain[q] &= BattleCell.TILE_MASK; // 确保要塞占用格为海面
         this.combat.ship(ship).cell = q;
-        this.combat.terrain[q] |= bit;
+        this.combat.terrain[q] = 1 | bit;
       }
       return;
     }

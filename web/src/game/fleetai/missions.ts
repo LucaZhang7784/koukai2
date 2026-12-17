@@ -152,7 +152,7 @@ export const missionsMethods = {
       if (this.isHeroDocked()) return this.sendFleetHome(fl);
       if (!this.sea.inRegion(fl.x, fl.y) && this.rnd(4) === 0) return this.sendFleetHome(fl);
     }
-    if (this.targetFleet(fl.target) && (m.person(fl.target).face & PersonFace.ACTIVE)) {
+    if ((this.targetFleet(fl.target) && (m.person(fl.target).face & PersonFace.ACTIVE)) || this.shouldHoldScenarioHeroTarget(fl)) {
       if (!this.sea.inRegion(fl.x, fl.y) && this.rnd(4)) return;
       this.followTarget(fl, false);
     } else {
@@ -236,7 +236,7 @@ export const missionsMethods = {
     }
     const gFl = this.targetFleet(fl.target);
     if (!gFl) {
-      this.sendFleetHome(fl);
+      if (!this.shouldHoldScenarioHeroTarget(fl)) this.sendFleetHome(fl);
       return GameConst.EMPTY_SLOT;
     }
     if (this.fixPirateChaseEnabled && gFl.ref === this.heroFleet && this.hasHeroEncounterCooldown(fl)) {
@@ -264,7 +264,7 @@ export const missionsMethods = {
     }
     const gFl = this.targetFleet(fl.target);
     if (!gFl) {
-      this.sendFleetHome(fl);
+      if (!this.shouldHoldScenarioHeroTarget(fl)) this.sendFleetHome(fl);
       return GameConst.EMPTY_SLOT;
     }
     if (this.fixPirateChaseEnabled && gFl.ref === this.heroFleet && this.hasHeroEncounterCooldown(fl)) {

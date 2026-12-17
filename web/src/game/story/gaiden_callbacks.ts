@@ -7,8 +7,8 @@ import type { WorldModel } from "../../model/schema_views.ts";
 
 export const GAIDEN_PIRATE_THRESHOLDS = [30,80,200,0] as const;
 export function settleGaidenPirateTribute(m:WorldModel,previousTotal:number):{paid:number;total:number;rank:number;remaining:number}{
-  const hd=m.heroData(m.globals.hero),ext=m.gaidenExt;
-  const units10k=Math.trunc(m.globals.money/10000),prevTotal=Math.max(previousTotal,ext?.tributeTotal??0);
+  const hd=m.heroData(m.globals.hero);
+  const units10k=Math.trunc(m.globals.money/10000),prevTotal=previousTotal;
   if(units10k<2){
     const rank=hd.rank,target=GAIDEN_PIRATE_THRESHOLDS[rank]??0;
     return {paid:0,total:prevTotal,rank,remaining:rank<3?Math.max(0,target-prevTotal):0};
@@ -16,7 +16,6 @@ export function settleGaidenPirateTribute(m:WorldModel,previousTotal:number):{pa
   const paid=Math.trunc(units10k/2),total=prevTotal+paid;
   const rank=total>=200?3:total>=80?2:total>=30?1:0;
   hd.rank=rank;
-  if(ext){ext.tributeTotal=total;ext.pirateRank=rank;}
   return {paid,total,rank,remaining:rank<3?Math.max(0,(GAIDEN_PIRATE_THRESHOLDS[rank]??0)-total):0};
 }
 

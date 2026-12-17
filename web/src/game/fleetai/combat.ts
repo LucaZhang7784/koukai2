@@ -13,7 +13,11 @@ export const combatMethods = {
     const t = time ?? this.c.rt!.time;
     const m = this.m;
     const gFl = this.targetFleet(target);
-    if (!gFl || gFl.id === fl.id) return this.sendFleetHome(fl);
+    if (!gFl) {
+      if (!this.shouldHoldScenarioHeroTarget(fl)) this.sendFleetHome(fl);
+      return;
+    }
+    if (gFl.id === fl.id) return this.sendFleetHome(fl);
     const pd = m.person(target);
     let a = Math.trunc(fl.strength / 10);
     const b = Math.trunc(gFl.strength / 10);

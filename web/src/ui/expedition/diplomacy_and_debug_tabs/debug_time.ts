@@ -1,6 +1,7 @@
 // ui/expedition/diplomacy_and_debug_tabs/debug_time.ts — 调试页：世界与时间 / 探索
 import { OptionFlag, DailyFlag } from "../../../model/flags.ts";
 import { clearExploreMap, getSeaEnv, isWorldCellExplored, revealEntireWorldMap } from "../../../model/world_helpers.ts";
+import { readStoryValue, writeStoryValue } from "../../../model/story/progress.ts";
 import { DIR_LABELS, PIRATE_RANK_NAMES, WEATHER_NAMES, formatGameClock, makeChipRow, makeNumEditor, syncGameVisuals } from "../shared.ts";
 import { type DebugSubTab, tabState, makeSectionCard, makeSelectField, makeBadge, makeCheckbox, makeBtn, makeSummaryBox } from "./widgets.ts";
 import { renderNpcFleetsSub, renderReadonlyDebugSub } from "./debug_fleets.ts";
@@ -167,13 +168,13 @@ function renderTimeExploreSub(root: HTMLElement, ctx: any, m: any, refresh: () =
   optBody.appendChild(optRow);
   root.appendChild(optCard);
 
-  // 外传专有状态
-  if (m.isGaiden) {
-    const ext = m.gaidenExt;
-    const { card: gCard, body: gBody } = makeSectionCard("外传专有状态 (Gaiden)");
+  // 萨尔瓦多海盗等级与累计上缴金块（直接读写原版 heroData.rank 与 salvador.tributeTotal）
+  if (m.isGaiden && m.globals.hero === 1) {
+    const hd = m.heroData(1);
+    const { card: gCard, body: gBody } = makeSectionCard("萨尔瓦多海盗状态 (Gaiden)");
     const pirateRankOpts: Array<[number, string]> = PIRATE_RANK_NAMES.map((n, i) => [i, `${i}: ${n}`]);
-    const rankRow = makeSelectField("海盗爵位", pirateRankOpts, ext.pirateRank, v => {
-      ext.pirateRank = v;
+    const rankRow = makeSelectField("海盗爵位", pirateRankOpts, hd.rank, v => {
+      hd.rank = v;
       syncGameVisuals(ctx, `已更新海盗爵位为 ${PIRATE_RANK_NAMES[v] ?? v}`);
       refresh();
     });
@@ -181,27 +182,13 @@ function renderTimeExploreSub(root: HTMLElement, ctx: any, m: any, refresh: () =
     gFields.className = "uw2-exp-fields";
     gFields.append(
       rankRow,
-      makeNumEditor("沃尔夫火药事件标记", ext.wolfGunpowderFlag, 0, 255, v => {
-        ext.wolfGunpowderFlag = v;
-        syncGameVisuals(ctx, "已更新沃尔夫火药事件标记");
-        refresh();
-      }),
-      makeNumEditor("累计上缴金块", ext.tributeTotal, 0, 0x7fffffff, v => {
-        ext.tributeTotal = v;
+      makeNumEditor("累计上缴金块", Number(readStoryValue(m.runtime.story.hero, "salvador.tributeTotal") ?? 0), 0, 0x7fffffff, v => {
+        writeStoryValue(m.runtime.story.hero, "salvador.tributeTotal", v);
         syncGameVisuals(ctx, "已更新累计上缴金块");
         refresh();
       }),
     );
-    const gChecks = document.createElement("div");
-    gChecks.className = "uw2-chip-row";
-    gChecks.append(
-      makeCheckbox("外传结局待触发标记", ext.endingReadyFlag !== 0, on => {
-        ext.endingReadyFlag = on ? 1 : 0;
-        syncGameVisuals(ctx, "已更新外传结局待触发标记");
-        refresh();
-      }),
-    );
-    gBody.append(gFields, gChecks);
+    gBody.append(gFields);
     root.appendChild(gCard);
   }
 

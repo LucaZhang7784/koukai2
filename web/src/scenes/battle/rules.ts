@@ -153,9 +153,11 @@ export const rulesMethods = {
         if (!(r & 1)) this.gainExp(m.person(M.captain).ref, Math.trunc(totalDurability / 5));
       }
     }
-    await this.result(other);
-    if (this.c.palette!.ending) return;                                 // 主角战败
-    await this.repute();
+    if (!this.seaFortressMode || r === 5 || r === 7) {
+      await this.result(other);
+      if (this.c.palette!.ending || this.seaFortressMode) return;        // 主角战败
+      await this.repute();
+    }
     const f = m.person(other).fleet;
     for (let k = 0; k < 4; k++) {
       const E = k + 1, B = this.combat.fleet(E).flagshipId;
@@ -168,6 +170,7 @@ export const rulesMethods = {
       if ((S.flags & ShipSlotFlag.STATE_MASK) === ShipSlotFlag.ACTIVE && (personByRef(m, this.combat.ship(B).captainRef).face & PersonFace.ACTIVE) && S.crew && S.durability && (this.endReason !== 6 || Boolean(this.combat.ship(B).affiliation & Affiliation.PLAYER_SIDE))) continue;
       this.dissolve(F.admiral!);
     }
+    if (this.seaFortressMode) return;
     if (this.c.prefs?.fixPirateChase && f < 70 && (r === 1 || r === 2 || r === 3 || r === 9)) {
       const enemyFl = fleetByRef(m, m.fleet(f).ref);
       if ((enemyFl.flags & FleetFlag.AT_SEA) && !(enemyFl.flags & FleetFlag.SCENARIO)) {

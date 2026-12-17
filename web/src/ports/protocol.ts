@@ -173,10 +173,6 @@ export interface IGameUIWorkbenches {
   runFortune?: WorkbenchHandler<Buildings, void>;
   runItemShop?: WorkbenchHandler<ItemShop, void>;
   runHouse?: WorkbenchHandler<House, void>;
-  runGaidenSpecialHouse?: (
-    target: House,
-    kind: "pirate_hq" | "miranda_home" | "wolf_lab" | "generic",
-  ) => Promise<void>;
   runMarket?: WorkbenchHandler<Market, void>;
   runPalace?: WorkbenchHandler<Palace, void>;
   runShipyard?: WorkbenchHandler<Buildings, void>;

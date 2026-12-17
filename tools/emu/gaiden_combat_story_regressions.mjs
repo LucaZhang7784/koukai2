@@ -9,10 +9,12 @@ const bundle = buildSync({
   stdin: {
     contents: `
       export { GameState } from "./web/src/model/state.ts";
-      export { StorySession, ENV_HERO } from "./web/src/game/story/session.ts";
+      export { StorySession, ENV_HERO, ENV_COMMON } from "./web/src/game/story/session.ts";
       export { Duel, duelFromStory, duelFromGaidenIntro, isGaidenIntroDuelWin } from "./web/src/scenes/duel.ts";
       export { NavalBattle, launchSeaFortressBattle } from "./web/src/scenes/battle.ts";
-      export { GAIDEN_FORTRESS_BATTLE_UNAVAILABLE } from "./web/src/domain/gaiden_fortress.ts";
+      export { GAIDEN_FORTRESS_BATTLE_UNAVAILABLE, prepareSeaFortressEnemyFleet } from "./web/src/domain/gaiden_fortress.ts";
+      export { BattleCell, BATTLE_WIDTH } from "./web/src/model/battle_state.ts";
+      export { SEA_BUF_SIZE } from "./web/src/data/sea_map.ts";
       export { writeStoryFlag, writeStoryValue, readStoryValue } from "./web/src/model/story/progress.ts";
       export { FleetAI } from "./web/src/game/fleetai.ts";
       export { FleetFlag, ShipSlotFlag, GameConst } from "./web/src/model/flags.ts";
@@ -30,13 +32,15 @@ const bundle = buildSync({
 
 const {
   GameState,
-  StorySession, ENV_HERO, Duel, duelFromStory, duelFromGaidenIntro, isGaidenIntroDuelWin, NavalBattle, launchSeaFortressBattle,
-  GAIDEN_FORTRESS_BATTLE_UNAVAILABLE: unavailable,
+  StorySession, ENV_HERO, ENV_COMMON, Duel, duelFromStory, duelFromGaidenIntro, isGaidenIntroDuelWin, NavalBattle, launchSeaFortressBattle,
+  GAIDEN_FORTRESS_BATTLE_UNAVAILABLE: unavailable, prepareSeaFortressEnemyFleet, BattleCell, BATTLE_WIDTH, SEA_BUF_SIZE,
   writeStoryFlag, writeStoryValue, readStoryValue, FleetAI, FleetFlag, ShipSlotFlag, GameConst, cannonGunnery, cannonItems,
 } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
 
 const json = name => readAssetJson(new URL("../../web/assets/" + name, import.meta.url));
 const world = readWorldSeed("gaiden/data/world_salvador.json");
+const story0 = json("gaiden/scenario/story0.json");
+const story1 = json("gaiden/scenario/story1.json");
 const story2 = json("gaiden/scenario/story2.json");
 const portAssets = { worldmap: new Uint8Array(0) };
 
@@ -93,7 +97,7 @@ function fixture(chapter, section, port) {
       primitives: { getBuildingArtUrl: no },
     },
     portAssets, storyHost: host,
-    storyData: { gaidenStory: { 2: story2 } },
+    storyData: { gaidenStory: { 0: story0, 1: story1, 2: story2 } },
   };
   const scenario = new StorySession(ctx);
   return { ctx, m, g, log, scenario,
@@ -356,6 +360,189 @@ try {
     assert.equal(h.log.text.some(line => line.includes("还没有提高")), false, "Algiers HQ must not claim no pirate fame gain");
     assert.ok(h.log.text.some(line => line.includes(`${expectedGain}点海盗声望`)), `Algiers HQ reports exact ${expectedGain} gain`);
     console.log("OK   Issue #12-2: Salvador battle fame gain feeds salvador.battleContribution and York contest");
+  }
+
+  // 停港期间 FleetAI 不得将追击/跟随主角的 SCENARIO 剧情舰队遣返母港（本篇与外传共用）
+  {
+    const h = fixture(6, 1, 10);
+    const m = h.m;
+    const heroFl = m.fleet(m.heroPerson().fleet);
+    heroFl.flags = (heroFl.flags | FleetFlag.IN_PORT) & ~FleetFlag.AT_SEA;
+    heroFl.x = 290;
+    heroFl.y = 75;
+
+    const scenarioChase = m.fleet(60);
+    scenarioChase.admiral = 60;
+    scenarioChase.mission = 7;
+    scenarioChase.target = 1;
+    scenarioChase.x = 292;
+    scenarioChase.y = 76;
+    scenarioChase.flags = FleetFlag.AT_SEA | FleetFlag.SCENARIO;
+
+    const scenarioEscort = m.fleet(20);
+    scenarioEscort.admiral = 2;
+    scenarioEscort.mission = 10;
+    scenarioEscort.target = 1;
+    scenarioEscort.x = 295;
+    scenarioEscort.y = 77;
+    scenarioEscort.flags = FleetFlag.AT_SEA | FleetFlag.SCENARIO;
+
+    const normalPirate = m.fleet(61);
+    normalPirate.admiral = 61;
+    normalPirate.mission = 5;
+    normalPirate.target = 1;
+    normalPirate.x = 292;
+    normalPirate.y = 76;
+    normalPirate.flags = FleetFlag.AT_SEA;
+
+    const seaStub = {
+      c: { ...h.ctx, prefs: { fixPirateChase: true }, sys: { rng: { random: () => 0 } } },
+      st: m.st,
+      fleet: heroFl.ref,
+      inRegion: () => true,
+      route: () => false,
+      land: () => false,
+    };
+    const ai = new FleetAI(seaStub);
+
+    ai.retarget(scenarioChase);
+    ai.retarget(scenarioEscort);
+    ai.followTarget(scenarioChase, true);
+    assert.equal(ai.cellTarget(scenarioChase), GameConst.EMPTY_SLOT);
+    assert.equal(ai.contact(scenarioChase), GameConst.EMPTY_SLOT);
+    await ai.fight(1, scenarioChase, 24);
+    assert.equal(scenarioChase.mission, 7, "SCENARIO chasing fleet keeps mission 7 while hero is docked");
+    assert.equal(scenarioChase.target, 1);
+    assert.equal(scenarioChase.destX, 290);
+    assert.equal(scenarioChase.destY, 75);
+    assert.equal(scenarioEscort.mission, 10, "SCENARIO escort fleet keeps mission 10 while hero is docked");
+    assert.equal(scenarioEscort.target, 1);
+
+    // 非剧情追击海盗仍应在主角停港时回母港
+    ai.retarget(normalPirate);
+    assert.equal(normalPirate.mission, 0, "non-SCENARIO pirate returns home when hero is docked");
+    console.log("OK   FleetAI keeps SCENARIO pursuit/escort fleets active while hero is docked");
+  }
+
+  // 洋上要塞最终战：同步坐标到主角海域、清出可航海域且不重叠、跳过 StorySession 重入与战前交涉、禁止掳获要塞部件
+  {
+    NavalBattle.prototype.run = realBattle;
+    const realMainLoop = NavalBattle.prototype.mainLoop;
+    const realParley = NavalBattle.prototype.parley;
+    let parleyCalls = 0;
+    let enterSeaCalls = 0;
+    try {
+      const h = fixture(20, 5, null);
+      const m = h.m;
+      // 故意同时挂载行会剿灭海盗委托 (commonChap=4, p=161/162, b=255)，验证不会重入 StorySession 破坏 h_173
+      h.g.commonChap = 4;
+      h.g.commonSec = 0;
+      const heroFl = m.fleet(10);
+      heroFl.x = 1970;
+      heroFl.y = 680;
+      heroFl.flags = FleetFlag.AT_SEA;
+      const heroSlot = heroFl.shipSlot(0);
+      heroSlot.flags = ShipSlotFlag.ACTIVE | 8;
+      heroSlot.durability = 100;
+      heroSlot.maxDurability = 100;
+      heroSlot.crew = 100;
+      heroSlot.guns = 50;
+      m.crewSlot(0).captain = 1;
+      m.crewSlot(0).ammo = 100;
+
+      const seaBuf = new Uint8Array(SEA_BUF_SIZE).fill(0x50); // 全陆地缓冲，验证要塞周围仍能清出可航海域
+      const seaMock = {
+        c: h.ctx,
+        st: m.st,
+        P: portAssets,
+        fleet: heroFl.ref,
+        bufOriginX: 1970 % 720 - 10,
+        bufOriginY: 680 % 1080 - 10,
+        seaBuf,
+        nations: ["葡萄牙","西班牙","奥斯曼帝国","英国","义大利","荷兰","海盗"],
+        nearAdmirals: () => [],
+        enterSea: async () => { enterSeaCalls++; },
+        b: { beginWideTalk: no, endWideTalk: no, closeTalk: asyncNo, removeShip: no },
+        ai: { strength: no, goPort: no },
+      };
+      h.ctx.events = h.scenario;
+      h.ctx.seaScene = seaMock;
+      h.ctx.launchSeaFortressBattle = runner => launchSeaFortressBattle(runner);
+      h.ctx.scr = { clear: no };
+      h.ctx.bgm = { playSong: no };
+      let rngSeq = 0;
+      h.ctx.sys = { rng: { random: n => (n > 0 ? (rngSeq = (rngSeq + 3) % n) : 0) } };
+      h.ctx.palette = { ending: 0, fadeBlack: asyncNo, fadeTo: asyncNo, table: () => null };
+      h.ctx.ui = {
+        stage: {
+          pushStage: no, clearStage: no, hideDuelHud: no, clearOverlays: no,
+          preloadBattleAssets: asyncNo, prepareBattleStage: no, activateBattleStage: no, deactivateBattleStage: no,
+        },
+        primitives: { setDialog: no, endTalk: no, getBuildingArtUrl: no, showStoryCard: asyncNo },
+      };
+
+      NavalBattle.prototype.parley = async function () { parleyCalls++; return 0; };
+      NavalBattle.prototype.mainLoop = async function () {
+        // 验证坐标已同步、要塞在偶数列、周围已清出海面且与主角舰船无重叠
+        assert.equal(m.fleet(60).x, 1970);
+        assert.equal(m.fleet(60).y, 680);
+        const coreCell = this.combat.ship(this.combat.fleet(2).flagshipId).cell;
+        const [fx, fy] = [coreCell % BATTLE_WIDTH, Math.trunc(coreCell / BATTLE_WIDTH)];
+        assert.equal(fx % 2, 0, "fortress core column must be even for tight 1-hex ring");
+        const fortCells = new Set();
+        for (let B = this.combat.fleet(2).flagshipId; B; B = this.combat.ship(B).nextShipId) {
+          const cIdx = this.combat.ship(B).cell;
+          fortCells.add(cIdx);
+          assert.equal(this.combat.terrain[cIdx] & BattleCell.TILE_MASK, 1, "fortress cell uses pure sea tile 1");
+          assert.equal(this.combat.terrain[cIdx] & BattleCell.BLOCKED, 0, "fortress cell is not blocked land");
+        }
+        assert.equal(fortCells.size, 7, "all 7 Sea Fortress parts occupy distinct cells");
+        for (let B = this.combat.fleet(1).flagshipId; B; B = this.combat.ship(B).nextShipId) {
+          assert.equal(fortCells.has(this.combat.ship(B).cell), false, "hero ship must not overlap fortress");
+        }
+        // 验证不可掳获洋上要塞核心
+        assert.equal(await this.captureShip(this.combat.ship(this.combat.fleet(2).flagshipId).slotRef, 1, { skipPrompt: true }), false);
+        this.endReason = 4; // 击沉核心获胜
+      };
+
+      await h.trigger(0xa0, 2);
+      assert.equal(parleyCalls, 0, "Sea Fortress battle skips generic pirate parley");
+      assert.equal(enterSeaCalls, 0, "Sea Fortress battle transitions straight into ending without flashing sea");
+      assert.equal(h.scenario.runner.env, ENV_HERO, "StoryRunner env not corrupted by re-entrant battle hooks");
+      assert.deepEqual([h.g.heroChap, h.g.heroSec], [20, 5], "heroChap/heroSec preserved");
+      assert.equal(h.scenario.runner.readNumber("local.salvadorFortressBattleOutcome"), 0);
+      assert.deepEqual(h.log.endings, [2], "victory launches Salvador ending 2");
+      console.log("OK   Sea Fortress full engagement: synced coords, open sea ring, no re-entrancy, no capture, clean ending");
+    } finally {
+      NavalBattle.prototype.mainLoop = realMainLoop;
+      NavalBattle.prototype.parley = realParley;
+    }
+  }
+
+  // 外传威尼斯银行讨债 (story0 ch5 s0/s1) 必须输出债务人姓名而非纯数字索引；米兰达第 1 章无日文漏翻
+  {
+    const h = fixture(0, 0, 13);
+    const m = h.m;
+    h.g.commonChap = 5;
+    h.g.commonSec = 0;
+    const debtorId = 25;
+    const debtor = m.person(debtorId);
+    const expectedName = `${debtor.givenName}·${debtor.familyName}`;
+    assert.ok(expectedName.length > 2 && !/^\d+·\d+$/.test(expectedName));
+    // 让 choose_debtor 稳定挑中 debtorId（设为待追讨条件之外，直接测 s0/s1 文本展开与 s1 提醒）
+    writeStoryValue(m.runtime.story.common, "contractDestination", debtorId);
+    writeStoryValue(m.runtime.story.common, "contractSubject", 255);
+    writeStoryValue(m.runtime.story.common, "contractDeadline", 999999);
+    h.g.commonSec = 1;
+    h.log.text.length = 0;
+    assert.equal(await h.scenario.check(ENV_COMMON, 13, 8), 1);
+    await h.scenario.run(ENV_COMMON);
+    assert.ok(h.log.text.some(line => line.includes(`${expectedName}先生欠的钱`)), "story0 ch5 s1 renders debtor name");
+    assert.equal(h.log.text.some(line => /\d+·\d+先生/.test(line)), false, "must not print numeric gaidenNames indices");
+
+    const s1Raw = JSON.stringify(story1);
+    assert.equal(/[\u3040-\u309f\u30a0-\u30ff]/.test(s1Raw), false, "Gaiden story1 has zero Japanese kana remnants");
+    console.log("OK   Gaiden story0 ch5 debtor names & story1 kana cleanup verified");
   }
 } finally {
   Duel.prototype.body = realDuelBody;

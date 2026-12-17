@@ -1,6 +1,7 @@
 // ui/expedition_modal/hero.ts — 主角页
 import { GameConst, ShipSlotFlag, SkillFlag } from "../../model/flags.ts";
 import { fleetShipSlot, heroFleet } from "../../model/world_helpers.ts";
+import { readStoryValue, writeStoryValue } from "../../model/story/progress.ts";
 import { createSegGroup } from "../modal_base/modal.ts";
 import { getBankTotal, syncGameVisuals, setBankTotal, PIRATE_RANK_NAMES, RANK_NAMES, makeNumEditor, COUNTRY_NAMES, decText, STAT_LABELS, SKILL_ITEMS } from "./shared.ts";
 import { renderContents } from "./window.ts";
@@ -98,16 +99,14 @@ export function renderHeroTab(root: HTMLElement, ctx: any): void {
   rankSel.addEventListener("change", () => {
     const nextRank = Number(rankSel.value);
     hd.rank = nextRank;
-    if (isSalvador && m.gaidenExt) m.gaidenExt.pirateRank = nextRank;
     syncGameVisuals(ctx, `${isSalvador ? "海盗等级" : "爵位"}已改为 ${rankList[nextRank] ?? nextRank}`);
     renderContents();
   });
   rankRow.append(rankLbl, rankSel);
 
-  const tributeRow = isSalvador && m.gaidenExt
-    ? makeNumEditor("累计上缴金块", m.gaidenExt.tributeTotal ?? 0, 0, 9999, v => {
-        if (!m.gaidenExt) return;
-        m.gaidenExt.tributeTotal = v;
+  const tributeRow = isSalvador
+    ? makeNumEditor("累计上缴金块", Number(readStoryValue(m.runtime.story.hero, "salvador.tributeTotal") ?? 0), 0, 9999, v => {
+        writeStoryValue(m.runtime.story.hero, "salvador.tributeTotal", v);
         syncGameVisuals(ctx, `累计上缴金块已改为 ${v}`);
         renderContents();
       })

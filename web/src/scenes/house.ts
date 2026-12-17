@@ -41,22 +41,12 @@ export class House {
   async run(): Promise<unknown> {
     const m = this.m;
     const b = this.b;
-    if (m.isGaiden && (b.port === 4 || b.port === 8)) {
-      this.noble = m.noble(b.port === 4 ? 17 : 16);
-      return this.ui.workbenches.runGaidenSpecialHouse?.(this, b.port === 4 ? "pirate_hq" : "miranda_home");
-    }
     const maxNobles = m.isGaiden ? 22 : 20;
     for (let i = 0; i < maxNobles; i++) {
       const noble = m.noble(i);
       if (noble.port !== b.port) continue;
       this.noble = noble;
-      const t = noble.kind;
-      if (t > 3) {
-        if (m.isGaiden) {
-          return this.ui.workbenches.runGaidenSpecialHouse?.(this, b.port === 35 ? "wolf_lab" : "generic");
-        }
-        return;
-      }
+      if (noble.kind > 3) continue;
       return this.ui.workbenches.runHouse?.(this);
     }
     b.crewSpeaks();

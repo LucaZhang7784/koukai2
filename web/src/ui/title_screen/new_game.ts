@@ -259,6 +259,7 @@ export function runDomNewGameSelect(
       givenField.inp.value = curName.given;
       familyField.inp.value = curName.family;
       intro.textContent = cur.intro;
+      intro.style.display = cur.intro ? "" : "none";
       cur.stats.forEach((v, idx) => {
         const el = statEls[idx];
         if (!el) return;

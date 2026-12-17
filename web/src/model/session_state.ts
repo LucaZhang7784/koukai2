@@ -65,7 +65,7 @@ export interface WorldRuntime {
   seaEncounters: { x: number; y: number; eventId: number }[];
   seaEncounterIndex: number;
   journal: JournalRecord[];
-  gaiden: { personNameIndices: number[]; tributeTotal: number; pirateRank: number; wolfGunpowderFlag: number; endingReadyFlag: number };
+  gaiden: { personNameIndices: number[] };
 }
 
 export function createWorldRuntime(): WorldRuntime {
@@ -77,7 +77,7 @@ export function createWorldRuntime(): WorldRuntime {
     seaEncounters: Array.from({ length: 10 }, () => ({ x: 0, y: 0, eventId: 0 })),
     seaEncounterIndex: 0,
     journal: Array.from({ length: 48 }, () => ({ dateWord: 0, type: 0, arg4: 0, arg6: 0, arg8: 0, arg10: 0 })),
-    gaiden: { personNameIndices: Array(240).fill(0), tributeTotal: 0, pirateRank: 0, wolfGunpowderFlag: 0, endingReadyFlag: 0 },
+    gaiden: { personNameIndices: Array(240).fill(0) },
   };
 }
 

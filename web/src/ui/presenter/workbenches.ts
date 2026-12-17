@@ -32,7 +32,7 @@ import { runDomOfficeWorkbench } from "../buildings/office.ts";
 import { runDomGamble } from "../buildings/gamble.ts";
 import { runDomChurchWorkbench, runDomFortuneWorkbench, runDomInnWorkbench } from "../buildings/church_inn_fortune.ts";
 import { runDomItemShopWorkbench } from "../buildings/itemshop.ts";
-import { runDomGaidenSpecialHouse, runDomHouseWorkbench } from "../buildings/house.ts";
+import { runDomHouseWorkbench } from "../buildings/house.ts";
 import { runDomMarketWorkbench } from "../buildings/market.ts";
 import { runDomPalaceWorkbench } from "../buildings/palace.ts";
 import { runDomLeftoversModal, runDomShipyardWorkbench } from "../buildings/shipyard.ts";
@@ -55,7 +55,6 @@ export function createWorkbenches(ui: GameUI): IGameUIWorkbenches {
     runFortune: (b) => runDomFortuneWorkbench(b),
     runItemShop: (shop) => runDomItemShopWorkbench(shop),
     runHouse: (house) => runDomHouseWorkbench(house),
-    runGaidenSpecialHouse: (house, kind) => runDomGaidenSpecialHouse(house, kind),
     runMarket: (market) => runDomMarketWorkbench(market),
     runPalace: (palace) => runDomPalaceWorkbench(palace),
     runShipyard: (b) => runDomShipyardWorkbench(b),

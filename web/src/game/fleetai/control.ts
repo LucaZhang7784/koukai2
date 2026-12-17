@@ -222,6 +222,14 @@ export const controlMethods = {
     this.chaseFleet(GameConst.EMPTY_SLOT, target.id, fl);
   },
 
+  // 剧情舰队以主角为追击/跟随目标时，主角暂时停港不应解除追击任务
+  shouldHoldScenarioHeroTarget(fl: FleetView): boolean {
+    if (!(fl.flags & FleetFlag.SCENARIO) || fl.target !== this.hero) return false;
+    const hp = this.m.person(this.hero);
+    if (hp.fleet >= WorldConst.TOTAL_FLEETS) return false;
+    return this.m.fleet(hp.fleet).admiral === this.hero;
+  },
+
   // 追击对象必须仍是提督。解散后的人物可能已经在玩家船上任职。
   targetFleet(personId: number): FleetView | null {
     if (!Number.isInteger(personId) || personId < 0 || personId >= WorldConst.TOTAL_PERSONS) return null;
@@ -233,7 +241,7 @@ export const controlMethods = {
 
   // 对象人物的舰队位置 → 目的地 (+0c = 区域内 ? 0x6000 : 0x4000)
   followTarget(fl: FleetView, clear: boolean): void {
-    const gFl = this.targetFleet(fl.target);
+    const gFl = this.targetFleet(fl.target) ?? (this.shouldHoldScenarioHeroTarget(fl) ? this.m.fleet(this.m.person(this.hero).fleet) : null);
     if (!gFl) return this.sendFleetHome(fl);
     fl.destX = gFl.x;
     fl.destY = gFl.y;

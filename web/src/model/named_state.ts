@@ -34,6 +34,17 @@ export function copyNamedFields(target: unknown, source: unknown, path = "state"
   }
   if (target === null || typeof target !== "object" || source === null || typeof source !== "object") throw new Error("存档对象缺失：" + path);
   const dst = target as Record<string, unknown>, src = source as Record<string, unknown>;
+  if (path === "runtime.gaiden" || path === "state.runtime.gaiden") {
+    const retired = new Set(["tributeTotal", "pirateRank", "wolfGunpowderFlag", "endingReadyFlag"]);
+    for (const key of Object.keys(src)) {
+      if (!Object.hasOwn(dst, key) && !retired.has(key)) throw new Error("存档包含未知字段：" + path);
+    }
+    for (const key of Object.keys(dst)) {
+      if (!Object.hasOwn(src, key)) throw new Error("存档缺少字段：" + path + "." + key);
+      copyNamedFields(dst[key], src[key], path + "." + key);
+    }
+    return;
+  }
   if (Object.keys(src).length !== Object.keys(dst).length || Object.keys(src).some(key => !Object.hasOwn(dst, key))) throw new Error("存档包含未知字段：" + path);
   for (const key of Object.keys(dst)) {
     const value = dst[key], next = src[key];

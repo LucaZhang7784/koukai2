@@ -147,16 +147,8 @@ await test("Gaiden world has nobles[20..21], Sea Fortress ships[65..71] & shipTy
   // Sea Fortress ships 65..71
   assert.equal(st.model.ship(65).type, 25);
   assert.equal(st.model.ship(71).type, 31);
-  // Gaiden ext scalars & extra party crew slots 20..29
-  st.model.gaidenExt.tributeTotal = 1234567;
-  st.model.gaidenExt.pirateRank = 2;
-  st.model.gaidenExt.wolfGunpowderFlag = 1;
-  st.model.gaidenExt.endingReadyFlag = 1;
+  // Extra party crew slots 20..29
   st.model.setPartyCrew(25, 42);
-  assert.equal(st.model.gaidenExt.tributeTotal, 1234567);
-  assert.equal(st.model.gaidenExt.pirateRank, 2);
-  assert.equal(st.model.gaidenExt.wolfGunpowderFlag, 1);
-  assert.equal(st.model.gaidenExt.endingReadyFlag, 1);
   assert.equal(st.model.partyCrew(25), 42);
 });
 
@@ -168,10 +160,10 @@ await test("SaveStore dual-campaign roundtrip preserves Gaiden campaign & named 
     // Slot 0: UW2 save
     await store.saveNamed(0, newState(worldUw2).captureNamedState());
     assert.equal(store.loadNamed(0).campaign, "uw2");
-    // Slot 1: Gaiden Salvador save with mutated tribute & Sea Fortress state
+    // Slot 1: Gaiden Salvador save with mutated rank, story tribute & Sea Fortress state
     const st = newState(worldSalvador, "gaiden");
-    st.model.gaidenExt.tributeTotal = 850000;
-    st.model.gaidenExt.pirateRank = 2;
+    st.model.heroData(1).rank = 2;
+    st.model.runtime.story.hero.values["salvador.tributeTotal"] = 85;
     await store.saveNamed(1, st.captureNamedState());
     assert.equal(store.loadNamed(1).campaign, "gaiden");
     assert.equal(store.getSlot(1).summary.campaign, "gaiden");
@@ -179,9 +171,17 @@ await test("SaveStore dual-campaign roundtrip preserves Gaiden campaign & named 
     assert.equal(store.getSlot(1).summary.dateStr, "1525-04-08");
     const st2 = M.GameState.fromCurrentState(store.loadNamed(1));
     assert.deepEqual(st2.captureNamedState(),st.captureNamedState());
-    assert.equal(st2.model.gaidenExt.tributeTotal, 850000);
-    assert.equal(st2.model.gaidenExt.pirateRank, 2);
+    assert.equal(st2.model.heroData(1).rank, 2);
+    assert.equal(st2.model.runtime.story.hero.values["salvador.tributeTotal"], 85);
     assert.equal(st2.model.shipType(25).durability, 100);
+    // Legacy Gaiden saves carrying retired runtime.gaiden keys still load cleanly
+    const legacySnap = structuredClone(st.captureNamedState());
+    legacySnap.runtime.gaiden.tributeTotal = 40;
+    legacySnap.runtime.gaiden.pirateRank = 1;
+    legacySnap.runtime.gaiden.wolfGunpowderFlag = 1;
+    legacySnap.runtime.gaiden.endingReadyFlag = 0;
+    const stLegacy = M.GameState.fromCurrentState(legacySnap);
+    assert.deepEqual(Object.keys(stLegacy.captureNamedState().runtime.gaiden), ["personNameIndices"]);
   } finally { delete globalThis.uw2Storage; }
 });
 
@@ -461,7 +461,6 @@ await test("Phase 3: Salvador d9(2,0) Pirate Tribute + 32-bit var math (no 16-bi
   assert.equal(r1.rank, 1);
   assert.equal(r1.remaining, 40); // 80 - 40
   assert.equal(st.model.heroData(1).rank, 1);
-  assert.equal(st.model.gaidenExt.tributeTotal, 40);
   // Execute exact story2 ch4 s0 deduction sequence: v41 * 100 * 100 -> money_sub(41)
   runner.writeValue("salvador.tributePayment", runner.readNumber("salvador.tributePayment") * 100);
   runner.writeValue("salvador.tributePayment", runner.readNumber("salvador.tributePayment") * 100);

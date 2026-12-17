@@ -651,24 +651,9 @@ export class ItemView {
   set kindFlags(v: number) { this.data.kindFlags = v; }
 }
 
-/** 外传 (Gaiden) 扩展状态视图 */
-export class GaidenExtView {
-  readonly st: StateBuffer;
-  constructor(st: StateBuffer) { this.st = st; }
-  get tributeTotal(): number { return this.st.session.runtime.gaiden.tributeTotal; }
-  set tributeTotal(v: number) { this.st.session.runtime.gaiden.tributeTotal = v; }
-  get pirateRank(): number { return this.st.session.runtime.gaiden.pirateRank; }
-  set pirateRank(v: number) { this.st.session.runtime.gaiden.pirateRank = v; }
-  get wolfGunpowderFlag(): number { return this.st.session.runtime.gaiden.wolfGunpowderFlag; }
-  set wolfGunpowderFlag(v: number) { this.st.session.runtime.gaiden.wolfGunpowderFlag = v; }
-  get endingReadyFlag(): number { return this.st.session.runtime.gaiden.endingReadyFlag; }
-  set endingReadyFlag(v: number) { this.st.session.runtime.gaiden.endingReadyFlag = v; }
-}
-
 export class WorldModel {
   readonly st: StateBuffer;
   readonly globals: GlobalsView;
-  readonly gaidenExt: GaidenExtView;
   private _countries: CountryView[] = [];
   private _heroData: HeroDataView[] = [];
   private _persons: PersonView[] = [];
@@ -687,7 +672,6 @@ export class WorldModel {
   constructor(st: StateBuffer) {
     this.st = st;
     this.globals = new GlobalsView(st);
-    this.gaidenExt = new GaidenExtView(st);
   }
   clearViewCaches(): void {
     this._countries.length = 0;
