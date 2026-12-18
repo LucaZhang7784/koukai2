@@ -7,7 +7,7 @@ import { getSharedStageRenderer } from "../stage_gl.ts";
 import type { StageBuilding, StageSprite } from "../stage_gl/types.ts";
 import { TILE, nowMs, clamp, portModeFromTime, resolveGlTex, calcFadeFactor, evictUploadedGlImages, readyImg, drawSheetTileDirect, applyAtmosphereTint } from "./tiles.ts";
 import { portSmoothBox, stepGridTween, evalGridTween, lastPortIdBox, lastPortWBox, lastPortHBox, portWaitStartMsBox, drawFloatingHud, getWideStageCtx, wideStageCanvasBox } from "./stage.ts";
-import { P_MAP_W, PORT_NPC_HIDDEN } from "../../scenes/port/util.ts";
+import { P_MAP_W, PORT_NPC_HIDDEN, PORT_WALK_TICKS } from "../../scenes/port/util.ts";
 
 /** 16:9 全屏港口渲染器（60fps 平滑角色/NPC 移动与锁定居中镜头） */
 export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portScene: PortScene) {
@@ -31,7 +31,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   const dt = gapReset ? 16 : Math.min(50, Math.max(0, tNow - portSmoothBox.v!.lastMs));
 
   const speedScale = Math.max(0.25, portScene.c?.sys?.timeScale || 1);
-  const portWalkTicks = Math.round(8 / 1.5);
+  const portWalkTicks = PORT_WALK_TICKS;
   const stepDur = Math.max(18, (portWalkTicks * 16.75) / speedScale);
 
   const rawCam = Boolean(portScene._rawCutsceneCamera);

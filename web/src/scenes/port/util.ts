@@ -5,6 +5,7 @@ import { decodeWorldMapJson, type WindCurJson, type MonsterJson } from "../../da
 import type { GaidenExtraHouseDef, PortLayoutsJson } from "./types.ts";
 
 export const P_MAP_W = 96;
+export const PORT_WALK_TICKS = 10;
 
 export const P_VIEW = 24;
 /** 港口画面左上角能卷到的最远位置 */

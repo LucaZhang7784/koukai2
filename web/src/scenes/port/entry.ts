@@ -10,6 +10,7 @@ import { Commands } from "../commands.ts";
 import { PortMove } from "../portmove.ts";
 import { Key, MouseCode } from "../../platform/keys.ts";
 import { GameConst } from "../../model/flags.ts";
+import { PORT_WALK_TICKS } from "./util.ts";
 
 export const entryMethods = {
 
@@ -139,7 +140,7 @@ export const entryMethods = {
       dir = step.dir;
       if (this.port === null) return 0;
       if (this.timeAbort()) return 0;
-      sys.timer.set(Math.round(8 / 1.5));
+      sys.timer.set(PORT_WALK_TICKS);
       if (effKey && dir) {
         face = dir - 1;
         await this.move(dir - 1);
