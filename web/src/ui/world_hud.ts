@@ -107,7 +107,7 @@ function dispatchHudAction(action: any): void {
 }
 
 function isHudHotkeysBlocked(): boolean {
-  if (isWorldInputLocked()) return true;
+  if (isWorldInputLocked() || document.body?.dataset.uw2HudLocked === "1") return true;
   if (currentScene?.c?.scr?.wideDialog) return true;
   return false;
 }
@@ -250,7 +250,7 @@ function ensureHudRoot(): HTMLElement | null {
       const tgt = e.target as HTMLElement | null;
       const tag = tgt?.tagName;
       const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tgt?.isContentEditable || activeTag === "INPUT" || activeTag === "TEXTAREA") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tgt?.isContentEditable || activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT" || (document.activeElement as HTMLElement | null)?.isContentEditable) return;
 
       const atSea = hudRoot.classList.contains("at-sea");
       const curModel = currentScene?.m ?? currentScene?.c?.state?.model;
@@ -264,6 +264,10 @@ function ensureHudRoot(): HTMLElement | null {
       } else if (e.code === "KeyB" || e.code === "KeyI") action = "belongings";
       else if (e.code === "KeyC") action = "lord";
       else if (e.code === "Space" && atSea && !landed) action = "stopToggle";
+       else if (e.key === "Enter" && atSea && !document.querySelector(".uw2-modal-backdrop, .uw2-gaiden-video-overlay, .uw2-gaiden-intro-overlay, .uw2-gaiden-ending-overlay") && !tgt?.closest("button, [role=button], a") && !document.activeElement?.closest("button, [role=button], a")) {
+         const dockBtn = seaCtxEl?.querySelector<HTMLButtonElement>("button[data-uw2-action=dock]");
+         if (dockBtn && !dockBtn.disabled && seaCtxEl?.style.display !== "none") action = "dock";
+       }
 
       if (action === null) return;
       e.preventDefault();
@@ -821,7 +825,9 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
         const hasCtx = dockPid !== null || landInfo.landed || landInfo.count > 0;
         seaCtxEl.style.display = hasCtx ? "flex" : "none";
         if (dockPid !== null) {
-          seaCtxEl.append(mkSeaBtn(`靠港 · ${dockName}`, "dock", { cls: "is-context", title: `进入 ${dockName}` }));
+          const dockBtn = mkSeaBtn(`靠港 · ${dockName}`, "dock", { cls: "is-context", title: `进入 ${dockName} (Enter)` });
+           dockBtn.dataset.uw2Action = "dock";
+           seaCtxEl.append(dockBtn);
         }
         if (landInfo.landed || landInfo.count > 0) {
           const landLabel = landInfo.landed

@@ -99,7 +99,7 @@ out vec4 fragColor;
 
 ${GLSL_ENV_HELPERS}
 
-const vec3 SEA_TILE0_ALB = vec3(0.055, 0.23, 0.52);
+const vec3 SEA_TILE0_ALB = vec3(0.045, 0.30, 0.42);
 const vec3 SEA_VIEW_DIR = vec3(0.0, -0.2425356, 0.9701425);
 
 bool isHazardTile(uint tid) {
@@ -185,7 +185,7 @@ vec3 shadeOceanSurface(
   highp float absLat = abs(worldPx.y - 20480.0);
   float tropicMix = 1.0 - smoothstep(1800.0, 6400.0, absLat);
   float polarMix = smoothstep(10500.0, 16500.0, absLat);
-  vec3 pureOcean = mix(vec3(0.032, 0.17, 0.45), vec3(0.068, 0.28, 0.60), depthVar);
+  vec3 pureOcean = mix(vec3(0.035, 0.25, 0.38), vec3(0.075, 0.38, 0.48), depthVar);
   pureOcean = mix(pureOcean, vec3(0.050, 0.31, 0.57), tropicMix * 0.24);
   pureOcean = mix(pureOcean, vec3(0.035, 0.16, 0.36), polarMix * 0.28);
   pureOcean = mix(pureOcean, vec3(0.028, 0.11, 0.26), uStormMix * 0.72);
@@ -214,7 +214,7 @@ vec3 shadeOceanSurface(
     float shoreEnv = smoothstep(0.05, 0.22, isWater) * (1.0 - smoothstep(0.34, 0.76, isWater));
     surfFoam = smoothstep(0.32, 0.90, surfWave) * shoreEnv * 0.72;
     float shelfTint = smoothstep(0.04, 0.35, isWater) * (1.0 - smoothstep(0.35, 0.78, isWater));
-    vec3 shelfCol = mix(vec3(0.11, 0.46, 0.62), vec3(0.08, 0.58, 0.68), tropicMix);
+    vec3 shelfCol = mix(vec3(0.10, 0.50, 0.54), vec3(0.12, 0.60, 0.62), tropicMix);
     oceanAlbedo = mix(oceanAlbedo, shelfCol, shelfTint * 0.45);
   }
 
@@ -580,7 +580,7 @@ highp float hash21(highp vec2 p) {
 void evalProcHarborWater(highp vec2 tc, out vec3 alb, out vec3 nrm) {
   float d1 = sin(tc.x * 1.15 + cos(tc.y * 0.95) * 1.3) * 0.5 + 0.5;
   float d2 = cos(tc.x * 0.48 - tc.y * 0.62) * 0.5 + 0.5;
-  alb = mix(vec3(0.042, 0.195, 0.455), vec3(0.072, 0.275, 0.565), d1 * 0.55 + d2 * 0.45);
+  alb = mix(vec3(0.045, 0.30, 0.40), vec3(0.085, 0.42, 0.48), d1 * 0.55 + d2 * 0.45);
   nrm = vec3(0.5, 0.5, 1.0);
 }
 
@@ -753,21 +753,21 @@ void main() {
 
   if (uSimpleWater < 0.5 && isWater < 0.30) {
     if (specStr >= 0.135) {
-      vec2 slabSize = vec2(22.0, 14.0);
+      vec2 slabSize = vec2(56.0, 38.0);
       float rowId = floor(worldPx.y / slabSize.y);
       vec2 cellUv = vec2(mod(worldPx.x + mod(rowId, 2.0) * slabSize.x * 0.5, slabSize.x) / slabSize.x, mod(worldPx.y, slabSize.y) / slabSize.y);
       float colId = floor((worldPx.x + mod(rowId, 2.0) * slabSize.x * 0.5) / slabSize.x);
       float slabRnd = hash21(vec2(colId, rowId));
       float dEdge = min(min(cellUv.x, 1.0 - cellUv.x) * slabSize.x, min(cellUv.y, 1.0 - cellUv.y) * slabSize.y);
-      float mortar = 1.0 - smoothstep(0.6, 2.1, dEdge);
+      float mortar = 1.0 - smoothstep(0.6, 2.2, dEdge);
       vec2 bevelDir = vec2(
         cellUv.x < 0.12 ? -1.0 : (cellUv.x > 0.88 ? 1.0 : 0.0),
         cellUv.y < 0.16 ? 1.0 : (cellUv.y > 0.84 ? -1.0 : 0.0)
       );
-      N = normalize(N + vec3(bevelDir * (1.0 - mortar) * 0.12, 0.0));
-      vec2 sg = texture(uNoiseTex, worldPx * 0.008).rg;
-      vec3 stoneCol = albedo * mix(vec3(0.93, 0.92, 0.90), vec3(1.06, 1.04, 1.01), slabRnd) * (0.94 + 0.12 * (sg.r * 0.65 + sg.g * 0.35));
-      albedo = mix(albedo, mix(stoneCol, stoneCol * 0.62, mortar * 0.55), 0.82);
+      N = normalize(N + vec3(bevelDir * (1.0 - mortar) * 0.03, 0.0));
+      vec2 sg = texture(uNoiseTex, worldPx * 0.004).rg;
+      vec3 stoneCol = albedo * mix(vec3(0.97, 0.96, 0.95), vec3(1.03, 1.02, 1.00), slabRnd) * (0.97 + 0.06 * (sg.r * 0.65 + sg.g * 0.35));
+      albedo = mix(albedo, mix(stoneCol, stoneCol * 0.84, mortar * 0.14), 0.24);
     } else if (specStr < 0.065) {
       float isGreenLawn = smoothstep(0.015, 0.085, baseCol.g - baseCol.r * 0.96);
       if (isGreenLawn > 0.02) {
@@ -803,7 +803,7 @@ void main() {
     vec3 wN = uSimpleWater > 0.5 ? evalWaveNormalSimple(worldPx, uTimeSec) : evalWaveNormal(worldPx, uTimeSec);
     vec3 surfN = normalize(mix(N, wN, 0.92));
     float deepMask = smoothstep(0.45, 0.95, isWater);
-    vec3 oceanAlbedo = mix(albedo, vec3(0.032, 0.165, 0.42), deepMask * 0.62);
+    vec3 oceanAlbedo = mix(albedo, vec3(0.04, 0.28, 0.38), deepMask * 0.68);
     if (isWater < 0.86) {
       float wJitter = 0.0;
       if (uSimpleWater < 0.5) {
@@ -816,7 +816,7 @@ void main() {
       float shoreLine = max(0.0, 1.0 - dShore * dShore) * smoothstep(0.15, 0.90, sin(isWater * 38.0 - uTimeSec * 2.6 + wJitter * 3.2)) * 0.34;
       float surfFoam = max(smoothstep(0.38, 0.92, surfWave) * shoreEnv * 0.48, shoreLine);
       float shelfTint = smoothstep(0.04, 0.36, isWater) * (1.0 - smoothstep(0.38, 0.82, isWater));
-      oceanAlbedo = mix(oceanAlbedo, vec3(0.10, 0.44, 0.60), shelfTint * 0.52);
+      oceanAlbedo = mix(oceanAlbedo, vec3(0.11, 0.52, 0.54), shelfTint * 0.58);
       oceanAlbedo = mix(oceanAlbedo, vec3(0.84, 0.94, 0.98), surfFoam * (1.0 - uNightMix * 0.45));
     }
 

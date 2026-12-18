@@ -17,7 +17,7 @@
   gap: 12px;
   padding: 10px 14px;
   border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 28px rgba(4, 12, 24, 0.44), inset 0 1px 0 rgba(255, 246, 222, 0.48);
 }
 .uw2-hud-tl-wrap {
   position: absolute;
@@ -783,4 +783,112 @@ body[data-uw2-hud-locked="1"] .uw2-world-hud .uw2-hud-status-act:hover {
     top: calc(114px + var(--uw2-safe-top));
     width: min(calc(100vw - 32px), 380px);
   }
+}
+
+/* ==================== Remaster 深海蓝 + 哑光黄铜浮动世界 HUD ==================== */
+.uw2-world-hud .uw2-hud-card,
+.uw2-world-hud .uw2-hud-pm {
+  background: linear-gradient(180deg, rgba(16, 38, 61, 0.93) 0%, rgba(10, 27, 44, 0.94) 100%);
+  color: var(--uw2-parchment);
+  border: 1.5px solid rgba(201, 162, 85, 0.78);
+  box-shadow: 0 12px 30px rgba(4, 12, 24, 0.56), inset 0 1px 0 rgba(231, 200, 126, 0.22);
+}
+.uw2-world-hud .uw2-hud-tl-date,
+.uw2-world-hud .uw2-hud-port-region,
+.uw2-world-hud .uw2-hud-port-inv,
+.uw2-world-hud .uw2-hud-port-accent {
+  color: var(--uw2-gold-bright);
+}
+.uw2-world-hud .uw2-hud-tl-grid,
+.uw2-world-hud .uw2-hud-port-name,
+.uw2-world-hud .uw2-hud-port-row,
+.uw2-world-hud .uw2-hud-sup-head {
+  color: var(--uw2-parchment);
+}
+.uw2-world-hud:not(.at-sea) .uw2-hud-tl-grid b {
+  color: var(--uw2-gold-bright) !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-tl-grid b {
+  color: var(--uw2-gold-bright) !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-sea-env > div > div,
+.uw2-world-hud.at-sea .uw2-hud-pm > div > div:first-child > span:first-child {
+  color: var(--uw2-parchment) !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-sea-env b,
+.uw2-world-hud.at-sea .uw2-hud-pm > div > div:first-child > span:last-child {
+  color: var(--uw2-gold-bright) !important;
+}
+.uw2-world-hud .uw2-hud-lord-badge,
+.uw2-world-hud .uw2-hud-owner-pill {
+  background: rgba(201, 162, 85, 0.16);
+  border-color: rgba(201, 162, 85, 0.55);
+  color: var(--uw2-gold-bright);
+}
+.uw2-world-hud .uw2-hud-owner-pill.is-neutral {
+  background: rgba(120, 152, 188, 0.18);
+  border-color: rgba(154, 186, 222, 0.42);
+  color: #d6e4f2;
+}
+.uw2-world-hud .uw2-hud-owner-pill.is-alert {
+  background: rgba(196, 68, 68, 0.22);
+  border-color: rgba(232, 112, 112, 0.58);
+  color: #ffd4d4;
+}
+.uw2-world-hud .uw2-hud-sup-btn {
+  background: rgba(22, 48, 76, 0.88);
+  border-color: rgba(201, 162, 85, 0.55);
+  color: var(--uw2-gold-bright);
+}
+.uw2-world-hud .uw2-hud-sup-btn:hover {
+  background: rgba(201, 162, 85, 0.24);
+  border-color: var(--uw2-gold-bright);
+}
+.uw2-world-hud .uw2-pm-btn {
+  background: rgba(18, 42, 68, 0.85);
+  border-color: rgba(201, 162, 85, 0.42);
+  color: var(--uw2-parchment);
+}
+.uw2-world-hud .uw2-pm-ico {
+  color: var(--uw2-gold-bright);
+}
+.uw2-world-hud .uw2-pm-btn:hover:not(:disabled) {
+  background: rgba(201, 162, 85, 0.24);
+  border-color: var(--uw2-gold-bright);
+}
+.uw2-world-hud .uw2-pm-btn.absent {
+  background: rgba(12, 29, 46, 0.52);
+  border-color: rgba(201, 162, 85, 0.25);
+}
+.uw2-world-hud .uw2-btn.uw2-hud-icon-btn,
+.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn,
+.uw2-world-hud .uw2-btn.uw2-hud-seabtn {
+  background: linear-gradient(180deg, rgba(18, 43, 69, 0.94), rgba(10, 27, 44, 0.95));
+  color: var(--uw2-parchment);
+  border: 1.5px solid rgba(201, 162, 85, 0.78);
+  box-shadow: 0 8px 22px rgba(4, 12, 24, 0.48), inset 0 1px 0 rgba(231, 200, 126, 0.2);
+}
+.uw2-world-hud .uw2-btn.uw2-hud-icon-btn:hover:not(:disabled),
+.uw2-world-hud .uw2-btn.uw2-hud-seabtn:hover:not(:disabled),
+body:not([data-uw2-hud-locked="1"]):not([data-uw2-wide-prompt="open"]) .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:hover {
+  background: linear-gradient(180deg, rgba(31, 67, 102, 0.96), rgba(16, 39, 63, 0.96));
+  border-color: var(--uw2-gold-bright);
+  color: #fff6df;
+}
+.uw2-world-hud .uw2-btn.uw2-hud-seabtn.is-active,
+.uw2-world-hud .uw2-btn.uw2-hud-seabtn.is-context {
+  background: linear-gradient(180deg, rgba(41, 74, 103, 0.97), rgba(20, 47, 74, 0.97));
+  border-color: var(--uw2-gold-bright);
+  color: #fff6df;
+}
+.uw2-world-hud .uw2-btn.uw2-hud-seabtn.is-active:hover:not(:disabled),
+.uw2-world-hud .uw2-btn.uw2-hud-seabtn.is-context:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(53, 91, 126, 0.98), rgba(27, 61, 93, 0.98));
+}
+body[data-uw2-hud-locked="1"] .uw2-world-hud .uw2-btn.uw2-hud-seabtn.is-active,
+body[data-uw2-hud-locked="1"] .uw2-world-hud .uw2-btn.uw2-hud-seabtn.is-context {
+  background: linear-gradient(180deg, rgba(18, 43, 69, 0.94), rgba(10, 27, 44, 0.95));
+  border-color: rgba(201, 162, 85, 0.78);
+  color: var(--uw2-parchment);
+  box-shadow: none;
 }
