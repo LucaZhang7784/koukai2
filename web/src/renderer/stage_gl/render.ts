@@ -1,4 +1,5 @@
 // renderer/stage_gl/render.ts — StagePortRenderer: 1-Pass 前向渲染（地形 + 阴影 + 实体，桌面端可选 Bloom/DoF）
+import { ISO_ENABLED, ISO_Y_SCALE, sortIsoQueue } from "../../platform/iso.ts";
 import type { StagePortRenderer } from "../stage_gl.ts";
 import type { StageSprite, StageBuilding, StageRenderParams } from "./types.ts";
 import { getGraphicsQualityProfile } from "../../platform/graphics_quality.ts";
@@ -240,6 +241,8 @@ export const renderMethods = {
     }
 
     const bindEnvUniforms = (prog: WebGLProgram) => {
+      gl.uniform1f(this.uLoc(prog, "uIsoMode"), ISO_ENABLED ? 1.0 : 0.0);
+      gl.uniform1f(this.uLoc(prog, "uIsoYScale"), ISO_Y_SCALE);
       gl.uniform1f(this.uLoc(prog, "uNightMix"), nightMix);
       gl.uniform1f(this.uLoc(prog, "uDawnMix"), dawnMix);
       gl.uniform1f(this.uLoc(prog, "uDuskMix"), duskMix);
@@ -440,16 +443,15 @@ export const renderMethods = {
       }
 
       // 2c) 单遍按 sortY 交错绘制全部直立实体
-      type DrawItem =
-        | { sortY: number; kind: 0 | 1 | 3 | 4; b: StageBuilding }
-        | { sortY: number; kind: 5; s: StageSprite };
+      type DrawItem = ({ kind: 0 | 1 | 3 | 4; b: StageBuilding } | { kind: 5; s: StageSprite }) & Pick<StageBuilding, "sortY" | "xPx" | "yPx" | "w" | "h" | "isoX0" | "isoY0" | "isoX1" | "isoY1">;
       const queue: DrawItem[] = [];
-      for (const b of bldList) queue.push({ sortY: b.sortY, kind: 0, b });
-      if (hasArrows) for (const a of p.doorArrows!) queue.push({ sortY: a.sortY, kind: 1, b: a });
-      if (hasUprightProps) for (const pr of p.uprightProps!) queue.push({ sortY: pr.sortY, kind: 3, b: pr });
-      if (hasPortShips) for (const sh of p.portShips!) queue.push({ sortY: sh.sortY, kind: 4, b: sh });
-      for (const s of sortedSpr) queue.push({ sortY: s.sortY, kind: 5, s });
-      queue.sort((a, b) => a.sortY - b.sortY);
+      for (const b of bldList) queue.push({ ...b, kind: 0, b });
+      if (hasArrows) for (const a of p.doorArrows!) queue.push({ ...a, kind: 1, b: a });
+      if (hasUprightProps) for (const pr of p.uprightProps!) queue.push({ ...pr, kind: 3, b: pr });
+      if (hasPortShips) for (const sh of p.portShips!) queue.push({ ...sh, kind: 4, b: sh });
+      for (const s of sortedSpr) queue.push({ ...s, kind: 5, s });
+      if (ISO_ENABLED) queue.splice(0, queue.length, ...sortIsoQueue(queue));
+      else queue.sort((a, b) => a.sortY - b.sortY);
 
       gl.uniform1f(uShdModeL, 0.0);
       gl.uniform1f(uCutL, 0.04);

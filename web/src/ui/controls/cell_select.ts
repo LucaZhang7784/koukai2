@@ -1,3 +1,4 @@
+import { ISO_ENABLED, isoToLogical, logicalToIso } from "../../platform/iso.ts";
 // ui/controls/cell_select.ts — 宽屏画布点选与选格输入
 import type { CellPicker } from "../../ports/controls_api.ts";
 import { clientPosToView, createWidePromptBar } from "./list_num.ts";
@@ -262,7 +263,12 @@ export class CellSelect implements CellPicker {
       const y = (curRow - (cam.camY ?? 0)) * cam.tile;
       const size = cam.tile * 2;
       ctx.save();
-      drawWideTargetBox(ctx, x, y, size);
+      if (ISO_ENABLED) {
+        const corners = [[x, y], [x + size, y], [x + size, y + size], [x, y + size]];
+        ctx.beginPath();
+        corners.forEach(([px, py], i) => { const p = logicalToIso(px, py, cam.viewW, cam.viewH); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+        ctx.closePath(); ctx.strokeStyle = "#ffe094"; ctx.lineWidth = 2; ctx.stroke();
+      } else drawWideTargetBox(ctx, x, y, size);
       ctx.restore();
     };
 
@@ -273,8 +279,9 @@ export class CellSelect implements CellPicker {
     const promptEl = createWidePromptBar(promptText, () => setStatus("cancel"));
     const updateFromView = (vx: number, vy: number) => {
       if (vx < 0 || vy < 0) return;
-      const nc = Math.max(0, Math.min(maxCol, Math.round((cam.camX ?? 0) + vx / cam.tile - 1)));
-      const nr = Math.max(0, Math.min(maxRow, Math.round((cam.camY ?? 0) + vy / cam.tile - 1)));
+      const logical = ISO_ENABLED ? isoToLogical(vx, vy, cam.viewW, cam.viewH) : { x: vx, y: vy };
+      const nc = Math.max(0, Math.min(maxCol, Math.round((cam.camX ?? 0) + logical.x / cam.tile - 1)));
+      const nr = Math.max(0, Math.min(maxRow, Math.round((cam.camY ?? 0) + logical.y / cam.tile - 1)));
       if (nc !== curCol || nr !== curRow) { curCol = nc; curRow = nr; scr.dirty = true; }
     };
     const detachPicker = attachWideCanvasPicker(scr.canvas, scr, sys, updateFromView, setStatus);

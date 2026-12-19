@@ -1,3 +1,4 @@
+import { ISO_ENABLED, isoToLogical } from "../../platform/iso.ts";
 // scenes/sea/motion.ts — SeaScene: 舰队坐标、步进插值、连续物理与转向
 // 这组方法由 sea.ts 的 mixinMethods 挂到 SeaScene.prototype 上； 方法里的 this 即 SeaScene（ThisType）。
 import type { SeaScene } from "../sea.ts";
@@ -279,8 +280,9 @@ export const motionMethods = {
       cx = (dxw - cam.camX) * cam.tile + cam.tile;
       cy = (dyw - cam.camY) * cam.tile + cam.tile;
     }
-    const dx = vx - cx;
-    const dy = vy - cy;
+    const logical = ISO_ENABLED ? isoToLogical(vx, vy, scr.viewW || 1280, scr.viewH || 720) : { x: vx, y: vy };
+    const dx = logical.x - cx;
+    const dy = logical.y - cy;
     if (Math.hypot(dx, dy) < 32) return "stop";
     return normalizeAngle(Math.atan2(dx, -dy));
   },

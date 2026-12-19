@@ -9,6 +9,8 @@ void main() {
 }`;
 
 const GLSL_ENV_UNIFORMS = `
+uniform float uIsoMode;
+uniform float uIsoYScale;
 uniform float uNightMix;
 uniform float uDawnMix;
 uniform float uDuskMix;
@@ -35,6 +37,15 @@ vec3 calcSunDir() {
 `;
 
 const GLSL_ENV_HELPERS = `
+highp vec2 logicalScreenPx(highp vec2 screenPx, highp vec2 viewSize) {
+  if (uIsoMode < 0.5) return screenPx;
+  highp vec2 center = viewSize * 0.5;
+  highp vec2 d = screenPx - center;
+  highp float u = d.x / 0.7071067811865476;
+  highp float v = d.y / (0.7071067811865476 * uIsoYScale);
+  return center + vec2((u + v) * 0.5, (v - u) * 0.5);
+}
+
 const float TAU = 6.28318530718;
 const float INV_TAU = 0.15915494309;
 ${GLSL_SUN_DIR}
@@ -263,7 +274,7 @@ vec3 shadeOceanSurface(
 
   if (length(uHeroMoveDir) > 0.1) {
     vec2 heroPx = vec2(uHeroUv.x * uViewSize.x, (1.0 - uHeroUv.y) * uViewSize.y) + vec2(0.0, 6.0);
-    vec2 rel = screenPx - heroPx;
+    vec2 rel = logicalScreenPx(screenPx, uViewSize) - logicalScreenPx(heroPx, uViewSize);
     vec2 back = -normalize(uHeroMoveDir);
     vec2 side = vec2(-back.y, back.x);
     float b = dot(rel, back);
@@ -284,7 +295,7 @@ vec3 shadeOceanSurface(
     surfFoam = max(surfFoam, smoothstep(0.20, 0.48, wN.y - abs(wN.x) * 0.4) * uStormMix * deepMask * 0.52);
   }
   vec2 coastDir = normalize(vec2(-sunDir.x, sunDir.y));
-  highp vec2 coastTc = (screenPx + uCamPx) / uTilePx;
+  highp vec2 coastTc = (logicalScreenPx(screenPx, uViewSize) + uCamPx) / uTilePx;
     float baseLand = 1.0 - smoothstep(0.40, 0.58, sampleSeaWater(coastTc + coastDir * (6.0 / uTilePx)));
     float nearLand = 1.0 - smoothstep(0.35, 0.55, sampleSeaWater(coastTc + coastDir * (10.0 / uTilePx)));
   float midLand = 1.0 - smoothstep(0.35, 0.55, sampleSeaWater(coastTc + coastDir * (24.0 / uTilePx)));
@@ -349,8 +360,8 @@ vec4 finishSeaFrag(vec3 lit, vec3 albedo, float cloudVal, highp vec2 worldPx) {
 
 void main() {
   highp vec2 screenPx = vec2(vUV.x * uViewSize.x, (1.0 - vUV.y) * uViewSize.y);
-  highp vec2 tileCoord = (screenPx + uCamPx) / uTilePx;
-  highp vec2 worldPx = screenPx + uWorldOriginPx;
+  highp vec2 tileCoord = (logicalScreenPx(screenPx, uViewSize) + uCamPx) / uTilePx;
+  highp vec2 worldPx = logicalScreenPx(screenPx, uViewSize) + uWorldOriginPx;
   highp float mip = uSeaMip;
   highp vec2 padHalf = uSeaPadHalf;
 
@@ -584,7 +595,7 @@ void main() {
   }
 
   if (isWater > 0.04 && isWater < 0.50 && specStr < 0.88) {
-    highp vec2 coastTc = (screenPx + uCamPx) / uTilePx;
+    highp vec2 coastTc = (logicalScreenPx(screenPx, uViewSize) + uCamPx) / uTilePx;
     float coastStep = 6.0 / uTilePx;
     vec2 g = vec2(
       sampleSeaWater(coastTc + vec2(coastStep, 0.0)) - sampleSeaWater(coastTc - vec2(coastStep, 0.0)),
@@ -685,7 +696,7 @@ vec3 evalWaveNormalSimple(highp vec2 worldPx, highp float t) {
 
 void main() {
   highp vec2 screenPx = vec2(vUV.x * uViewSize.x, (1.0 - vUV.y) * uViewSize.y);
-  highp vec2 worldPx = screenPx + uCamPx;
+  highp vec2 worldPx = logicalScreenPx(screenPx, uViewSize) + uCamPx;
   highp vec2 tileCoord = worldPx / uTilePx;
 
   vec2 gp = tileCoord - 0.5;
@@ -1101,7 +1112,7 @@ void main() {
     }
 
     float depth = clamp((0.94 - vLocalUV.y) / 0.94, 0.0, 1.0);
-    highp vec2 wavePx = screenPx + uCamPx;
+    highp vec2 wavePx = logicalScreenPx(screenPx, uViewSize) + uCamPx;
     float wave = sin(wavePx.y * 0.36 + uTimeSec * 3.1 + wavePx.x * 0.032) * 0.62
                + sin(wavePx.y * 0.74 - uTimeSec * 4.2 - wavePx.x * 0.055) * 0.38;
     vec2 cellSize = uUvRect.zw - uUvRect.xy;

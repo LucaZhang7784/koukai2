@@ -2,6 +2,7 @@
 import { NAVIGATION_STEPS } from "../../data/sea_rules.ts";
 import { FleetFlag, GameConst, SeaFlag2, Weather, PortRegion, DiscoveryFlag, ShipFlag } from "../../model/flags.ts";
 import { WorldConst, fleetByRef, fleetShipSlot, getSeaEnv } from "../../model/world_helpers.ts";
+import { ISO_ENABLED, ISO_Y_SCALE, logicalToIso, isoToLogical } from "../../platform/iso.ts";
 import { VIEW_W, VIEW_H } from "../../platform/view.ts";
 import type { Screen } from "../screen.ts";
 import type { FleetView, WorldModel } from "../../model/schema_views.ts";
@@ -403,18 +404,20 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
     }
     const fx = wrapSignedDelta(pos.wx - baseWX, WORLD_W);
     const fy = pos.wy - baseWY;
-    if (fx < -2 || fx > viewCols + 1 || fy < -2 || fy > viewRows + 1) return;
+    if (!ISO_ENABLED && (fx < -2 || fx > viewCols + 1 || fy < -2 || fy > viewRows + 1)) return;
     const sx = fx * TILE - offPxXF;
     const sy = fy * TILE - offPxYF;
-    if (sx < -64 || sx > vw || sy < -64 || sy > vh) return;
+    const anchor = ISO_ENABLED ? logicalToIso(sx + TILE, sy + TILE * 2, vw, vh) : { x: sx + TILE, y: sy + TILE * 2 };
+    if (anchor.x < -128 || anchor.x > vw + 128 || anchor.y < -128 || anchor.y > vh + 128) return;
     let spriteOffset: number;
     if (isHero) {
       let i = 0;
       while (i < GameConst.FLEET_SHIPS && m.crewSlot(i).captain !== heroId) i++;
       const shipId = fleetShipSlot(fl, i).ship;
       spriteOffset = (m.ship(shipId).flags & ShipFlag.LARGE) << 8;
-      heroScreenX = sx + TILE;
-      heroScreenY = sy + TILE * 1.3;
+      const heroPoint = ISO_ENABLED ? logicalToIso(sx + TILE, sy + TILE * 1.3, vw, vh) : { x: sx + TILE, y: sy + TILE * 1.3 };
+      heroScreenX = heroPoint.x;
+      heroScreenY = heroPoint.y;
     } else {
       const shipId = fleetShipSlot(fl, 0).ship;
       spriteOffset = ((m.ship(shipId).flags & ShipFlag.LARGE) << 8) + 0x2000;
@@ -430,14 +433,20 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
     const idx = (spriteOffset - 0x4000) >> 9;
     const sw = Math.round(TILE * 2);
     const sh = Math.round(TILE * 2);
-    const dx = sx;
-    const dy = sy;
+    const dx = anchor.x - sw * 0.5;
+    const dy = anchor.y - sh;
     let wakeDir: [number, number] | undefined;
     if (!isHero && !paused && fl.dir < 8) {
       const ang = ((fl.dir & 7) * Math.PI) / 4;
-      wakeDir = [Math.sin(ang), -Math.cos(ang)];
+      const logicalDir = [Math.sin(ang), -Math.cos(ang)];
+      if (ISO_ENABLED) {
+        const dx = (logicalDir[0] - logicalDir[1]) * Math.SQRT1_2;
+        const dy = (logicalDir[0] + logicalDir[1]) * Math.SQRT1_2 * ISO_Y_SCALE;
+        const length = Math.hypot(dx, dy);
+        wakeDir = [dx / length, dy / length];
+      } else wakeDir = [logicalDir[0], logicalDir[1]];
     }
-    visibleSprites.push({ spriteIdx: idx, xPx: dx, yPx: dy, w: sw, h: sh, sortY: sy + TILE * 2, wakeDir });
+    visibleSprites.push({ spriteIdx: idx, xPx: dx, yPx: dy, w: sw, h: sh, sortY: anchor.y, wakeDir });
   };
 
   if (w === 0 || w === 2) {
@@ -471,9 +480,12 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
     const shipsAlbS = resolveGlTex(glLive, art, "sea_chAlb", art.sheetUrl?.("sea_ships"));
     const shipsNrmS = resolveGlTex(glLive, art, "sea_chNrm", art.sheetNormalUrl?.("sea_ships"));
     if (glLive && seaMeta && shipsMeta && albS.ready && nrmS.ready && matS.ready && shipsAlbS.ready && shipsNrmS.ready) {
-      const padW = viewCols + 4;
-      const padH = viewRows + 4;
-      const nextSeaBufKey = `${baseWX},${baseWY},${padW},${padH},${discSig}`;
+      const corners = ISO_ENABLED ? [[0, 0], [vw, 0], [0, vh], [vw, vh]].map(([x, y]) => isoToLogical(x, y, vw, vh)) : [{ x: 0, y: 0 }, { x: vw, y: vh }];
+      const padLeft = ISO_ENABLED ? Math.ceil(Math.max(0, -Math.min(...corners.map(p => p.x))) / TILE) + 2 : 2;
+      const padTop = ISO_ENABLED ? Math.ceil(Math.max(0, -Math.min(...corners.map(p => p.y))) / TILE) + 2 : 2;
+      const padW = Math.max(viewCols + 4, Math.ceil(Math.max(...corners.map(p => p.x)) / TILE) + padLeft + 3);
+      const padH = Math.max(viewRows + 4, Math.ceil(Math.max(...corners.map(p => p.y)) / TILE) + padTop + 3);
+      const nextSeaBufKey = `${baseWX},${baseWY},${padLeft},${padTop},${padW},${padH},${discSig}`;
       if (!seaBufCacheBox.v || seaBufCacheBox.v.length !== padW * padH) {
         seaBufCacheBox.v = new Uint8Array(padW * padH);
         seaBufKeyBox.v = "";
@@ -482,11 +494,11 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
       if (seaBufKeyBox.v !== nextSeaBufKey) {
         seaBuf.fill(0);
         for (let r = 0; r < padH; r++) {
-          const wy = baseWY - 2 + r;
+          const wy = baseWY - padTop + r;
           if (wy < 0 || wy >= SEA_WORLD_H) continue;
           const rowOff = r * padW;
           for (let c = 0; c < padW; c++) {
-            seaBuf[rowOff + c] = getGlobalSeaTile(seaScene, baseWX - 2 + c, wy);
+            seaBuf[rowOff + c] = getGlobalSeaTile(seaScene, baseWX - padLeft + c, wy);
           }
         }
         seaBufKeyBox.v = nextSeaBufKey;
@@ -518,10 +530,11 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
         for (let c = 1; c < padW - 1; c++) {
           const t = seaBuf[rowOff + c];
           if (isPortTile(t) && !isPortTile(seaBuf[rowOff + c - 1]) && !isPortTile(seaBuf[rowOff - padW + c])) {
-            const bx = (c - 2 + 1.0) * TILE - offPxXF;
-            const by = (r - 2 + 0.48) * TILE - offPxYF;
-            if (bx >= -48 && bx <= vw + 48 && by >= -48 && by <= vh + 48) {
-              portBeacons.push([bx, by]);
+            const bx = (c - padLeft + 1.0) * TILE - offPxXF;
+            const by = (r - padTop + 0.48) * TILE - offPxYF;
+            const beacon = ISO_ENABLED ? logicalToIso(bx, by, vw, vh) : { x: bx, y: by };
+            if (beacon.x >= -48 && beacon.x <= vw + 48 && beacon.y >= -48 && beacon.y <= vh + 48) {
+              portBeacons.push([beacon.x, beacon.y]);
             }
           }
         }
@@ -536,8 +549,8 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
         mapBytes: seaBuf,
         mapW: padW,
         mapH: padH,
-        camPxX: offPxXF + 2 * TILE,
-        camPxY: offPxYF + 2 * TILE,
+        camPxX: offPxXF + padLeft * TILE,
+        camPxY: offPxYF + padTop * TILE,
         tilePx: TILE,
         timeSec: tNow * 0.001,
         mode,
@@ -604,16 +617,29 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
   wctx.imageSmoothingEnabled = true;
   wctx.imageSmoothingQuality = "high";
 
-  for (let r = 0; r < viewRows; r++) {
+  const fallbackCorners = ISO_ENABLED ? [[0, 0], [vw, 0], [0, vh], [vw, vh]].map(([x, y]) => isoToLogical(x, y, vw, vh)) : [{ x: 0, y: 0 }, { x: vw, y: vh }];
+  const minR = Math.floor(Math.min(...fallbackCorners.map(p => p.y)) / TILE) - 1;
+  const maxR = Math.ceil(Math.max(...fallbackCorners.map(p => p.y)) / TILE) + 1;
+  const minC = Math.floor(Math.min(...fallbackCorners.map(p => p.x)) / TILE) - 1;
+  const maxC = Math.ceil(Math.max(...fallbackCorners.map(p => p.x)) / TILE) + 1;
+  wctx.save();
+  if (ISO_ENABLED) {
+    const a = Math.SQRT1_2;
+    wctx.translate(vw * 0.5, vh * 0.5);
+    wctx.transform(a, a * ISO_Y_SCALE, -a, a * ISO_Y_SCALE, 0, 0);
+    wctx.translate(-vw * 0.5, -vh * 0.5);
+  }
+  for (let r = minR; r <= maxR; r++) {
     const wy = baseWY + r;
     if (wy < 0 || wy >= SEA_WORLD_H) continue;
     const dy = r * TILE - offPxYInt;
-    for (let c = 0; c < viewCols; c++) {
+    for (let c = minC; c <= maxC; c++) {
       const t = getGlobalSeaTile(seaScene, baseWX + c, wy);
       drawSheetTileDirect(wctx, art, "seachip", t, c * TILE - offPxXInt, dy, TILE, TILE, scr, true);
     }
   }
 
+  wctx.restore();
   for (const sp of visibleSprites) {
     drawSheetTileDirect(wctx, art, "sea_ships", sp.spriteIdx, Math.round(sp.xPx), Math.round(sp.yPx), sp.w, sp.h, scr, false);
   }

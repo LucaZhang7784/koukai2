@@ -15,6 +15,7 @@ export interface StageSprite {
   w: number;
   h: number;
   sortY: number;
+  isoX0?: number; isoY0?: number; isoX1?: number; isoY1?: number;
   wakeDir?: [number, number];
 }
 
@@ -24,6 +25,7 @@ export interface StageBuilding {
   w: number;
   h: number;
   sortY: number;
+  isoX0?: number; isoY0?: number; isoX1?: number; isoY1?: number;
   uvRect: [number, number, number, number];
 }
 

@@ -1,5 +1,6 @@
 // renderer/world/port.ts — 港口宽屏渲染
 import { ItemFlag } from "../../model/flags.ts";
+import { ISO_ENABLED, ISO_Y_SCALE, logicalToIso, sortIsoQueue } from "../../platform/iso.ts";
 import { VIEW_W, VIEW_H } from "../../platform/view.ts";
 import type { Screen } from "../screen.ts";
 import type { PortScene } from "../../scenes/port.ts";
@@ -51,13 +52,19 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   // 以整像素对齐相机，消除平滑卷动时的图块 1px 接缝
   const camPxX = clamp(Math.round(camX * TILE), 0, Math.round(maxCamX * TILE));
   const camPxY = clamp(Math.round(camY * TILE), 0, Math.round(maxCamY * TILE));
-  const startCol = Math.max(0, Math.floor(camPxX / TILE));
-  const endCol = Math.min(P_MAP_W - 1, Math.floor((camPxX + vw - 1) / TILE));
-  const startRow = Math.max(0, Math.floor(camPxY / TILE));
-  const endRow = Math.min(P_MAP_W - 1, Math.floor((camPxY + vh - 1) / TILE));
+  const startCol = ISO_ENABLED ? 0 : Math.max(0, Math.floor(camPxX / TILE));
+  const endCol = ISO_ENABLED ? P_MAP_W - 1 : Math.min(P_MAP_W - 1, Math.floor((camPxX + vw - 1) / TILE));
+  const startRow = ISO_ENABLED ? 0 : Math.max(0, Math.floor(camPxY / TILE));
+  const endRow = ISO_ENABLED ? P_MAP_W - 1 : Math.min(P_MAP_W - 1, Math.floor((camPxY + vh - 1) / TILE));
+
+  const project = (x: number, y: number) => ISO_ENABLED ? logicalToIso(x, y, vw, vh) : { x, y };
+  const onScreen = (x: number, y: number, pad: number) => x >= -pad && x <= vw + pad && y >= -pad && y <= vh + pad;
+  const upright = (anchorX: number, anchorY: number, w: number, h: number) => {
+    const p = project(anchorX, anchorY);
+    return { xPx: p.x - w * 0.5, yPx: p.y - h, sortY: p.y, ...(ISO_ENABLED ? { isoX0: anchorX, isoY0: anchorY, isoX1: anchorX, isoY1: anchorY } : {}) };
+  };
 
   // 收集角色清单 (先计算平滑位置以便 WebGL2 与 2D 两条路径复用)
-  const SHADOW_CULL_PAD = 48;
   const visibleSprites: StageSprite[] = [];
   if (!portScene.night()) {
     for (let i = 0; i < 8; i++) {
@@ -71,11 +78,11 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const [nx, ny] = evalGridTween(nTw);
       const sx = Math.round(nx * TILE) - camPxX;
       const sy = Math.round(ny * TILE) - camPxY;
-      if (sx < -64 - SHADOW_CULL_PAD || sx > vw + SHADOW_CULL_PAD || sy < -64 - SHADOW_CULL_PAD || sy > vh + SHADOW_CULL_PAD) continue;
+      if (!onScreen(project(sx + TILE, sy + TILE * 2).x, project(sx + TILE, sy + TILE * 2).y, 128)) continue;
       const anim = i >= 4 ? (portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1)) : (((n.x + n.y) & 1) === 0 ? 1 : 0);
       const localIdx = i >= 4 ? (n.d + 12) * 2 + anim : ((i & 1) * 4 + n.d + 4) * 2 + anim;
       const globalIdx = 48 + Math.max(0, Math.min(23, localIdx - 8));
-      visibleSprites.push({ spriteIdx: globalIdx, xPx: sx, yPx: sy, w: TILE * 2, h: TILE * 2, sortY: sy + TILE * 2 });
+      visibleSprites.push({ spriteIdx: globalIdx, ...upright(sx + TILE, sy + TILE * 2, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
     }
   } else {
     portSmoothBox.v.npcs.fill(undefined);
@@ -98,14 +105,14 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   const hxPx = Math.round(visHeroX * TILE) - camPxX;
   const hyPx = Math.round(visHeroY * TILE) - camPxY;
   if (!portScene._hideHeroSprite) {
-    visibleSprites.push({ spriteIdx: heroSpriteIdx, xPx: hxPx, yPx: hyPx, w: TILE * 2, h: TILE * 2, sortY: hyPx + TILE * 2 });
+    visibleSprites.push({ spriteIdx: heroSpriteIdx, ...upright(hxPx + TILE, hyPx + TILE * 2, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
   }
   if (Array.isArray(portScene._extraCutsceneSprites)) {
     for (const ex of portScene._extraCutsceneSprites) {
       const exPx = Math.round(ex.wx * TILE) - camPxX;
       const eyPx = Math.round(ex.wy * TILE) - camPxY;
-      if (exPx < -64 - SHADOW_CULL_PAD || exPx > vw + SHADOW_CULL_PAD || eyPx < -64 - SHADOW_CULL_PAD || eyPx > vh + SHADOW_CULL_PAD) continue;
-      visibleSprites.push({ spriteIdx: ex.spriteIdx, xPx: exPx, yPx: eyPx, w: TILE * 2, h: TILE * 2, sortY: eyPx + TILE * 2 });
+      if (!onScreen(project(exPx + TILE, eyPx + TILE * 2).x, project(exPx + TILE, eyPx + TILE * 2).y, 128)) continue;
+      visibleSprites.push({ spriteIdx: ex.spriteIdx, ...upright(exPx + TILE, eyPx + TILE * 2, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
     }
   }
 
@@ -135,15 +142,25 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const by = b.y * TILE - camPxY;
       const bw = b.w * TILE;
       const bh = b.h * TILE;
-      if (bx + bw <= -SHADOW_CULL_PAD || bx >= vw + SHADOW_CULL_PAD || by + bh <= -SHADOW_CULL_PAD || by >= vh + SHADOW_CULL_PAD) continue;
-      visibleBuildings.push({
-        xPx: bx,
-        yPx: by,
-        w: bw,
-        h: bh,
-        sortY: by + bh,
-        uvRect: b.uvRect,
-      });
+      if (ISO_ENABLED) {
+        const left = project(bx, by + bh);
+        const right = project(bx + bw, by);
+        const bottom = project(bx + bw, by + bh);
+        const isoW = right.x - left.x;
+        const isoH = isoW * (bh / Math.max(1, bw));
+        const xPx = left.x;
+        const yPx = bottom.y - isoH;
+        if (xPx + isoW < -128 || xPx > vw + 128 || bottom.y < -128 || yPx > vh + 128) continue;
+        visibleBuildings.push({ xPx, yPx, sortY: project(bx + bw * 0.5, by + bh * 0.5).y, w: isoW, h: isoH, isoX0: bx, isoY0: by, isoX1: bx + bw, isoY1: by + bh, uvRect: b.uvRect });
+      } else {
+        if (!onScreen(project(bx + bw * 0.5, by + bh).x, project(bx + bw * 0.5, by + bh).y, Math.max(128, bw, bh))) continue;
+        visibleBuildings.push({
+          ...upright(bx + bw * 0.5, by + bh, bw, bh),
+          w: bw,
+          h: bh,
+          uvRect: b.uvRect,
+        });
+      }
     }
   }
 
@@ -158,18 +175,14 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
     for (const sh of portLayout.ships) {
       const sw = Math.round(sh.size * TILE);
       const shPx = sw;
-      const sx = Math.round(sh.x * TILE - sw * 0.5 - camPxX);
       const bob = Math.sin(tNow * 0.0022 + sh.x * 0.7 + sh.y * 0.5) * 1.4;
-      const sy = sh.y * TILE - shPx * 0.90 - camPxY + bob;
-      if (sx + sw <= -SHADOW_CULL_PAD || sx >= vw + SHADOW_CULL_PAD || sy + shPx <= -SHADOW_CULL_PAD || sy >= vh + SHADOW_CULL_PAD) continue;
+      if (!onScreen(project(sh.x * TILE - camPxX, sh.y * TILE - camPxY).x, project(sh.x * TILE - camPxX, sh.y * TILE - camPxY).y, Math.max(128, sw))) continue;
       const col = sh.spriteIdx % scols;
       const row = Math.floor(sh.spriteIdx / scols);
       visiblePortShips.push({
-        xPx: sx,
-        yPx: sy,
+        ...(ISO_ENABLED ? upright(sh.x * TILE - camPxX, sh.y * TILE - camPxY + bob, sw, shPx) : { xPx: Math.round(sh.x * TILE - sw * 0.5 - camPxX), yPx: sh.y * TILE - shPx * 0.90 - camPxY + bob, sortY: Math.round(sh.y * TILE - camPxY) }),
         w: sw,
         h: shPx,
-        sortY: Math.round(sh.y * TILE - camPxY),
         uvRect: [col / scols + spPadU, row / srows + spPadV, (col + 1) / scols - spPadU, (row + 1) / srows - spPadV],
       });
     }
@@ -182,15 +195,11 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
     for (const pr of portLayout.props) {
       const pw = Math.round(pr.size * TILE);
       const ph = pw;
-      const px = Math.round(pr.x * TILE - pw * 0.5 - camPxX);
-      const py = Math.round(pr.y * TILE - ph * 0.95 - camPxY);
-      if (px + pw <= -SHADOW_CULL_PAD || px >= vw + SHADOW_CULL_PAD || py + ph <= -SHADOW_CULL_PAD || py >= vh + SHADOW_CULL_PAD) continue;
+      if (!onScreen(project(pr.x * TILE - camPxX, pr.y * TILE - camPxY).x, project(pr.x * TILE - camPxX, pr.y * TILE - camPxY).y, Math.max(128, pw))) continue;
       const item: StageBuilding = {
-        xPx: px,
-        yPx: py,
+        ...(ISO_ENABLED ? upright(pr.x * TILE - camPxX, pr.y * TILE - camPxY, pw, ph) : { xPx: Math.round(pr.x * TILE - pw * 0.5 - camPxX), yPx: Math.round(pr.y * TILE - ph * 0.95 - camPxY), sortY: Math.round(pr.y * TILE - camPxY) }),
         w: pw,
         h: ph,
-        sortY: Math.round(pr.y * TILE - camPxY),
         uvRect: pr.uvRect,
       };
       if (pr.ground) visibleGroundProps.push(item);
@@ -211,8 +220,9 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const ax = Math.round((dxTile + 1.0) * TILE - aSz * 0.5 - camPxX);
       const ay = Math.round((dyTile + 1.04) * TILE + bob - camPxY);
       const bldBottom = (dyTile + 1.0) * TILE - camPxY;
-      if (ax + aSz <= 0 || ax >= vw || ay + aSz <= 0 || ay >= vh) continue;
-      visibleDoorArrows.push({ xPx: ax, yPx: ay, w: aSz, h: aSz, sortY: bldBottom + 2, uvRect: [u0, 0.004, u1, 0.996] });
+      const arrowAnchorY = ISO_ENABLED ? ay : ay + aSz;
+      if (!onScreen(project(ax + aSz * 0.5, arrowAnchorY).x, project(ax + aSz * 0.5, arrowAnchorY).y, 128)) continue;
+      visibleDoorArrows.push({ ...(ISO_ENABLED ? { ...upright(ax + aSz * 0.5, ay, aSz, aSz), sortY: project(dxTile * TILE + TILE - camPxX, dyTile * TILE + TILE - camPxY).y + 2, isoX0: dxTile * TILE + TILE - camPxX, isoY0: dyTile * TILE + TILE - camPxY, isoX1: dxTile * TILE + TILE - camPxX, isoY1: dyTile * TILE + TILE - camPxY } : { xPx: ax, yPx: ay, sortY: bldBottom + 2 }), w: aSz, h: aSz, uvRect: [u0, 0.004, u1, 0.996] });
     }
   }
 
@@ -258,8 +268,8 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
         timeSec: tNow * 0.001,
         mode,
         fade,
-        heroScreenX: hxPx + TILE,
-        heroScreenY: hyPx + TILE * 1.4,
+        heroScreenX: project(hxPx + TILE, hyPx + TILE * 1.4).x,
+        heroScreenY: project(hxPx + TILE, hyPx + TILE * 1.4).y,
         albSheet: null,
         nrmSheet: null,
         matSheet: null,
@@ -355,6 +365,13 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   wctx.imageSmoothingQuality = "high";
 
   let usedLayoutMap = false;
+  wctx.save();
+  if (ISO_ENABLED) {
+    const a = Math.SQRT1_2;
+    wctx.translate(vw * 0.5, vh * 0.5);
+    wctx.transform(a, a * ISO_Y_SCALE, -a, a * ISO_Y_SCALE, 0, 0);
+    wctx.translate(-vw * 0.5, -vh * 0.5);
+  }
   if (useLayoutBuildings2d && portScene.groundMap) {
     const gMap: Uint8Array = portScene.groundMap;
     const gStyle = portLayout?.style ?? 0;
@@ -385,6 +402,8 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
     wctx.fillRect(0, 0, vw, vh);
   }
 
+  wctx.restore();
+
   const drawAtlasSprite2d = (img: HTMLImageElement, b: StageBuilding) => {
     const [u0, v0, u1, v1] = b.uvRect;
     const sw = img.naturalWidth || img.width;
@@ -410,23 +429,20 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
     for (const a of visibleDoorArrows) drawAtlasSprite2d(arrowAlb, a);
   }
 
-  type DrawItem =
-    | { kind: "bld"; sortY: number; b: StageBuilding }
-    | { kind: "prop"; sortY: number; b: StageBuilding }
-    | { kind: "ship"; sortY: number; b: StageBuilding }
-    | { kind: "sp"; sortY: number; sp: StageSprite };
+  type DrawItem = ({ kind: "bld" | "prop" | "ship"; b: StageBuilding } | { kind: "sp"; sp: StageSprite }) & Pick<StageBuilding, "sortY" | "xPx" | "yPx" | "w" | "h" | "isoX0" | "isoY0" | "isoX1" | "isoY1">;
   const drawItems: DrawItem[] = [];
   if (useLayoutBuildings2d && bldAlb) {
-    for (const b of visibleBuildings) drawItems.push({ kind: "bld", sortY: b.sortY, b });
+    for (const b of visibleBuildings) drawItems.push({ kind: "bld", ...b, b });
   }
   if (useLayoutBuildings2d && propsAlb) {
-    for (const pr of visibleUprightProps) drawItems.push({ kind: "prop", sortY: pr.sortY, b: pr });
+    for (const pr of visibleUprightProps) drawItems.push({ kind: "prop", ...pr, b: pr });
   }
   if (useLayoutBuildings2d && portShipsAlb) {
-    for (const sh of visiblePortShips) drawItems.push({ kind: "ship", sortY: sh.sortY, b: sh });
+    for (const sh of visiblePortShips) drawItems.push({ kind: "ship", ...sh, b: sh });
   }
-  for (const sp of visibleSprites) drawItems.push({ kind: "sp", sortY: sp.sortY, sp });
-  drawItems.sort((a, b) => a.sortY - b.sortY);
+  for (const sp of visibleSprites) drawItems.push({ kind: "sp", ...sp, sp });
+  if (ISO_ENABLED) drawItems.splice(0, drawItems.length, ...sortIsoQueue(drawItems));
+  else drawItems.sort((a, b) => a.sortY - b.sortY);
 
   for (const it of drawItems) {
     if (it.kind === "bld" && bldAlb) {

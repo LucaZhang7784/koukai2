@@ -1,4 +1,5 @@
 // ui/world_overlays.ts — 海面登陆点选框覆盖层
+import { ISO_ENABLED, isoToLogical, logicalToIso } from "../platform/iso.ts";
 import type { LandingCell } from "../ports/protocol.ts";
 import { Key, isCancelKey } from "../platform/keys.ts";
 import { SEA_WORLD_W } from "../data/sea_map.ts";
@@ -53,20 +54,28 @@ export async function runWideLandingRectPicker(ctx: any, seaScene: any, cells: L
       const { x0, y0, x1, y1 } = toBox(i);
       const isValid = cells[i].valid;
       c2d.fillStyle = isValid ? "rgba(245, 200, 92, 0.14)" : "rgba(180, 195, 215, 0.04)";
-      c2d.fillRect(x0, y0, x1 - x0, y1 - y0);
+      if (ISO_ENABLED) {
+        const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+        c2d.beginPath(); corners.forEach(([x, y], k) => { const p = logicalToIso(x, y, scr.viewW, scr.viewH); if (k === 0) c2d.moveTo(p.x, p.y); else c2d.lineTo(p.x, p.y); }); c2d.closePath(); c2d.fill();
+      } else c2d.fillRect(x0, y0, x1 - x0, y1 - y0);
       c2d.strokeStyle = isValid ? "rgba(255, 224, 130, 0.82)" : "rgba(200, 210, 225, 0.24)";
       c2d.lineWidth = isValid ? 2.2 : 1.2;
       c2d.setLineDash([6, 4]);
-      c2d.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
+      if (ISO_ENABLED) c2d.stroke();
+      else c2d.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
       c2d.setLineDash([]);
     }
     const { x0, y0, x1, y1 } = toBox(cur);
     const pulse = 0.72 + 0.28 * Math.sin(performance.now() * 0.008);
     c2d.fillStyle = `rgba(245, 200, 92, ${(0.24 * pulse).toFixed(3)})`;
-    c2d.fillRect(x0, y0, x1 - x0, y1 - y0);
+    if (ISO_ENABLED) {
+      const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      c2d.beginPath(); corners.forEach(([x, y], k) => { const p = logicalToIso(x, y, scr.viewW, scr.viewH); if (k === 0) c2d.moveTo(p.x, p.y); else c2d.lineTo(p.x, p.y); }); c2d.closePath(); c2d.fill();
+    } else c2d.fillRect(x0, y0, x1 - x0, y1 - y0);
     c2d.strokeStyle = `rgba(255, 232, 148, ${(0.98 * pulse).toFixed(3)})`;
     c2d.lineWidth = 3.5;
-    c2d.strokeRect(x0 + 1.75, y0 + 1.75, x1 - x0 - 3.5, y1 - y0 - 3.5);
+    if (ISO_ENABLED) c2d.stroke();
+    else c2d.strokeRect(x0 + 1.75, y0 + 1.75, x1 - x0 - 3.5, y1 - y0 - 3.5);
     const vw = scr.viewW || 1280;
     c2d.font = '700 15px "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif';
     const pw = c2d.measureText(promptText).width + 36;
@@ -87,7 +96,10 @@ export async function runWideLandingRectPicker(ctx: any, seaScene: any, cells: L
     c2d.restore();
   };
 
-  const pointer = (mouse = sys.mouse) => ({ x: mouse?.vx ?? -1, y: mouse?.vy ?? -1 });
+  const pointer = (mouse = sys.mouse) => {
+    const x = mouse?.vx ?? -1, y = mouse?.vy ?? -1;
+    return ISO_ENABLED && x >= 0 && y >= 0 ? isoToLogical(x, y, scr.viewW, scr.viewH) : { x, y };
+  };
   const hitIdx = ({ x, y }: { x: number; y: number }) => {
     for (let i = 0; i < cells.length; i++) {
       const r = toBox(i);
