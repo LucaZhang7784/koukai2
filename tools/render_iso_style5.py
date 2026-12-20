@@ -53,7 +53,7 @@ def walls(s, top, lower=CEDAR, upper=PLASTER, front=True):
         beam(s, (s.fw-.25, y, .39), (s.fw-.25, y, top), .052)
 
 
-def roof(s, x0, y0, x1, y1, eave, rise, hip=False, sweep=.12):
+def roof_office(s, x0, y0, x1, y1, eave, rise, hip=False, sweep=.12):
     """Clamped kawara roof with a straight x-axis ridge and tile courses.
 
     The optional hip tapers each ridge end into the gable slope. All plan
@@ -118,8 +118,81 @@ def roof(s, x0, y0, x1, y1, eave, rise, hip=False, sweep=.12):
                        (x, yb, zb+.015), (x, ya, za+.015), DARK, "wood")
 
 
-def roof_full(s, eave, rise=1.1, hip=False, sweep=.12):
-    roof(s,.05,.05,s.fw-.05,s.fh-.05,eave,rise,hip,sweep)
+def roof(s, x0, y0, x1, y1, eave, rise, hip=False):
+    """Symmetric kawara slopes with a small upper-roof far-edge taper."""
+    cx, cy = (x0+x1)/2, (y0+y1)/2
+    half_y = (y1-y0)/2
+    hip_len = min((x1-x0)*.18, half_y*.65) if hip else 0.0
+
+    def height(x, y):
+        u = min(1.0, max(0.0, abs(y-cy)/half_y))
+        hip_u = (max(0.0, x0+hip_len-x, x-(x1-hip_len))
+                 / max(hip_len, .001)) if hip else 0.0
+        u = min(1.0, max(u, hip_u))
+        far_x = min(1.0, max(0.0, (cx-x)/(cx-x0)))
+        return eave + rise*max(0.0, 1.0-u)**1.18 - rise*.018*far_x
+
+    def point(x, y, z=None):
+        # Only roof-height vertices move; wall and foundation coordinates do not.
+        far_x = min(1.0, max(0.0, (cx-x)/(cx-x0)))
+        far_y = min(1.0, max(0.0, (cy-y)/(cy-y0)))
+        return (x + .025*(x1-x0)*far_x,
+                y + .025*(y1-y0)*far_y,
+                height(x, y) if z is None else z)
+
+    nx, ny = 26, 10
+    for side in (-1, 1):
+        for i in range(nx):
+            xa = x0+(x1-x0)*i/nx
+            xb = x0+(x1-x0)*(i+1)/nx
+            for j in range(ny):
+                ya = cy+side*half_y*j/ny
+                yb = cy+side*half_y*(j+1)/ny
+                color = ROOF_LIGHT if (i+2*j) % 7 == 0 else ROOF
+                s.quad(point(xa,ya), point(xb,ya),
+                       point(xb,yb), point(xa,yb), color, "tile")
+        for j in range(1, ny):
+            y = cy+side*half_y*j/ny
+            for i in range(nx):
+                xa = x0+(x1-x0)*i/nx
+                xb = x0+(x1-x0)*(i+1)/nx
+                a, b = point(xa,y), point(xb,y)
+                s.ribbon((a[0],a[1],a[2]+.025),
+                         (b[0],b[1],b[2]+.025), .018, ROOF_DARK, "tile")
+    for y in (y0,y1):
+        for i in range(nx):
+            xa = x0+(x1-x0)*i/nx
+            xb = x0+(x1-x0)*(i+1)/nx
+            beam(s,point(xa,y),point(xb,y),.035,DARK)
+    for x in (x0,x1):
+        for j in range(2*ny):
+            ya = y0+(y1-y0)*j/(2*ny)
+            yb = y0+(y1-y0)*(j+1)/(2*ny)
+            beam(s,point(x,ya),point(x,yb),.035,DARK)
+    rx0, rx1 = x0+hip_len, x1-hip_len
+    a, b = point(rx0,cy), point(rx1,cy)
+    beam(s,(a[0],a[1],a[2]+.045),(b[0],b[1],b[2]+.045),
+         .07,ROOF_DARK,"tile")
+    for x in (rx0,rx1):
+        px, py, pz = point(x,cy)
+        s.prism((px,py),.15,.13,pz,pz+.14,ROOF_DARK,n=8,material="tile")
+    if not hip:
+        for x in (x0,x1):
+            base_z = eave-rise*.018 if x == x0 else eave
+            for j in range(2*ny):
+                ya = y0+(y1-y0)*j/(2*ny)
+                yb = y0+(y1-y0)*(j+1)/(2*ny)
+                a, b = point(x,ya), point(x,yb)
+                base_a, base_b = point(x,ya,base_z), point(x,yb,base_z)
+                s.quad(base_a,base_b,b,a,PLASTER)
+                s.quad((a[0],a[1],a[2]-.09),
+                       (b[0],b[1],b[2]-.09),
+                       (b[0],b[1],b[2]+.015),
+                       (a[0],a[1],a[2]+.015),DARK,"wood")
+
+
+def roof_full(s, eave, rise=1.0, hip=False):
+    roof(s,.05,.05,s.fw-.05,s.fh-.05,eave,rise,hip)
 
 
 def shoji(s, x, z, width=.85, height=1.03, y=None):
@@ -231,7 +304,7 @@ def shipyard(s):
         beam(s,(.55,y,3.38),(6.4,y,3.38),.09,CEDAR)
     for x in (.55,6.4):
         beam(s,(x,.55,3.38),(x,5.48,3.38),.07,CEDAR)
-    roof(s,.32,.25,6.68,5.78,3.43,1.18)
+    roof(s,.32,.25,6.68,5.78,3.43,1.03)
     # Ribbed hull on grounded keel blocks.
     for y in (1.25,4.75):
         s.box(2.7,y-.20,.39,3.2,y+.20,.71,STONE)
@@ -272,7 +345,7 @@ def bank(s):
         for i in range(5):
             xx=x-.32+i*.16
             beam(s,(xx,s.fh+.12,2.69),(xx,s.fh+.12,3.29),.022,STONE)
-    roof_full(s,3.96,1.18)
+    roof_full(s,3.96,1.00)
 
 
 def inn(s):
@@ -292,7 +365,7 @@ def inn(s):
     for x in (1.28,6.72):
         lantern(s,x,6.46,2.72)
     hisashi(s,3.1,4.9,2.83,.58)
-    roof_full(s,4.72,1.25,hip=True)
+    roof_full(s,4.72,1.05,hip=True)
     bonsai(s,7.25,5.75)
 
 
@@ -320,9 +393,9 @@ def office(s):
     steps(s,4,2.25)
     for x in (1.3,6.7):
         shoji(s,x,1.64,.70,.98)
-    roof(s,.16,.16,7.84,5.84,3.67,.43,hip=True)
+    roof_office(s,.16,.16,7.84,5.84,3.67,.43,hip=True)
     s.box(1.06,.92,3.91,6.94,5.08,4.68,PLASTER)
-    roof(s,.92,.77,7.08,5.25,4.76,1.18,hip=True)
+    roof_office(s,.92,.77,7.08,5.25,4.76,1.18,hip=True)
     # Karahafu entrance: twin curved gable shoulders and raised center.
     y0,y1=5.44,6.51
     s.quad((2.77,y0,3.15),(5.23,y0,3.15),(5.23,y1,2.86),(2.77,y1,2.86),ROOF,"tile")
@@ -360,7 +433,7 @@ def tavern(s):
     for x in (2.75,5.32):
         lantern(s,x,s.fh+.80,2.20,(202,91,59))
     hisashi(s,.36,7.64,2.88,.62)
-    roof_full(s,4.67,1.16,hip=True)
+    roof_full(s,4.67,1.03,hip=True)
 
 
 def wharf(s):
