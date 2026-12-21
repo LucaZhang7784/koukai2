@@ -254,11 +254,12 @@ def woven_awning(s,pos,width,z,projection=.83,
                (a,front+projection,z-.53),col,"cloth")
 
 
-def barrel_vault(s,x0,y0,x1,y1,z,rise,color=RED):
+def barrel_vault(s,x0,y0,x1,y1,z,rise,color=RED,converge=0.0,far_drop=0.0):
     for i in range(24):
         a,b=math.pi*i/24,math.pi*(i+1)/24
-        q=lambda x,t:(x,(y0+y1)/2+(y1-y0)/2*math.cos(t),
-                       z+rise*math.sin(t))
+        q=lambda x,t:(x+converge*(x1-x0) if x==x0 else x,
+                       (y0+y1)/2+(y1-y0)/2*math.cos(t)*(1-converge if x==x0 else 1),
+                       z+rise*math.sin(t)-(far_drop*rise if x==x0 else 0))
         s.quad(q(x0,a),q(x1,a),q(x1,b),q(x0,b),color)
 
 
@@ -305,7 +306,7 @@ def shipyard(s):
             s.prism((x,y),.14,.14,.46,3.02,OCHRE,8)
     for y in (.48,5.70):
         beam(s,(.45,y,3.04),(5.78,y,3.04),.11,WOOD)
-    barrel_vault(s,.27,.28,6.10,5.90,3.05,.86,RED)
+    barrel_vault(s,.27,.28,6.10,5.90,3.05,.86,RED,converge=.025,far_drop=.018)
     for y in (1.10,1.88,2.66,3.44,4.22,5.0):
         previous=None
         for i in range(17):
@@ -319,7 +320,7 @@ def shipyard(s):
     # Small arched annex at the right; its front opening is genuinely recessed.
     s.box(6.05,.38,.46,8.67,5.66,3.08,OCHRE)
     cusped_arch(s,"front",7.35,.46,1.55,2.07,5.68,DARK,MARBLE)
-    barrel_vault(s,5.96,.30,8.78,5.78,3.08,.63,RED)
+    barrel_vault(s,5.96,.30,8.78,5.78,3.08,.63,RED,converge=.025,far_drop=.018)
     # The hoist is planted on a visible stone pad outside the annex plane.
     s.box(5.88,5.86,.46,6.64,6.54,.64,MARBLE)
     beam(s,(6.23,6.18,.64),(6.23,6.18,3.55),.105,WOOD)

@@ -306,15 +306,18 @@ def lantern(s,wall,pos,z):
     s.dome((x,y),.14,.14,z+.23,.14,(94,72,51),16,5)
 
 
-def gable(s,x0,y0,x1,y1,eave,rise):
+def gable(s,x0,y0,x1,y1,eave,rise,converge=0.0,far_drop=0.0):
+    # Taper only roof-height vertices; the building footprint stays fixed.
+    x0+=converge*(x1-x0); y0+=converge*(y1-y0)
     ym=(y0+y1)/2
-    s.quad((x0,y0,eave),(x1,y0,eave),(x1,ym,eave+rise),(x0,ym,eave+rise),TERRA,'tile')
-    s.quad((x0,ym,eave+rise),(x1,ym,eave+rise),(x1,y1,eave),(x0,y1,eave),(194,85,48),'tile')
+    far_z=eave+rise-far_drop*rise
+    s.quad((x0,y0,eave),(x1,y0,eave),(x1,ym,eave+rise),(x0,ym,far_z),TERRA,'tile')
+    s.quad((x0,ym,far_z),(x1,ym,eave+rise),(x1,y1,eave),(x0,y1,eave),(194,85,48),'tile')
     s.tri((x1,y0,eave),(x1,y1,eave),(x1,ym,eave+rise),STONE)
     for i in range(1,13):
         x=x0+(x1-x0)*i/13
-        s.ribbon((x,y0,eave+.02),(x,ym,eave+rise+.02),.025,(220,118,66),'tile')
-        s.ribbon((x,ym,eave+rise+.02),(x,y1,eave+.02),.025,(220,118,66),'tile')
+        s.ribbon((x,y0,eave+.02),(x,ym,eave+rise+.02-far_drop*rise*(x1-x)/(x1-x0)),.025,(220,118,66),'tile')
+        s.ribbon((x,ym,eave+rise+.02-far_drop*rise*(x1-x)/(x1-x0)),(x,y1,eave+.02),.025,(220,118,66),'tile')
 
 
 def church(s):
@@ -330,7 +333,7 @@ def church(s):
     s.tri((1.0,6.84,4.20),(8.0,6.84,4.20),(4.5,6.84,5.50),STONE)
     cross(s,4.5,6.7,5.46,.55)
     for y in (1.6,3.3,5.0):s.arch('right',y,1.05,.65,2.1,.035,(143,106,96),'glass',40)
-    gable(s,.78,.48,8.22,6.70,4.25,1.30)
+    gable(s,.78,.48,8.22,6.70,4.25,1.30,converge=.025,far_drop=.018)
     s.box(.35,.40,.38,2.25,2.20,5.42,STONE)
     for wall,pos,plane in (('left',1.3,2.20),('right',1.3,2.25)):
         s.arch(wall,pos,4.42,.64,.80,.055,(60,55,47),plane=plane,segments=40)
@@ -349,7 +352,7 @@ def shipyard(s):
         s.rod((.65,y,3.05),(5.85,y,3.05),.10,WOOD)
         s.rod((.65,y,3.05),(3.25,y,4.02),.09,WOOD)
         s.rod((3.25,y,4.02),(5.85,y,3.05),.09,WOOD)
-    gable(s,.40,.32,6.10,5.88,3.05,.98)
+    gable(s,.40,.32,6.10,5.88,3.05,.85,converge=.025,far_drop=.018)
     # Curved hull ribs and keel blocks inside the bay.
     for y in (1.2,2.0,2.8,3.6,4.4):
         for i in range(16):

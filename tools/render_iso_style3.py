@@ -90,16 +90,18 @@ def thatch_roof(s, x0, y0, x1, y1, eave, rise, overhang=.35, color=THATCH):
         beam(s,(p[0],p[1]-.15,p[2]+.05),(p[0],p[1]+.15,p[2]+.05),.022,TIMBER,"wood")
 
 
-def thatch_gable_roof(s, x0, y0, x1, y1, eave, rise, axis="x", color=THATCH):
+def thatch_gable_roof(s, x0, y0, x1, y1, eave, rise, axis="x", color=THATCH, converge=0.0, far_drop=0.0):
     """Solid thick golden gable with reed courses and a bound ridge."""
     o=.32; x0-=o; x1+=o; y0-=o; y1+=o
+    x0+=converge*(x1-x0); y0+=converge*(y1-y0)
     a=(x0,y0,eave);b=(x1,y0,eave);c=(x1,y1,eave);d=(x0,y1,eave)
     if axis=="x":
-        r0=(x0,(y0+y1)/2,eave+rise);r1=(x1,(y0+y1)/2,eave+rise)
+        r0=(x0,(y0+y1)/2,eave+rise-far_drop*rise);r1=(x1,(y0+y1)/2,eave+rise)
         faces=((a,b,r1,r0),(d,c,r1,r0)); ends=((a,d,r0),(b,c,r1))
         edges=((a,b),(d,c))
     elif axis=="y":
-        r0=((x0+x1)/2,y0,eave+rise);r1=((x0+x1)/2,y1,eave+rise)
+        a=(x0,y0,eave-far_drop*rise);d=(x0,y1,eave-far_drop*rise)
+        r0=((x0+x1)/2,y0,eave+rise-far_drop*rise*.5);r1=((x0+x1)/2,y1,eave+rise-far_drop*rise*.5)
         faces=((a,d,r1,r0),(b,c,r1,r0)); ends=((a,b,r0),(d,c,r1))
         edges=((a,d),(b,c))
     else:
@@ -307,7 +309,7 @@ def shipyard(s):
             point=(3.2+1.75*math.cos(a),y,.88+.95*math.sin(a))
             if previous:beam(s,previous,point,.06,DECK)
             previous=point
-    thatch_gable_roof(s,.46,.42,5.94,5.67,3.48,1.32,axis="y")
+    thatch_gable_roof(s,.46,.42,5.94,5.67,3.48,1.14,axis="y",converge=.025,far_drop=.018)
     for x in (6.25,7.00,7.75):
         for y in (1.1,1.52):beam(s,(x,y,.53),(x+.12,y,1.32),.09,DECK)
     for y in (4.30,4.85):crate(s,6.5,y)
@@ -397,9 +399,9 @@ def tavern(s):
     for z in (1.04,2.55):
         beam(s,(.36,5.83,z),(7.64,5.83,z),.057,TIMBER)
         beam(s,(7.80,.36,z),(7.80,5.67,z),.057,TIMBER)
-    thatch_gable_roof(s,.28,.28,7.74,5.72,3.48,1.40,axis="x",color=tint(THATCH,.91))
+    thatch_gable_roof(s,.28,.28,7.74,5.72,3.48,1.40,axis="x",color=tint(THATCH,.91),converge=.025)
     s.box(4.24,3.30,3.10,7.70,5.95,4.05,ADOBE)
-    thatch_gable_roof(s,4.10,3.20,7.86,6.02,4.06,1.20,axis="y",color=tint(THATCH,.88))
+    thatch_gable_roof(s,4.10,2.68,7.86,6.02,4.06,.82,axis="y",color=tint(THATCH,.88),converge=.025)
     s.box(5.53,5.97,4.10,6.39,6.21,4.57,ADOBE)
     s.arch("left",5.96,4.18,.43,.45,.04,GLASS,"glass",plane=6.21)
     thatch_gable_roof(s,5.45,5.75,6.48,6.24,4.60,.35,axis="y")
