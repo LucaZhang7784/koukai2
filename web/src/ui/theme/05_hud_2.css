@@ -378,6 +378,54 @@ body[data-uw2-battle="1"] .uw2-dialog-floating {
   }
 }
 
+/* Naval panels use the same navy glass and brass language as the world HUD. */
+.uw2-battle-hud,
+.uw2-battle-hover-card {
+  --uw2-ink: #f4ecdc;
+  --uw2-ink-muted: #b5c8d4;
+  font-family: var(--uw2-font-serif);
+  font-variant-numeric: tabular-nums;
+}
+.uw2-battle-hud .uw2-card,
+.uw2-battle-hover-card {
+  background: linear-gradient(180deg, rgba(16, 33, 46, 0.78), rgba(9, 20, 30, 0.82));
+  color: #f4ecdc;
+  border: 1.5px solid #9e7939;
+  box-shadow: 0 8px 20px rgba(2, 10, 18, 0.55), inset 0 0 0 1px rgba(212, 175, 98, 0.2);
+  backdrop-filter: blur(12px) saturate(1.18);
+  -webkit-backdrop-filter: blur(12px) saturate(1.18);
+}
+.uw2-battle-hud .uw2-pane-title { color: #e7c87e; font-family: var(--uw2-font-serif); }
+.uw2-battle-hud .uw2-battle-grid,
+.uw2-battle-hover-orders { border-top-color: rgba(212, 175, 98, 0.32); }
+.uw2-battle-hud .uw2-battle-mini-canvas { background: #527f8b; border-color: #a78345; }
+.uw2-battle-hud .uw2-battle-cmd-btn,
+.uw2-battle-hud .uw2-battle-sig-btn,
+.uw2-battle-hud .uw2-battle-seg-btn,
+.uw2-battle-hud .uw2-battle-mini-reset {
+  background: linear-gradient(180deg, rgba(29, 55, 70, 0.88), rgba(15, 34, 47, 0.92));
+  color: #f4ecdc;
+  border-color: rgba(196, 158, 86, 0.65);
+  font-family: var(--uw2-font-serif);
+}
+.uw2-battle-hud .uw2-battle-cmd-btn:hover:not(:disabled),
+.uw2-battle-hud .uw2-battle-cmd-btn.selected:not(:disabled),
+.uw2-battle-hud .uw2-battle-seg-btn.active,
+.uw2-battle-hud .uw2-battle-seg-btn:hover:not(.active) {
+  background: linear-gradient(180deg, #36505a, #1b333f);
+  border-color: #d4ad5a;
+  color: #fff4d8;
+}
+.uw2-battle-hud .uw2-battle-signal-bar,
+.uw2-battle-hud .uw2-battle-order-row,
+.uw2-battle-hud .uw2-battle-order-stats {
+  background: rgba(8, 22, 34, 0.58);
+  border-color: rgba(196, 158, 86, 0.34);
+}
+.uw2-battle-hud .uw2-battle-sig-btn.is-ok { color: #b8e0c2; border-color: #649a78; }
+.uw2-battle-hud .uw2-battle-sig-btn.is-on { color: #f3d78e; border-color: #d4ad5a; }
+.uw2-battle-hud .uw2-battle-sig-btn.is-danger { color: #ffb7a8; border-color: #be6d63; }
+
 /* 防止任何弹窗内部出现多余的横向滚动条 */
 .uw2-modal-body {
   overflow-x: hidden !important;

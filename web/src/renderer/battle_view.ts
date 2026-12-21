@@ -18,8 +18,6 @@ export function renderBattle(
   const shipsImg = shipsUrl ? art.getImage?.(shipsUrl) : null;
   if (!readyImg(shipsImg)) return false;
 
-  const propsUrl = art.battleTerrainPropsUrl?.();
-  const propsImg = propsUrl ? art.getImage?.(propsUrl) : null;
   const fxLgImg = art.getImage?.(art.sheetUrl?.("battle_fx_lg"));
   const fxSmImg = art.getImage?.(art.sheetUrl?.("battle_fx_sm"));
   const ballImg = art.getImage?.(art.sheetUrl?.("battle_ball"));
@@ -45,7 +43,7 @@ export function renderBattle(
   ctx.clip();
 
   drawAnimatedOcean(ctx, vp, scale, ox, oy, tSec, windDir, windStr, mode);
-  drawTerrainAndHexGrid(ctx, battle, vp, scale, ox, oy, tSec, mode, readyImg(propsImg) ? propsImg : null);
+  drawTerrainAndHexGrid(ctx, battle, vp, scale, ox, oy, mode);
   drawTacticalMarks(ctx, battle, vp, scale, ox, oy, tSec);
   drawBattleShips(ctx, battle, vp, scale, ox, oy, tSec, dt, shipsImg, readyImg(fortImg) ? fortImg : null);
   drawCombatFx(

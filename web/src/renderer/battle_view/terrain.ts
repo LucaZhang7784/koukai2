@@ -123,177 +123,52 @@ function hash2(x: number, y: number): number {
 }
 
 export function drawAnimatedOcean(
-  ctx: CanvasRenderingContext2D,
-  vp: BattleViewport,
-  scale: number,
-  ox: number,
-  oy: number,
-  tSec: number,
-  windDir: number,
-  windStr: number,
-  mode: ReturnType<typeof battleModeFromTime>,
+  ctx: CanvasRenderingContext2D, vp: BattleViewport, scale: number, ox: number, oy: number,
+  tSec: number, windDir: number, windStr: number, mode: ReturnType<typeof battleModeFromTime>,
 ) {
-  // 1) 时段海洋底色梯度
-  const grad = ctx.createLinearGradient(vp.x, vp.y, vp.x, vp.y + vp.h);
-  if (mode === "night") {
-    grad.addColorStop(0, "#091732");
-    grad.addColorStop(0.52, "#10274f");
-    grad.addColorStop(1, "#163668");
-  } else if (mode === "dusk") {
-    grad.addColorStop(0, "#1c2c54");
-    grad.addColorStop(0.46, "#244c7a");
-    grad.addColorStop(1, "#2c618a");
-  } else if (mode === "dawn") {
-    grad.addColorStop(0, "#1a3864");
-    grad.addColorStop(0.5, "#22578a");
-    grad.addColorStop(1, "#2c74a6");
-  } else if (mode === "storm") {
-    grad.addColorStop(0, "#0c1b2e");
-    grad.addColorStop(0.5, "#142a43");
-    grad.addColorStop(1, "#1b3654");
-  } else if (mode === "overcast") {
-    grad.addColorStop(0, "#16375a");
-    grad.addColorStop(0.5, "#1e4b75");
-    grad.addColorStop(1, "#265d8a");
-  } else {
-    grad.addColorStop(0, "#0c427c");
-    grad.addColorStop(0.48, "#125ea2");
-    grad.addColorStop(1, "#1a79bc");
-  }
-  ctx.fillStyle = grad;
+  // Broad, world-anchored gouache facets share the sea map's restrained blue-green range.
+  const dark = mode === "night" || mode === "storm";
+  const base = dark ? "#193947" : "#527f8b";
+  const shades = dark
+    ? ["#244b57", "#2c5260", "#315665", "#1d424e"]
+    : ["#65939b", "#719ba0", "#5b8994", "#477581"];
+  ctx.fillStyle = base;
   ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
-
-  // 2) 天光/日光/月光在海面的柔和漫反射光斑
-  const sheen = ctx.createRadialGradient(
-    vp.x + vp.w * (mode === "dusk" ? 0.78 : 0.68),
-    vp.y + vp.h * 0.22,
-    vp.w * 0.04,
-    vp.x + vp.w * 0.58,
-    vp.y + vp.h * 0.36,
-    vp.w * 0.72,
-  );
-  if (mode === "dusk") {
-    sheen.addColorStop(0, "rgba(255, 192, 118, 0.24)");
-    sheen.addColorStop(0.45, "rgba(255, 152, 92, 0.08)");
-    sheen.addColorStop(1, "rgba(255, 152, 92, 0)");
-  } else if (mode === "dawn") {
-    sheen.addColorStop(0, "rgba(255, 214, 210, 0.20)");
-    sheen.addColorStop(0.5, "rgba(180, 210, 245, 0.06)");
-    sheen.addColorStop(1, "rgba(180, 210, 245, 0)");
-  } else if (mode === "night") {
-    sheen.addColorStop(0, "rgba(166, 208, 255, 0.16)");
-    sheen.addColorStop(0.5, "rgba(96, 146, 215, 0.05)");
-    sheen.addColorStop(1, "rgba(96, 146, 215, 0)");
-  } else if (mode === "storm") {
-    sheen.addColorStop(0, "rgba(150, 185, 215, 0.08)");
-    sheen.addColorStop(1, "rgba(150, 185, 215, 0)");
-  } else {
-    sheen.addColorStop(0, "rgba(128, 224, 255, 0.18)");
-    sheen.addColorStop(0.5, "rgba(64, 178, 232, 0.06)");
-    sheen.addColorStop(1, "rgba(64, 178, 232, 0)");
-  }
-  ctx.fillStyle = sheen;
-  ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
-
-  // 3) 随风流动的宽阔柔和长涌带（无规整网格感）
-  const wAng = WIND_RAD[windDir % 6] ?? 0;
-  const speed = 11 + windStr * 3.8;
-  const wx = Math.cos(wAng);
-  const wy = Math.sin(wAng);
+  const size = 78 * scale;
   const camX = vp.camX ?? ox;
   const camY = vp.camY ?? oy;
-  const worldDriftX = tSec * speed * wx - camX * 32 * scale;
-  const worldDriftY = tSec * speed * wy - camY * 32 * scale;
-
-  ctx.save();
-  const bandGap = 62 * scale * 0.72;
-  const bandShift = (((worldDriftY * 0.6 + worldDriftX * 0.25) % bandGap) + bandGap) % bandGap;
-  for (let i = -2; i <= Math.ceil(vp.h / bandGap) + 2; i++) {
-    const by = vp.y + i * bandGap + bandShift;
-    const isLight = (i & 1) === 0;
-    ctx.strokeStyle = isLight
-      ? (mode === "dusk" ? "rgba(255, 206, 146, 0.055)" : mode === "night" ? "rgba(145, 195, 255, 0.045)" : "rgba(156, 232, 255, 0.06)")
-      : (mode === "night" || mode === "storm" ? "rgba(4, 10, 26, 0.11)" : "rgba(5, 34, 76, 0.09)");
-    ctx.lineWidth = (18 + (i & 3) * 4) * scale * 0.55;
-    ctx.beginPath();
-    for (let px = -40; px <= vp.w + 40; px += 48) {
-      const x = vp.x + px;
-      const waveY = by + Math.sin((px - worldDriftX * 0.45) * 0.011 + i * 1.7 + tSec * 0.65) * 11 * scale * 0.6;
-      if (px === -40) ctx.moveTo(x, waveY);
-      else ctx.lineTo(x, waveY);
-    }
-    ctx.stroke();
-  }
-
-  // 4) 世界坐标锚定的自然抖动碎浪与日/月光粼粼波光
-  const cellW = 54 * scale * 0.62;
-  const cellH = 32 * scale * 0.62;
-  const startCol = Math.floor(-worldDriftX / cellW) - 2;
-  const endCol = Math.ceil((vp.w - worldDriftX) / cellW) + 2;
-  const startRow = Math.floor(-worldDriftY / cellH) - 2;
-  const endRow = Math.ceil((vp.h - worldDriftY) / cellH) + 2;
-
-  const waveDarkRgb = mode === "night" || mode === "storm" ? "4, 12, 28" : "6, 38, 82";
-  const waveCrestRgb =
-    mode === "night" ? "165, 208, 255"
-    : mode === "dusk" ? "255, 204, 140"
-    : mode === "dawn" ? "255, 220, 214"
-    : mode === "storm" ? "186, 212, 232"
-    : "194, 242, 255";
-  const glintRgb =
-    mode === "night" ? "214, 234, 255"
-    : mode === "dusk" ? "255, 228, 168"
-    : mode === "storm" ? "216, 234, 248"
-    : "242, 252, 255";
-
-  ctx.lineCap = "round";
-  for (let gy = startRow; gy <= endRow; gy++) {
-    for (let gx = startCol; gx <= endCol; gx++) {
-      const h1 = hash2(gx, gy);
-      if (h1 < 0.24) continue; // 自然留白，打破任何阵列感
-      const h2 = hash2(gx + 19.3, gy - 7.1);
-      const h3 = hash2(gx - 31.7, gy + 13.9);
-      const h4 = hash2(gx + 53.1, gy + 29.4);
-
-      const cx = vp.x + (gx + 0.5 + (h2 - 0.5) * 0.84) * cellW + worldDriftX;
-      const cy = vp.y + (gy + 0.5 + (h3 - 0.5) * 0.82) * cellH + worldDriftY;
-      if (cx < vp.x - 45 || cx > vp.x + vp.w + 45 || cy < vp.y - 25 || cy > vp.y + vp.h + 25) continue;
-
-      const breath = 0.5 + 0.5 * Math.sin(tSec * (1.15 + h4 * 1.15) + h1 * 6.283 + h2 * 4.1);
-      const visAlpha = 0.28 + 0.72 * breath;
-      const halfLen = (7 + h4 * 13) * scale * 0.62;
-      const tilt = (h2 - 0.5) * 0.24;
-      const dx = Math.cos(tilt) * halfLen;
-      const dy = Math.sin(tilt) * halfLen;
-      const lift = (1.1 + h3 * 2.1) * scale * 0.58;
-
-      // 柔和暗波谷
-      ctx.strokeStyle = `rgba(${waveDarkRgb}, ${(0.14 * visAlpha).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.1, (1.4 + h3 * 1.1) * scale * 0.55);
+  const offsetX = ((camX * 32 * scale) % size + size) % size;
+  const offsetY = ((camY * 32 * scale) % size + size) % size;
+  for (let row = -1; row <= Math.ceil(vp.h / size) + 1; row++) {
+    for (let col = -1; col <= Math.ceil(vp.w / size) + 1; col++) {
+      const worldCol = col + Math.floor(camX * 32 * scale / size);
+      const worldRow = row + Math.floor(camY * 32 * scale / size);
+      const x = vp.x + col * size - offsetX;
+      const y = vp.y + row * size - offsetY;
+      const jitter = (hash2(worldCol, worldRow) - 0.5) * size * 0.24;
+      ctx.fillStyle = shades[Math.floor(hash2(worldCol + 17, worldRow - 9) * shades.length)];
+      ctx.globalAlpha = 0.22;
       ctx.beginPath();
-      ctx.moveTo(cx - dx, cy + 2.4 - dy);
-      ctx.quadraticCurveTo(cx, cy + 2.4 - lift * 0.65, cx + dx, cy + 2.4 + dy);
-      ctx.stroke();
-
-      // 柔和亮水脊
-      ctx.strokeStyle = `rgba(${waveCrestRgb}, ${(0.17 * visAlpha).toFixed(3)})`;
-      ctx.lineWidth = Math.max(0.9, (1.0 + h4 * 0.9) * scale * 0.55);
-      ctx.beginPath();
-      ctx.moveTo(cx - dx * 0.92, cy - dy * 0.92);
-      ctx.quadraticCurveTo(cx, cy - lift, cx + dx * 0.92, cy + dy * 0.92);
-      ctx.stroke();
-
-      // 稀疏自然波光微闪（集中于受光侧）
-      if (h1 > 0.76 && breath > 0.68) {
-        const spark = (breath - 0.68) / 0.32;
-        ctx.fillStyle = `rgba(${glintRgb}, ${(spark * (mode === "storm" ? 0.22 : 0.42)).toFixed(3)})`;
+      ctx.moveTo(x - size * 0.12, y + size * 0.18);
+      ctx.lineTo(x + size * 0.62, y - size * 0.08);
+      ctx.lineTo(x + size * 1.12, y + size * 0.42 + jitter);
+      ctx.lineTo(x + size * 0.38, y + size * 0.92);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // Sparse wind-driven brush strokes retain the original directional motion cue.
+      if (hash2(worldCol - 23, worldRow + 4) > 0.53) {
+        const angle = WIND_RAD[windDir % 6] ?? 0;
+        const drift = (tSec * (3 + windStr) + hash2(worldCol, worldRow) * 13) % 13;
+        ctx.strokeStyle = dark ? "rgba(171,202,200,0.13)" : "rgba(220,231,213,0.20)";
+        ctx.lineWidth = Math.max(1, scale * 1.5);
         ctx.beginPath();
-        ctx.ellipse(cx + (h3 - 0.5) * 4, cy - lift * 0.45, (2.6 + spark * 2.2) * scale * 0.55, 1.05 * scale * 0.55, tilt, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(x + size * 0.25 + drift * Math.cos(angle), y + size * 0.5 + drift * Math.sin(angle));
+        ctx.lineTo(x + size * 0.57 + drift * Math.cos(angle), y + size * 0.5 + drift * Math.sin(angle));
+        ctx.stroke();
       }
     }
   }
-  ctx.restore();
 }
 
 export function drawTerrainAndHexGrid(
@@ -303,9 +178,7 @@ export function drawTerrainAndHexGrid(
   scale: number,
   ox: number,
   oy: number,
-  tSec: number,
   mode: ReturnType<typeof battleModeFromTime>,
-  propsImg: HTMLImageElement | null,
 ) {
   const { minGx, maxGx, minGy, maxGy } = visibleGridBounds(ox, oy, vp);
   // 无人船所在格在原版里被标成不可通行 (bit7)，但仍是水格：按被标记前的地形绘制，不画陆地贴图
@@ -329,75 +202,43 @@ export function drawTerrainAndHexGrid(
   }
   ctx.restore();
 
-  // 2) 浅海翡翠晕染、动态岸浪与浅滩白沫
-  const landQueue: { gx: number; gy: number; t: number; sx: number; sy: number }[] = [];
+  // Muted sand, moss and slate facets distinguish coast, island and reef.
   for (let gy = minGy; gy <= maxGy; gy++) {
     for (let gx = minGx; gx <= maxGx; gx++) {
       const cell = cellAt(gx, gy);
-      const t = cell & BattleCell.TILE_MASK;
-      const isLand = Boolean(cell & BattleCell.BLOCKED) || t >= 2;
-      if (!isLand) continue;
+      const tile = cell & BattleCell.TILE_MASK;
+      if (!(cell & BattleCell.BLOCKED) && tile < 2) continue;
       const [sx, sy] = hexCenter(gx, gy, ox, oy, vp, scale);
-      if (t === 3 && !(cell & BattleCell.BLOCKED)) {
-        // 浅滩浪花区
-        const pulse = 0.5 + 0.5 * Math.sin(tSec * 2.4 + gx * 1.1 + gy * 1.7);
-        const rad = 20 * scale;
-        const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, rad);
-        g.addColorStop(0, "rgba(86, 206, 224, 0.34)");
-        g.addColorStop(1, "rgba(86, 206, 224, 0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(235, 250, 255, ${(0.28 + 0.25 * pulse).toFixed(2)})`;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(sx, sy + 2 * scale, (7 + 3 * pulse) * scale, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
-        continue;
-      }
-      // 暗礁/岛屿外围浅水圈与呼吸岸浪
-      const surf = 0.5 + 0.5 * Math.sin(tSec * 2.2 + gx * 0.9 + gy * 1.4);
-      const haloR = (t === 2 ? 23 : 28) * scale;
-      const halo = ctx.createRadialGradient(sx, sy + 2 * scale, 4 * scale, sx, sy + 2 * scale, haloR);
-      halo.addColorStop(0, "rgba(62, 198, 212, 0.42)");
-      halo.addColorStop(0.65, "rgba(42, 168, 194, 0.18)");
-      halo.addColorStop(1, "rgba(30, 140, 180, 0)");
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(sx, sy + 2 * scale, haloR, 0, Math.PI * 2);
+      const reef = tile === 2;
+      const shoal = tile === 3 && !(cell & BattleCell.BLOCKED);
+      traceHex(ctx, sx, sy, scale, 1.01);
+      ctx.fillStyle = reef ? "#697d7c" : shoal ? "#9aab9b" : tile === 4 ? "#738b70" : "#b5aa86";
       ctx.fill();
-
-      ctx.strokeStyle = `rgba(232, 248, 255, ${(0.22 + 0.20 * surf).toFixed(2)})`;
-      ctx.lineWidth = Math.max(1.2, 1.6 * scale * 0.6);
-      ctx.beginPath();
-      ctx.ellipse(sx, sy + 4 * scale, (17 + 2.2 * surf) * scale, (11.5 + 1.6 * surf) * scale, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(224,219,180,0.65)";
+      ctx.lineWidth = Math.max(1, scale);
       ctx.stroke();
-
-      landQueue.push({ gx, gy, t, sx, sy });
-    }
-  }
-
-  // 3) 按纵深绘制手绘高清暗礁、松林悬崖与森林岛屿 (battle_terrain_props.png: 4×1, 128×128/格)
-  landQueue.sort((a, b) => a.sy - b.sy);
-  if (propsImg) {
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    for (const item of landQueue) {
-      let propIdx = 1;
-      let mult = 1.36;
-      if (item.t === 2) {
-        propIdx = 0; // 暗礁
-        mult = 1.24;
-      } else if (item.t === 4) {
-        propIdx = 2; // 密林岛屿内部
-        mult = 1.48;
-      } else {
-        propIdx = ((item.gx * 7 + item.gy * 13) & 1) ? 1 : 3; // 海岸悬崖正/镜像
-        mult = 1.38;
+      ctx.save();
+      traceHex(ctx, sx, sy, scale, 0.94);
+      ctx.clip();
+      const n = hash2(gx, gy);
+      ctx.fillStyle = reef ? "rgba(45,68,73,0.48)" : shoal ? "rgba(218,215,174,0.38)" : "rgba(64,91,70,0.36)";
+      ctx.beginPath();
+      ctx.moveTo(sx - 22 * scale, sy + (n - 0.5) * 9 * scale);
+      ctx.lineTo(sx + 21 * scale, sy - 8 * scale);
+      ctx.lineTo(sx + 22 * scale, sy + 18 * scale);
+      ctx.lineTo(sx - 22 * scale, sy + 18 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      if (shoal || reef) {
+        ctx.strokeStyle = "rgba(229,227,195,0.52)";
+        ctx.lineWidth = Math.max(1, scale * 0.8);
+        ctx.beginPath();
+        ctx.moveTo(sx - 9 * scale, sy + 4 * scale);
+        ctx.lineTo(sx - 2 * scale, sy + 2 * scale);
+        ctx.lineTo(sx + 8 * scale, sy + 3 * scale);
+        ctx.stroke();
       }
-      const sz = 32 * scale * mult;
-      ctx.drawImage(propsImg, propIdx * 128, 0, 128, 128, item.sx - sz * 0.5, item.sy - sz * 0.56, sz, sz);
     }
   }
 }
