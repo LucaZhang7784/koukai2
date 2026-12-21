@@ -30,22 +30,31 @@ def beam(s, a, b, width, color, material="wood"):
 
 
 def chinese_roof(s, x0, y0, x1, y1, eave, rise, overhang=0.45,
-                 flare=0.42, color=JADE):
+                 flare=0.42, color=JADE, converge_far=False):
     """Tiled concave hip-and-gable roof, lifted at four flying-eave tips."""
     xa, xb = x0 - overhang, x1 + overhang
     ya, yb = y0 - overhang, y1 + overhang
     cx, cy = (xa + xb) / 2, (ya + yb) / 2
+    if converge_far:
+        # Move only the elevated roof edges; the walls and ground footprint stay fixed.
+        xa += (xb - xa) * .025
+        ya += (yb - ya) * .025
     ridge_half = max(.2, (xb - xa) / 2 - (yb - ya) * .28)
     rx0, rx1 = cx - ridge_half, cx + ridge_half
 
     def roof_z(x, y):
         tx = max(0.0, rx0 - x, x - rx1) / max(
             0.01, (rx0 - xa) if x < rx0 else (xb - rx1))
-        ty = abs(y - cy) / max(0.01, (yb - ya) / 2)
+        y_half = (cy - ya) if converge_far and y < cy else (yb - cy) if converge_far else (yb - ya) / 2
+        ty = abs(y - cy) / max(0.01, y_half)
         t = min(1.0, max(tx, ty))
-        corner = (abs((x - cx) / ((xb - xa) / 2)) *
-                  abs((y - cy) / ((yb - ya) / 2))) ** 2.2
-        return eave + rise * (max(0.0, 1.0 - t) ** 1.65) + flare * corner * (t ** 1.2)
+        corner = max(0.0, abs((x - cx) / ((xb - xa) / 2)) *
+                     abs((y - cy) / ((yb - ya) / 2))) ** 2.2
+        far_x = max(0.0, (cx - x) / max(0.01, cx - xa)) if converge_far else 0.0
+        far_flare = (1.0 - .6 * max(0.0, (cy - y) / max(0.01, cy - ya))
+                     if converge_far else 1.0)
+        return (eave + rise * (max(0.0, 1.0 - t) ** 1.65) * (1.0 - .018 * far_x)
+                + flare * far_flare * corner * (max(0.0, t) ** 1.2))
 
     # Each roof half curves inward: the low outer tiles sweep upward slowly,
     # then climb sharply toward the ridge. The ends form hipped gables.
@@ -57,7 +66,8 @@ def chinese_roof(s, x0, y0, x1, y1, eave, rise, overhang=0.45,
             for j in range(ny):
                 def p(x, k):
                     u = k / ny
-                    yy = cy + side * (yb - ya) / 2 * u
+                    y_span = (cy - ya) if converge_far and side < 0 else (yb - cy) if converge_far else (yb - ya) / 2
+                    yy = cy + side * y_span * u
                     return (x, yy, roof_z(x, yy))
                 a, b, c, d = p(x_a, j), p(x_b, j), p(x_b, j+1), p(x_a, j+1)
                 shade = tuple(max(0, int(v * (.88 if (i+j) % 5 == 0 else 1))) for v in color)
@@ -68,7 +78,8 @@ def chinese_roof(s, x0, y0, x1, y1, eave, rise, overhang=0.45,
             for i in range(nx):
                 def course(k):
                     x = xa + (xb-xa)*k/nx
-                    yy = cy + side*(yb-ya)/2*u
+                    y_span = (cy - ya) if converge_far and side < 0 else (yb - cy) if converge_far else (yb - ya) / 2
+                    yy = cy + side*y_span*u
                     return (x, yy, roof_z(x, yy) + .025)
                 s.ribbon(course(i), course(i+1), .018, DEEP_JADE, "tile")
 
@@ -252,10 +263,10 @@ def shipyard(s):
         beam(s,(x,3.60,.82),(x,4.64,1.48+lift),.065,(131,85,49))
         beam(s,(x,2.56,1.48+lift),(x,4.64,1.48+lift),.04,(168,109,57))
     for x in (2.1,5.9):s.box(x-.22,3.2,.39,x+.22,4.0,.77,GRAYSTONE)
-    chinese_roof(s,.13,.12,s.fw-.13,s.fh-.13,3.42,1.35,.48,.56)
+    chinese_roof(s,.13,.12,s.fw-.13,s.fh-.13,3.42,1.35,.48,.56,converge_far=True)
     # Attached east-side workshop and a visibly angled timber crane.
     s.box(s.fw-.20,.75,.4,s.fw+.95,3.12,2.65,CREAM)
-    chinese_roof(s,s.fw-.29,.65,s.fw+1.04,3.20,2.72,.72,.27,.42)
+    chinese_roof(s,s.fw-.29,.65,s.fw+1.04,3.20,2.72,.72,.27,.42,converge_far=True)
     beam(s,(s.fw+.75,3.45,.42),(s.fw+.75,3.45,3.5),.095,DARKWOOD)
     beam(s,(s.fw+.75,3.45,3.5),(s.fw+1.20,4.15,4.15),.075,DARKWOOD)
     beam(s,(s.fw+1.20,4.15,4.15),(s.fw+1.20,4.15,2.72),.019,GOLD,"metal")
@@ -271,7 +282,7 @@ def bank(s):
         moon_window(s,"left",x,2.13,.47)
         stone_lion(s,x,s.fh+.45,.47)
     side_windows(s,1.45,2); lantern_pair(s,3.25,1.35)
-    roof(s,3.68,1.42,flare=.55)
+    roof(s,3.68,1.42,flare=.55,converge_far=True)
 
 
 def inn(s):
@@ -361,7 +372,7 @@ def fortune(s):
     lantern_pair(s,3.10,1.10)
     for x in (.65,s.fw-.65):pot(s,x,s.fh+.32)
     signboard(s,2.85,1.7)
-    roof(s,3.28,1.32,flare=.55)
+    roof(s,3.28,1.32,flare=.55,converge_far=True)
 
 
 def house_res(s):
@@ -373,7 +384,7 @@ def house_res(s):
         red_lantern(s,x+.48,s.fh+.18,3.03)
     side_windows(s,1.40,2)
     for x in (.62,s.fw-.62):pot(s,x,s.fh+.25)
-    roof(s,3.25,1.26,color=(39,95,83),flare=.51)
+    roof(s,3.25,1.26,color=(39,95,83),flare=.51,converge_far=True)
 
 
 def itemshop(s):
@@ -386,7 +397,7 @@ def itemshop(s):
         s.prism((x,s.fh+.35),.15,.15,.39,.76,WHITE,n=10)
         s.prism((x,s.fh+.35),.105,.105,.76,.81,JADE,n=10)
     crate(s,2.05,s.fh+.48); pot(s,s.fw-.48,s.fh+.25)
-    roof(s,3.27,1.31,flare=.54)
+    roof(s,3.27,1.31,flare=.54,converge_far=True)
 
 
 BUILDINGS = (
