@@ -14,6 +14,115 @@ import { wrapMod, clamp, wrapSignedDelta, nowMs, TILE, resolveGlTex, portModeFro
 import { SEA_WORLD_W, SEA_WORLD_H, SEA_BUF_SIZE, SeaTile, SEA_CELL, SEA_CELL_COLS, SEA_PAGE_COLS, SEA_BUF_W, SEA_BUF_MAX_COL, SEA_BUF_MAX_ROW } from "../../data/sea_map.ts";
 
 const curDriftBox = { x: 0, y: 0, vx: 0, vy: 0, lastMs: 0 };
+const landmarkImages = new Map<number, HTMLImageElement | null>();
+const missingLandmarks = new Set<number>();
+const residenceAtlases = new Map<number, HTMLImageElement | null>();
+const missingResidenceAtlases = new Set<number>();
+// Regional style IDs follow the port order in port_layouts.json.
+const PORT_STYLES = [0,0,2,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,0,0,2,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,2,2,2,2,2,2,6,6,6,3,6,3,3,3,3,3,3,6,3,4,4,4,4,5,5,3];
+// Crops from port_layouts.json: residence, inn, item shop, tavern, market.
+const MINOR_BUILDING_RECTS: ReadonlyArray<ReadonlyArray<readonly [number, number, number, number]>> = [[[688,1368,672,480], [8,784,768,576], [1368,1368,672,480], [2336,784,768,576], [784,784,768,576]], [[688,1368,672,480], [8,784,768,576], [1368,1368,672,480], [2336,784,768,576], [784,784,768,576]], [[688,1368,672,480], [8,784,768,576], [1368,1368,672,480], [2336,784,768,576], [784,784,768,576]], [[2920,688,672,480], [2528,8,768,576], [8,1272,672,480], [784,688,768,576], [3304,8,768,576]], [[2920,688,672,480], [2528,8,768,576], [8,1272,672,480], [784,688,768,576], [3304,8,768,576]], [[1464,592,672,480], [1656,8,768,576], [2144,592,672,480], [8,592,768,576], [2432,8,768,576]], [[2920,688,672,480], [2528,8,768,576], [8,1272,672,480], [784,688,768,576], [3304,8,768,576]]];
+
+function loadedPortTiles(seaScene: SeaScene): Set<number> {
+  const covered = new Set<number>();
+  for (let id = 0; id < WorldConst.TOTAL_PORTS; id++) {
+    const img = landmarkImages.get(id);
+    if (!img?.complete || img.naturalWidth === 0) continue;
+    const port = seaScene.st.model.port(id);
+    if (!(port.region & PortRegion.DISCOVERED)) continue;
+    for (let dy = 0; dy < 2; dy++) {
+      for (let dx = 0; dx < 2; dx++) covered.add((port.y + dy) * SEA_WORLD_W + wrapMod(port.x + dx, SEA_WORLD_W));
+    }
+  }
+  return covered;
+}
+
+function hideLegacyPortTile(tile: number, wx: number, wy: number, covered: Set<number>): number {
+  return tile >= SeaTile.PORT_MIN && tile < SeaTile.SITE_MIN && covered.has(wy * SEA_WORLD_W + wrapMod(wx, SEA_WORLD_W))
+    ? SeaTile.PLAIN_TEMPERATE
+    : tile;
+}
+
+function drawPortLandmarks(ctx: CanvasRenderingContext2D, seaScene: SeaScene, baseWX: number, baseWY: number, offX: number, offY: number, vw: number, vh: number): void {
+  const ports = seaScene.st.model;
+  for (let id = 0; id < WorldConst.TOTAL_PORTS; id++) {
+    const port = ports.port(id);
+    if (!(port.region & PortRegion.DISCOVERED)) continue;
+    const px = wrapSignedDelta(port.x - baseWX, SEA_WORLD_W) * TILE - offX + TILE;
+    const py = (port.y - baseWY) * TILE - offY + TILE;
+    const anchor = ISO_ENABLED ? logicalToIso(px, py, vw, vh) : { x: px, y: py };
+    if (anchor.x < -110 || anchor.x > vw + 110 || anchor.y < -110 || anchor.y > vh + 110) continue;
+    if (!landmarkImages.has(id) && !missingLandmarks.has(id)) {
+      const img = new Image();
+      landmarkImages.set(id, null);
+      img.onload = () => landmarkImages.set(id, img);
+      img.onerror = () => { landmarkImages.delete(id); missingLandmarks.add(id); };
+      img.src = `${seaScene.c.art?.baseUrl}/port_landmarks/port_${String(id).padStart(3, "0")}.png`;
+    }
+    const img = landmarkImages.get(id);
+    if (!img?.complete || img.naturalWidth === 0) continue;
+    const style = PORT_STYLES[id] ?? 0;
+    if (!residenceAtlases.has(style) && !missingResidenceAtlases.has(style)) {
+      const atlas = new Image();
+      residenceAtlases.set(style, null);
+      atlas.onload = () => residenceAtlases.set(style, atlas);
+      atlas.onerror = () => { residenceAtlases.delete(style); missingResidenceAtlases.add(style); };
+      atlas.src = `${seaScene.c.art?.baseUrl}/buildings/bld_style_${style}.png`;
+    }
+    const atlas = residenceAtlases.get(style);
+    let seed = Math.imul(id + 1, 0x9e3779b1);
+    const random = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+    const centerX = anchor.x + (random() - 0.5) * 10;
+    const centerY = anchor.y + (random() - 0.5) * 6 + 8;
+    const objects: { x: number; y: number; w: number; h: number; main: boolean; sprite: number; flip: boolean }[] = [
+      { x: centerX, y: centerY, w: 76, h: 76, main: true, sprite: 0, flip: false },
+    ];
+    // Keep the ground contact within land tiles, including at diagonal coasts.
+    const onLand = (x: number, y: number, width: number): boolean => {
+      for (const ox of [-width * 0.28, 0, width * 0.28]) {
+        const logical = ISO_ENABLED ? isoToLogical(x + ox, y, vw, vh) : { x: x + ox, y };
+        const wx = baseWX + (logical.x + offX) / TILE - 1;
+        const wy = baseWY + (logical.y + offY) / TILE - 1;
+        if (!isGlobalSeaTileLand(seaScene, Math.floor(wx), Math.floor(wy))) return false;
+      }
+      return true;
+    };
+    const economy = ports.portEconomy(id);
+    const major = Math.max(economy.commerce, economy.industry) >= 500;
+    const count = (major ? 9 : 5) + Math.floor(random() * (major ? 4 : 3));
+    const spriteOffset = Math.floor(random() * MINOR_BUILDING_RECTS[style].length);
+    const angleOffset = random() * Math.PI * 2;
+    for (let i = 0; i < 100 && objects.length - 1 < count; i++) {
+      const angle = angleOffset + i * 2.399963229728653 + (random() - 0.5) * 0.4;
+      const radius = 38 + Math.sqrt(random()) * 52;
+      const width = 36 + Math.floor(random() * 23);
+      const sprite = (spriteOffset + objects.length - 1) % MINOR_BUILDING_RECTS[style].length;
+      const [, , sw, sh] = MINOR_BUILDING_RECTS[style][sprite];
+      const height = width * (sh / sw);
+      const x = centerX + Math.cos(angle) * radius;
+      const y = centerY + Math.sin(angle) * radius;
+      if (!onLand(x, y, width)) continue;
+      if (objects.some(other => Math.abs(x - other.x) < (width + other.w) * 0.35 && Math.abs(y - other.y) < (height + other.h) * 0.3)) continue;
+      objects.push({ x, y, w: width, h: height, main: false, sprite, flip: random() < 0.5 });
+    }
+    objects.sort((a, b) => a.y - b.y);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    for (const object of objects) {
+      if (object.main) ctx.drawImage(img, object.x - object.w / 2, object.y - object.h, object.w, object.h);
+      else if (atlas?.complete && atlas.naturalWidth > 0) {
+        const [sx, sy, sw, sh] = MINOR_BUILDING_RECTS[style][object.sprite];
+        ctx.save();
+        if (object.flip) {
+          ctx.translate(object.x * 2, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(atlas, sx, sy, sw, sh, object.x - object.w / 2, object.y - object.h, object.w, object.h);
+        ctx.restore();
+      }
+    }
+  }
+}
 
 function evalSmoothOceanDrift(m: WorldModel, tNow: number, paused: boolean): [number, number] {
   const { curDir, curStr } = getSeaEnv(m);
@@ -485,7 +594,8 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
       const padTop = ISO_ENABLED ? Math.ceil(Math.max(0, -Math.min(...corners.map(p => p.y))) / TILE) + 2 : 2;
       const padW = Math.max(viewCols + 4, Math.ceil(Math.max(...corners.map(p => p.x)) / TILE) + padLeft + 3);
       const padH = Math.max(viewRows + 4, Math.ceil(Math.max(...corners.map(p => p.y)) / TILE) + padTop + 3);
-      const nextSeaBufKey = `${baseWX},${baseWY},${padLeft},${padTop},${padW},${padH},${discSig}`;
+      const coveredPortTiles = loadedPortTiles(seaScene);
+      const nextSeaBufKey = `${baseWX},${baseWY},${padLeft},${padTop},${padW},${padH},${discSig},${[...coveredPortTiles].join(",")}`;
       if (!seaBufCacheBox.v || seaBufCacheBox.v.length !== padW * padH) {
         seaBufCacheBox.v = new Uint8Array(padW * padH);
         seaBufKeyBox.v = "";
@@ -498,7 +608,8 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
           if (wy < 0 || wy >= SEA_WORLD_H) continue;
           const rowOff = r * padW;
           for (let c = 0; c < padW; c++) {
-            seaBuf[rowOff + c] = getGlobalSeaTile(seaScene, baseWX - padLeft + c, wy);
+            const wx = baseWX - padLeft + c;
+            seaBuf[rowOff + c] = hideLegacyPortTile(getGlobalSeaTile(seaScene, wx, wy), wx, wy, coveredPortTiles);
           }
         }
         seaBufKeyBox.v = nextSeaBufKey;
@@ -586,10 +697,13 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
         lastSeaReadyBox.v = true;
         seaWaitStartMsBox.v = 0;
         evictUploadedGlImages(art, [albS, nrmS, matS, shipsAlbS, shipsNrmS]);
-        if (!scr?.presentGlCanvas?.(glOut)) {
+        if (landmarkImages.size > 0 || !scr?.presentGlCanvas?.(glOut)) {
           ctx.imageSmoothingEnabled = glOut.width !== baseRw || glOut.height !== baseRh;
           ctx.imageSmoothingQuality = "high";
           ctx.drawImage(glOut, 0, 0, glOut.width, glOut.height, 0, 0, vw, vh);
+          drawPortLandmarks(ctx, seaScene, baseWX, baseWY, offPxXF, offPxYF, vw, vh);
+        } else {
+          drawPortLandmarks(ctx, seaScene, baseWX, baseWY, offPxXF, offPxYF, vw, vh);
         }
         drawFloatingHud(seaScene, true);
         return;
@@ -611,6 +725,7 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
     seaWaitStartMsBox.v = 0;
   }
 
+  const coveredPortTiles = loadedPortTiles(seaScene);
   const wctx = getWideStageCtx(ctx, vw, vh);
   wctx.fillStyle = "#082040";
   wctx.fillRect(0, 0, vw, vh);
@@ -634,7 +749,8 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
     if (wy < 0 || wy >= SEA_WORLD_H) continue;
     const dy = r * TILE - offPxYInt;
     for (let c = minC; c <= maxC; c++) {
-      const t = getGlobalSeaTile(seaScene, baseWX + c, wy);
+      const wx = baseWX + c;
+      const t = hideLegacyPortTile(getGlobalSeaTile(seaScene, wx, wy), wx, wy, coveredPortTiles);
       drawSheetTileDirect(wctx, art, "seachip", t, c * TILE - offPxXInt, dy, TILE, TILE, scr, true);
     }
   }
@@ -643,6 +759,7 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
   for (const sp of visibleSprites) {
     drawSheetTileDirect(wctx, art, "sea_ships", sp.spriteIdx, Math.round(sp.xPx), Math.round(sp.yPx), sp.w, sp.h, scr, false);
   }
+  drawPortLandmarks(wctx, seaScene, baseWX, baseWY, offPxXInt, offPxYInt, vw, vh);
   applyAtmosphereTint(wctx, scr, vw, vh);
 
   if (wideStageCanvasBox.v && wctx !== ctx) {
