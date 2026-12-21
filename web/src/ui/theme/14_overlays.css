@@ -500,3 +500,12 @@ html.uw2-web-scaled .uw2-battle-hover-card {
 html.uw2-web-scaled .uw2-ctx-menu {
   zoom: var(--uw2-web-ui-scale);
 }
+.uw2-list-thumb {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  object-fit: cover;
+  border-radius: 5px;
+  vertical-align: middle;
+  margin-right: 7px;
+}

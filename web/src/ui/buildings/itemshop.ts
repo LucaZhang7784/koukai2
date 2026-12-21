@@ -1,3 +1,4 @@
+import { listThumb } from "../list_thumb.ts";
 import { MenuId, GameConst, ItemFlag, ItemKind } from "../../model/flags.ts";
 import { MessageId } from "../../text/message_ids.ts";
 // ui/buildings/itemshop.ts — 道具店一体化工作台
@@ -132,6 +133,8 @@ export async function runDomItemShopWorkbench(shop: ItemShop): Promise<void> {
           const nameSpan = document.createElement("span");
           nameSpan.className = "uw2-item-name";
           nameSpan.textContent = name;
+          const thumb = listThumb(art?.itemUrl?.(item.icon));
+          if (thumb) leftWrap.appendChild(thumb);
           leftWrap.appendChild(nameSpan);
           if (equipped) {
             const ep = document.createElement("span");

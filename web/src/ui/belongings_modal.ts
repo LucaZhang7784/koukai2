@@ -1,3 +1,4 @@
+import { listThumb } from "./list_thumb.ts";
 import { MenuId, GameConst, ItemFlag, ItemId, ItemKind } from "../model/flags.ts";
 import { MessageId } from "../text/message_ids.ts";
 // ui/belongings_modal.ts — 随身物一体化工作台与队形变更面板（从 ui/info_modal.ts 拆分）
@@ -92,6 +93,8 @@ export async function runDomBelongings(cmd: any): Promise<void> {
             const btn = document.createElement("button");
             btn.className = `uw2-row-card ${i === selIdx ? "selected" : ""}`;
             btn.innerHTML = `<span style="font-weight:700;">${dec(item.name)}</span><span style="color:#8a5d17;font-weight:700;">${eq ? "★" : ""}</span>`;
+            const thumb = listThumb(art?.itemUrl?.(item.icon));
+            if (thumb) btn.firstElementChild?.prepend(thumb);
             btn.addEventListener("click", () => { selIdx = i; statusNotice = ""; render(); });
             left.appendChild(btn);
           });

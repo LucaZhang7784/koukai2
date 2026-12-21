@@ -11,6 +11,7 @@ import { UI_STR } from "./strings.ts";
 import { formatGaidenLogEntry } from "../game/gaiden_info.ts";
 import { renderPersonDetailsCard, renderPersonIdentityHead, renderPersonListItem, renderPersonStatGrid, renderShipDetailsCard } from "./info_cards.ts";
 import { element, mountMateWageForm } from "./info_modal/lord.ts";
+import { listThumb } from "./list_thumb.ts";
 
 const INFO_TABS = ["舰队与积载", "人物", "发现物", "航海日志"] as const;
 
@@ -510,6 +511,8 @@ export async function runDomInfoHub(cmd: any, initialTab = 0): Promise<void> {
           const btn = document.createElement("button");
           btn.className = `uw2-row-card ${i === selDiscIdx ? "selected" : ""}`;
           btn.textContent = rec.name;
+          const thumb = listThumb(art?.discoveryUrl?.(rec.icon));
+          if (thumb) btn.prepend(thumb);
           btn.addEventListener("click", () => { selDiscIdx = i; render(); });
           left.appendChild(btn);
         });

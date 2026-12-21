@@ -1,3 +1,4 @@
+import { cannonThumbUrl, listThumb } from "../list_thumb.ts";
 // ui/buildings/shipyard.ts — 造船厂一体化工作台与剩余货物分配弹窗
 import { figureheadItems, hullMaterialItems } from "../../data/name_items.ts";
 import { GameConst, ShipSlotFlag, ShipFlag, DailyFlag } from "../../model/flags.ts";
@@ -378,6 +379,8 @@ export async function runDomShipyardWorkbench(b: Buildings): Promise<void> {
                 "display:flex;justify-content:space-between;align-items:center;padding:7px 10px;font-size:13px;" +
                 (isRare ? "border-color:rgba(184,134,11,0.75);background:rgba(255,244,204,0.72);" : "");
               gb.innerHTML = `<span style="${isRare ? "font-weight:700;color:#7c4d08;" : ""}">${isRare ? "★ " : ""}${nm}</span><span style="color:#7c5216;">${unitP.toLocaleString()}</span>`;
+          const gunThumb = listThumb(cannonThumbUrl(v));
+          if (gunThumb) gb.firstElementChild?.prepend(gunThumb);
               gb.addEventListener("click", () => { selGun = v; render(); });
               gGrid.appendChild(gb);
             }

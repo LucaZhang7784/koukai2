@@ -5,6 +5,7 @@ import { state, type VillageFilter, decText, formatLatLon, getColonyEntry, DISC_
 import { makeChipRow, renderContents } from "./window.ts";
 import { drawWorldPins } from "./ports.ts";
 import { SEA_WORLD_W } from "../../data/sea_map.ts";
+import { listThumb } from "../list_thumb.ts";
 
 export function renderVillagesTab(root: HTMLElement, ctx: any): void {
   const m = ctx.state.model;
@@ -114,6 +115,10 @@ export function renderVillagesTab(root: HTMLElement, ctx: any): void {
       info.className = "uw2-exp-row-main";
       info.innerHTML = `<div class="uw2-exp-row-title">#${e.id} ${e.name} <span class="uw2-badge">${e.cat}</span> <span class="uw2-badge ${e.statusCls}">${e.statusText}</span></div>`
         + `<div class="uw2-slot-sub">${e.latlon} · (${e.x}, ${e.y}) · 距当前 ${e.dist} 格</div>`;
+      if (!e.isSupply) {
+        const thumb = listThumb(`/assets/${m.isGaiden ? "gaiden" : "art"}/discoveries/disc_${String(e.id).padStart(3, "0")}.png`);
+        if (thumb) info.querySelector(".uw2-exp-row-title")?.prepend(thumb);
+      }
 
       const acts = document.createElement("div");
       acts.className = "uw2-group";

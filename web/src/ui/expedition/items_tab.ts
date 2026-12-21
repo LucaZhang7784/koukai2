@@ -1,3 +1,4 @@
+import { listThumb } from "../list_thumb.ts";
 // ui/expedition/items_tab.ts — 航海统筹面板「随身宝物」页签
 import { GameConst, ItemFlag } from "../../model/flags.ts";
 import {
@@ -148,6 +149,8 @@ export function renderItemsTab(root: HTMLElement, ctx: any, refresh: () => void)
         (equipped ? ` <span class="uw2-badge ok">已装备</span>` : "") +
         `</div>` +
         `<div class="uw2-slot-sub">${formatItemPowerDesc(kind, item.power)} · 参考价 ${price.toLocaleString()}</div>`;
+      const thumb = listThumb(ctx.art?.itemUrl?.(item.icon));
+      if (thumb) info.querySelector(".uw2-exp-row-title")?.prepend(thumb);
     }
 
     card.appendChild(info);
@@ -280,6 +283,8 @@ export function renderItemsTab(root: HTMLElement, ctx: any, refresh: () => void)
       info.innerHTML =
         `<div class="uw2-exp-row-title">#${id} ${displayName} <span class="uw2-badge">${kindName}</span></div>` +
         `<div class="uw2-slot-sub">${formatItemPowerDesc(kind, item.power)} · 参考价 ${price.toLocaleString()}</div>`;
+      const thumb = listThumb(ctx.art?.itemUrl?.(item.icon));
+      if (thumb) info.querySelector(".uw2-exp-row-title")?.prepend(thumb);
 
       const acts = document.createElement("div");
       acts.className = "uw2-group";

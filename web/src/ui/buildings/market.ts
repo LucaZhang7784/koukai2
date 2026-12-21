@@ -9,6 +9,7 @@ import { createDomModal, createSegGroup } from "../modal_base/modal.ts";
 import { createScrollMemory } from "../modal_base/stack.ts";
 import { getBuildingArtUrl, mountBuildingBanner, syncTabButtons } from "../modal_base/navigation.ts";
 import { renderUnifiedInvestPane } from "./shared.ts";
+import { goodThumbUrl, listThumb } from "../list_thumb.ts";
 import type { Market } from "../../scenes/market.ts";
 import type { PrintfArg } from "../../text/printf.ts";
 
@@ -238,6 +239,7 @@ export function runDomMarketWorkbench(market: Market): Promise<void> {
           const row = document.createElement("button");
           row.className = `uw2-row-card ${i === selGoodIdx ? "selected" : ""}`;
           row.innerHTML = `<span class="uw2-item-name" style="${g.isSpec ? "color:#9e5a00;" : ""}">${g.name}</span><span class="uw2-item-price">${g.price} <small class="uw2-item-meta">(${g.idx}%)</small></span>`;
+          row.querySelector(".uw2-item-name")?.prepend(listThumb(goodThumbUrl(g.code))!);
           row.addEventListener("click", () => { selGoodIdx = i; qty = 0; haggleOpen = false; agreedUnit = null; render(); });
           glist.appendChild(row);
         });
@@ -409,6 +411,7 @@ export function runDomMarketWorkbench(market: Market): Promise<void> {
             const row = document.createElement("button");
             row.className = `uw2-row-card ${i === selCargoIdx ? "selected" : ""}`;
             row.innerHTML = `<span class="uw2-item-name">${cg.name} ×${cg.amt}</span><span class="uw2-item-price ok">${cg.sellPrice}</span>`;
+          row.querySelector(".uw2-item-name")?.prepend(listThumb(goodThumbUrl(cg.g))!);
             row.addEventListener("click", () => { selCargoIdx = i; cargoSelByShip.set(selShipIdx, i); qty = cg.amt; render(); });
             clist.appendChild(row);
           });
@@ -530,6 +533,7 @@ export function runDomMarketWorkbench(market: Market): Promise<void> {
           const card = document.createElement("div");
           card.className = "uw2-slot-card";
           card.innerHTML = `<span class="uw2-item-name">${dec(market.goodsName(g))}</span><span class="uw2-item-price">${buyStr} / ${market.sellPrice(g)}</span>`;
+          card.querySelector(".uw2-item-name")?.prepend(listThumb(goodThumbUrl(g))!);
           rightList.appendChild(card);
         }
         rightPane.append(rTitle, rightList);

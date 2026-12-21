@@ -1,3 +1,4 @@
+import { goodThumbUrl, listThumb } from "../list_thumb.ts";
 // ui/fleet_modal/cargo.ts — 口粮、水量与货物编辑器
 import { GameConst, ShipSlotFlag, Supply } from "../../model/flags.ts";
 import { heroOrDockSlot, heroShipSlot } from "../../model/world_helpers.ts";
@@ -353,6 +354,7 @@ export function mountFleetCargoEditor(opts: FleetCargoEditorOptions): { listEl: 
 
     const nameCol = makeEl("div", "uw2-fleet-cargo-name-col");
     const nameEl = makeEl("span", "uw2-fleet-cargo-name", itemName(code));
+    if (!(code & Supply.FLAG)) nameEl.prepend(listThumb(goodThumbUrl(code))!);
     const kindTag = makeEl("span", "uw2-fleet-cargo-tag", (code & Supply.FLAG) ? "补给" : "货物");
     const poolTagEl = makeEl("span", "uw2-fleet-cargo-pool");
     nameCol.append(nameEl, kindTag, poolTagEl);
