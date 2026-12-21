@@ -47,15 +47,31 @@ def beam(s, a, b, radius=.05, color=OAK):
     s.quad(p(b,corners[0]),p(b,corners[1]),p(b,corners[2]),p(b,corners[3]),color,"wood")
 
 
-def steep_gable_roof(s, x0, y0, x1, y1, eave, rise, color=SLATE, axis="x"):
+def roof_taper_point(x, y, z, x0, y0, x1, y1, eave, rise):
+    """Converge only roof-height vertices toward the far plan edges."""
+    if z < eave:
+        return x, y, z
+    cx, cy = (x0+x1)/2, (y0+y1)/2
+    far_x = min(1.0, max(0.0, (cx-x)/max(cx-x0, .001)))
+    far_y = min(1.0, max(0.0, (cy-y)/max(cy-y0, .001)))
+    return (x + .025*(x1-x0)*far_x,
+            y + .025*(y1-y0)*far_y,
+            z - .018*rise*far_x)
+
+
+def steep_gable_roof(s, x0, y0, x1, y1, eave, rise, color=SLATE, axis="x", compact=False):
     """A solid pitched roof; axis names the direction of the ridge."""
     half_span = (y1-y0)/2 if axis == "x" else (x1-x0)/2
-    rise = max(rise, half_span*math.tan(math.radians(50)))
+    if not compact:
+        rise = max(rise, half_span*math.tan(math.radians(50)))
     if axis == "x":
         ym = (y0+y1)/2
         a,b = (x0,y0,eave),(x1,y0,eave)
         c,d = (x1,y1,eave),(x0,y1,eave)
         r0,r1 = (x0,ym,eave+rise),(x1,ym,eave+rise)
+        if compact:
+            taper = lambda p: roof_taper_point(*p, x0, y0, x1, y1, eave, rise)
+            a,b,c,d,r0,r1 = map(taper, (a,b,c,d,r0,r1))
         s.quad(a,b,r1,r0,color,"tile")
         s.quad(r0,r1,c,d,color,"tile")
         s.tri(a,r0,d,BRICK)
@@ -65,6 +81,9 @@ def steep_gable_roof(s, x0, y0, x1, y1, eave, rise, color=SLATE, axis="x"):
         a,b = (x0,y0,eave),(x1,y0,eave)
         c,d = (x1,y1,eave),(x0,y1,eave)
         r0,r1 = (xm,y0,eave+rise),(xm,y1,eave+rise)
+        if compact:
+            taper = lambda p: roof_taper_point(*p, x0, y0, x1, y1, eave, rise)
+            a,b,c,d,r0,r1 = map(taper, (a,b,c,d,r0,r1))
         s.quad(a,r0,r1,d,color,"tile")
         s.quad(r0,b,c,r1,color,"tile")
         s.tri(a,b,r0,BRICK)
@@ -227,8 +246,8 @@ def palace(s):
 
 def church(s):
     foundation(s,9,7,5.10,SAND)
-    steep_gable_roof(s,1.1,.35,8.75,6.72,5.12,2.35,axis="y")
-    s.tri((1.1,6.76,5.1),(8.75,6.76,5.1),(4.925,6.76,7.47),SAND)
+    steep_gable_roof(s,1.1,.35,8.75,6.72,5.12,1.85,axis="y",compact=True)
+    s.tri((1.1,6.76,5.1),(8.75,6.76,5.1),(4.925,6.76,6.97),SAND)
     door(s,4.85,1.55,2.50)
     # Radial rose beneath the front gable.
     s.prism((4.85,6.85),.44,.06,3.62,4.47,GLASS,16,"glass")
@@ -296,7 +315,7 @@ def inn(s):
     door(s,4.1)
     timber(s,8,6,2.08,4.02)
     windows(s,(1.15,3.0,5.3,7.0),(1.2,3,4.8),(2.72,),.54,.76)
-    steep_gable_roof(s,.18,.16,8.30,6.35,4.03,2.32,axis="y")
+    steep_gable_roof(s,.18,.16,8.30,6.35,4.03,1.82,axis="y",compact=True)
     dormer(s,"left",2.1,4.65,.9,1.15)
     dormer(s,"left",5.9,4.65,.9,1.15)
     chimney(s,6.55,.85,7.05,1.35,4.5,7.1)
@@ -311,7 +330,7 @@ def market(s):
         awning(s,"right",y,2.30,1.05)
     for x,y in ((1.0,6.35),(1.6,6.55),(6.3,6.4),(7.1,6.35)):
         crate(s,x,y)
-    steep_gable_roof(s,.2,.18,7.8,5.83,4.08,2.25,axis="y")
+    steep_gable_roof(s,.2,.18,7.8,5.83,4.08,1.76,axis="y",compact=True)
     stepped_gable(s,"left",2.6,5.4,5.82,4.08,2.58)
     s.prism((4,3.0),.40,.40,6.2,7.15,SAND)
     spire_cap(s,(4,3.0),.44,7.15,1.8)
@@ -324,7 +343,7 @@ def office(s):
     s.tri((3.2,6.08,2.43),(4.8,6.08,2.43),(4,6.08,2.95),SAND)
     for x in (3.15,4.85):
         beam(s,(x,6.10,.55),(x,6.10,2.45),.09,SAND)
-    steep_gable_roof(s,.2,.2,7.8,5.83,4.03,2.30,axis="x")
+    steep_gable_roof(s,.2,.2,7.8,5.83,4.03,1.80,axis="x",compact=True)
     stepped_gable(s,"right",.2,5.85,7.77,4.03,2.53)
     stepped_gable(s,"right",.2,5.85,.15,4.03,2.53)
     s.prism((4,3),.43,.43,6.17,7.08,SAND)
@@ -337,11 +356,13 @@ def tavern(s):
     door(s,2.15)
     timber(s,8,6,2.12,3.93)
     windows(s,(1.0,3.75,6.8),(1.25,3.15,4.8),(2.65,),.55,.75)
-    steep_gable_roof(s,.2,.2,7.75,5.78,3.95,2.25,axis="x")
-    s.box(4.15,3.42,2.12,7.85,6.55,4.63,PLASTER)
+    steep_gable_roof(s,.2,.2,7.75,5.78,3.95,1.80,axis="x",compact=True)
+    s.box(4.15,3.42,2.12,7.85,6.55,3.80,PLASTER)
     for x in (4.2,5.75,7.75):
         beam(s,(x,6.58,2.12),(x,6.58,4.62),.08,OAK)
-    steep_gable_roof(s,4.08,3.32,7.92,6.68,4.63,2.48,axis="y")
+    # The tapered cross ridge begins exactly on the main ridge at y = 2.99.
+    cross_y0 = (2.99 - .025*6.68)/.975
+    steep_gable_roof(s,4.08,cross_y0,7.92,6.68,3.80,1.95,axis="y",compact=True)
     chimney(s,1.0,1.05,1.55,1.60,4.30,7.1)
     for x in (1.0,3.15):
         barrel(s,x,6.50)
@@ -359,7 +380,7 @@ def wharf(s):
     for x in (1.0,6.0):
         for z in (1.1,2.85,4.55):
             s.arch("left",x,z,.48,.7,.04,GLASS,"glass")
-    steep_gable_roof(s,.18,.18,6.82,5.83,6.17,2.85,axis="y")
+    steep_gable_roof(s,.18,.18,6.82,5.83,6.17,2.23,axis="y",compact=True)
     stepped_gable(s,"left",.18,6.82,5.84,6.17,4.10,steps=6)
     beam(s,(3.5,5.65,10.1),(3.5,7.0,10.1),.10,OAK)
     s.prism((3.5,6.88),.16,.16,9.94,10.20,STONE,12,"metal")
