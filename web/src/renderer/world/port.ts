@@ -142,6 +142,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const by = b.y * TILE - camPxY;
       const bw = b.w * TILE;
       const bh = b.h * TILE;
+      const spriteYShift = b.kStr.startsWith("shipyard|") ? 20 : 0;
       if (ISO_ENABLED) {
         const left = project(bx, by + bh);
         const right = project(bx + bw, by);
@@ -149,13 +150,13 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
         const isoW = right.x - left.x;
         const isoH = isoW * (bh / Math.max(1, bw));
         const xPx = left.x;
-        const yPx = bottom.y - isoH;
+        const yPx = bottom.y - isoH - spriteYShift;
         if (xPx + isoW < -128 || xPx > vw + 128 || bottom.y < -128 || yPx > vh + 128) continue;
         visibleBuildings.push({ xPx, yPx, sortY: project(bx + bw * 0.5, by + bh * 0.5).y, w: isoW, h: isoH, isoX0: bx, isoY0: by, isoX1: bx + bw, isoY1: by + bh, uvRect: b.uvRect });
       } else {
         if (!onScreen(project(bx + bw * 0.5, by + bh).x, project(bx + bw * 0.5, by + bh).y, Math.max(128, bw, bh))) continue;
         visibleBuildings.push({
-          ...upright(bx + bw * 0.5, by + bh, bw, bh),
+          ...upright(bx + bw * 0.5, by + bh - spriteYShift, bw, bh),
           w: bw,
           h: bh,
           uvRect: b.uvRect,
