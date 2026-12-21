@@ -793,6 +793,18 @@ body[data-uw2-battle="1"] .uw2-dialog-floating {
   line-height: 1;
 }
 
+/* Duel panels use navy glass and brass typography. */
+.uw2-duel-hud { --uw2-ink: #f4ecdc; --uw2-ink-muted: #b5c8d4; font-family: var(--uw2-font-serif); font-variant-numeric: tabular-nums; }
+.uw2-duel-hud .uw2-card, .uw2-duel-stage-vs, .uw2-duel-stage-result { background: linear-gradient(180deg, rgba(16, 33, 46, 0.78), rgba(9, 20, 30, 0.82)); color: #f4ecdc; border: 1px solid #a78345; box-shadow: 0 8px 20px rgba(2, 10, 18, 0.55), inset 0 0 0 1px rgba(212, 175, 98, 0.2); backdrop-filter: blur(12px) saturate(1.18); -webkit-backdrop-filter: blur(12px) saturate(1.18); }
+.uw2-duel-hud .uw2-duel-crest-head, .uw2-duel-hud .uw2-duel-affinity { color: #e7c87e; }
+.uw2-duel-hud .uw2-duel-hp-track, .uw2-duel-hud .uw2-duel-tug { background: rgba(3, 12, 22, 0.56); border-color: rgba(212, 175, 98, 0.36); }
+.uw2-duel-hud .uw2-duel-move-card { background: linear-gradient(180deg, rgba(29, 55, 70, 0.88), rgba(15, 34, 47, 0.92)); color: #f4ecdc; border-color: rgba(196, 158, 86, 0.65); font-family: var(--uw2-font-serif); }
+.uw2-duel-hud .uw2-duel-move-card:hover, .uw2-duel-hud .uw2-duel-move-card.selected { background: linear-gradient(180deg, #36505a, #1b333f); border-color: #d4ad5a; box-shadow: 0 0 0 2px rgba(212, 173, 90, 0.25), 0 4px 12px rgba(2, 10, 18, 0.4); }
+.uw2-duel-hud .uw2-duel-move-name { color: inherit; }
+.uw2-duel-hud .uw2-duel-keycap { background: rgba(3, 12, 22, 0.5); color: #e7c87e; border-color: rgba(212, 175, 98, 0.45); }
+.uw2-duel-hud .uw2-duel-fighter-box { background: rgba(9, 20, 30, 0.38); }
+.uw2-duel-stage-port-img { width: min(24vw, 260px); height: min(47vh, 380px); object-fit: contain; border-radius: 0; }
+
 /* 酒馆赌博牌面与骰子 */
 .uw2-card-row {
   display: flex;

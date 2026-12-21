@@ -145,20 +145,25 @@ export function syncDomDuelHud(duel: Duel) {
       `<div class="uw2-duel-port" data-side="hero"></div>` +
     `</div>`;
 
+  const fullBodySrc = (portrait: number): string | null =>
+    !isGaiden && portrait >= 0 && portrait <= 2
+      ? `${art.baseUrl}/duel/captain_${String(portrait).padStart(3, "0")}.png`
+      : null;
+
   const eSlot = topBar.querySelector('[data-side="enemy"]');
   const hSlot = topBar.querySelector('[data-side="hero"]');
   void getPersonPortraitSrc(art, personPortrait(enemyP), { isGaiden }).then(src => {
     if (src && eSlot && eSlot.isConnected) eSlot.innerHTML = `<img src="${src}" class="uw2-portrait-img uw2-duel-port-img" />`;
     if (src && stageCard && stageCard.isConnected) {
       const se = stageCard.querySelector('[data-stage-side="enemy"]');
-      if (se) se.innerHTML = `<img src="${src}" class="uw2-portrait-img uw2-duel-stage-port-img" />`;
+      if (se) se.innerHTML = `<img src="${fullBodySrc(enemyP.portrait) ?? src}" class="uw2-duel-stage-port-img" />`;
     }
   });
   void getPersonPortraitSrc(art, personPortrait(heroP), { isGaiden }).then(src => {
     if (src && hSlot && hSlot.isConnected) hSlot.innerHTML = `<img src="${src}" class="uw2-portrait-img uw2-duel-port-img" />`;
     if (src && stageCard && stageCard.isConnected) {
       const sh = stageCard.querySelector('[data-stage-side="hero"]');
-      if (sh) sh.innerHTML = `<img src="${src}" class="uw2-portrait-img uw2-duel-stage-port-img" />`;
+      if (sh) sh.innerHTML = `<img src="${fullBodySrc(heroP.portrait) ?? src}" class="uw2-duel-stage-port-img" />`;
     }
   });
 
