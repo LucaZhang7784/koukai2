@@ -654,6 +654,7 @@ uniform highp vec2 uCamPx;
 uniform highp vec2 uMapSize;
 uniform highp float uTilePx;
 uniform float uPortStyle;
+uniform float uSnowFactor;
 uniform highp float uTimeSec;
 uniform float uAtmosphereLevel;
 uniform float uSimpleWater;
@@ -672,6 +673,7 @@ void evalProcHarborWater(highp vec2 tc, out vec3 alb, out vec3 nrm) {
   vec2 facet = planarFacet(tc * uTilePx, 56.0);
   alb = mix(vec3(0.031, 0.188, 0.267), vec3(0.067, 0.310, 0.404), facet.x);
   alb += vec3(0.004, 0.010, 0.012) * facet.y;
+  if (uSnowFactor > 0.01) alb = mix(alb, vec3(0.12, 0.28, 0.36), uSnowFactor * 0.55);
   nrm = vec3(0.5, 0.5, 1.0);
 }
 
@@ -771,6 +773,12 @@ void main() {
       else if (abs(uPortStyle - 2.0) < 0.4) cGrass *= vec3(1.06, 0.99, 0.88);
       else if (abs(uPortStyle - 3.0) < 0.4 || abs(uPortStyle - 4.0) < 0.4) cGrass *= vec3(0.97, 1.06, 0.92);
       else if (abs(uPortStyle - 5.0) < 0.4) cGrass *= vec3(0.95, 1.03, 0.98);
+      if (uSnowFactor > 0.01) {
+        float drift = texture(uNoiseTex, tileCoord * 0.018).r * 0.65
+                    + texture(uNoiseTex, tileCoord * 0.047 + vec2(0.31, 0.17)).r * 0.35;
+        vec3 snow = mix(vec3(0.64, 0.76, 0.86), vec3(0.88, 0.92, 0.95), smoothstep(0.25, 0.78, drift));
+        cGrass = mix(cGrass, snow, uSnowFactor);
+      }
       nGrass = textureGrad(uGroundNrmTex, qGrass + pLocal, gdx, gdy).rgb;
     }
 
@@ -788,6 +796,7 @@ void main() {
       if (abs(uPortStyle - 1.0) < 0.4 || abs(uPortStyle - 4.0) < 0.4 || abs(uPortStyle - 5.0) < 0.4) {
         cCobble *= vec3(0.84, 0.87, 0.93);
       }
+      if (uSnowFactor > 0.01) cCobble = mix(cCobble, vec3(0.82, 0.87, 0.92), uSnowFactor * 0.48);
       nCobble = textureGrad(uGroundNrmTex, qCobble + pCobble, gcdx, gcdy).rgb;
     }
 
@@ -801,6 +810,10 @@ void main() {
       );
       if (abs(uPortStyle - 1.0) < 0.4) cSand *= vec3(0.95, 0.97, 1.01);
       else if (uPortStyle < 0.5 || abs(uPortStyle - 2.0) < 0.4) cSand *= vec3(1.04, 0.99, 0.91);
+      if (uSnowFactor > 0.01) {
+        float frost = texture(uNoiseTex, tileCoord * 0.035 + vec2(0.19, 0.43)).r;
+        cSand = mix(cSand, vec3(0.75, 0.84, 0.90) * (0.94 + frost * 0.10), uSnowFactor);
+      }
       nSand = textureGrad(uGroundNrmTex, qSand + pLocal, gdx, gdy).rgb;
     }
 
@@ -822,6 +835,10 @@ void main() {
         : smoothstep(0.18, 0.82, wW + coastNoise);
       float wallLip = isQuayWall ? (1.0 - smoothstep(0.0, 0.14, abs(wW - 0.50)) * 0.24) : 1.0;
       baseCol = mix(landCol * wallLip, wAlb, shoreMix);
+      if (uSnowFactor > 0.01 && !isQuayWall) {
+        float iceEdge = smoothstep(0.20, 0.43, wW) * (1.0 - smoothstep(0.48, 0.78, wW));
+        baseCol = mix(baseCol, vec3(0.72, 0.84, 0.89), iceEdge * uSnowFactor * 0.28);
+      }
       nrmEnc = mix(landNrm, wNrmEnc, shoreMix);
       isWater = shoreMix;
       specStr = mix(landSpec, 0.08, shoreMix);

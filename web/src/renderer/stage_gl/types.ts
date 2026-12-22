@@ -74,6 +74,7 @@ export interface StageRenderParams {
   groundNrm?: StageImageSource | null;
   imgUrls?: Partial<Record<string, string | null>>;
   portStyle?: number;
+  snowFactor?: number;
   sceneKind?: "port" | "sea";
   worldOriginPx?: [number, number];
   stormMix?: number;

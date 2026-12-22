@@ -28,6 +28,8 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   const sys = portScene.c?.sys;
   const tNow = sys?._frameDriverActive && typeof sys.lastFrameMs === "number" ? sys.lastFrameMs : nowMs();
   const portId = portScene.port ?? -1;
+  const portY = portId >= 100 ? portScene.m.port(portId)?.y : undefined;
+  const snowFactor = portY === undefined ? 0 : portY <= 165 ? 1 : portY <= 215 ? 0.72 : 0;
   const gapReset = !portSmoothBox.v || portSmoothBox.v.scene !== portScene || portSmoothBox.v.portId !== portId || tNow - portSmoothBox.v.lastMs > 220;
   const dt = gapReset ? 16 : Math.min(50, Math.max(0, tNow - portSmoothBox.v!.lastMs));
 
@@ -213,13 +215,15 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
     const arrowStyle = (portLayout?.style ?? 0) % 7;
     const u0 = arrowStyle / 7 + 0.002;
     const u1 = (arrowStyle + 1) / 7 - 0.002;
-    const aSz = Math.round(TILE * 0.86);
+    const aSz = Math.round(TILE * 1.65);
     for (let k = 0; k < 12; k++) {
       const [dxTile, dyTile] = portScene.entrance(k);
       if ((dxTile === 0 && dyTile === 0) || dxTile >= P_MAP_W - 1 || dyTile >= P_MAP_W - 1) continue;
       const bob = Math.sin(tNow * 0.0045 + k * 0.7) * 3.0;
       const ax = Math.round((dxTile + 1.0) * TILE - aSz * 0.5 - camPxX);
-      const ay = Math.round((dyTile + 1.04) * TILE + bob - camPxY);
+      const ay = ISO_ENABLED
+        ? Math.round((dyTile + 1.15) * TILE + bob - camPxY)
+        : Math.round((dyTile + 0.35) * TILE - aSz * (37 / 96) + bob - camPxY);
       const bldBottom = (dyTile + 1.0) * TILE - camPxY;
       const arrowAnchorY = ISO_ENABLED ? ay : ay + aSz;
       if (!onScreen(project(ax + aSz * 0.5, arrowAnchorY).x, project(ax + aSz * 0.5, arrowAnchorY).y, 128)) continue;
@@ -314,6 +318,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
           port_props_nrm: useGlPortProps ? propsNrmS.url : null,
         },
         portStyle: portLayout?.style ?? 0,
+        snowFactor,
       });
       if (glOut && glLive.isReady()) {
         lastPortIdBox.v = portId;
@@ -385,14 +390,20 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
         const g = gMap[rowOff + mx];
         const dx = mx * TILE - camPxX;
         if (g === 0) {
-          wctx.fillStyle = "#104490";
+          wctx.fillStyle = snowFactor > 0 ? "#31566d" : "#104490";
           wctx.fillRect(dx, dy, TILE, TILE);
         } else if (groundAlb && gw > 0 && gh > 0) {
           const qx = g === 3 ? 0 : g === 2 ? gw >> 1 : (gStyle < 2 ? 0 : gw >> 1);
           const qy = g === 1 ? 0 : gh >> 1;
           wctx.drawImage(groundAlb, qx, qy, gw >> 1, gh >> 1, dx, dy, TILE, TILE);
+          if (snowFactor > 0) {
+            wctx.fillStyle = g === 3 ? `rgba(208, 222, 235, ${snowFactor * 0.48})` : g === 2 ? `rgba(192, 218, 230, ${snowFactor * 0.85})` : `rgba(220, 234, 242, ${snowFactor * 0.9})`;
+            wctx.fillRect(dx, dy, TILE, TILE);
+          }
         } else {
-          wctx.fillStyle = g === 3 ? "#8c8274" : g === 2 ? "#bea06e" : "#2f6b3a";
+          wctx.fillStyle = snowFactor > 0
+            ? g === 3 ? "#aeb9c4" : g === 2 ? "#c0dae6" : "#dceaf2"
+            : g === 3 ? "#8c8274" : g === 2 ? "#bea06e" : "#2f6b3a";
           wctx.fillRect(dx, dy, TILE, TILE);
         }
       }

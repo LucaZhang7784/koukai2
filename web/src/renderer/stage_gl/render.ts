@@ -337,6 +337,7 @@ export const renderMethods = {
       gl.uniform2f(this.uLoc(this.progPortGround, "uMapSize"), p.mapW, p.mapH);
       gl.uniform1f(this.uLoc(this.progPortGround, "uTilePx"), p.tilePx);
       gl.uniform1f(this.uLoc(this.progPortGround, "uPortStyle"), p.portStyle ?? 0);
+       gl.uniform1f(this.uLoc(this.progPortGround, "uSnowFactor"), p.snowFactor ?? 0);
       gl.uniform1f(this.uLoc(this.progPortGround, "uTimeSec"), p.timeSec);
       gl.uniform1f(this.uLoc(this.progPortGround, "uAtmosphereLevel"), q.atmosphereLevel);
       gl.uniform1f(this.uLoc(this.progPortGround, "uSimpleWater"), q.simpleWater ? 1.0 : 0.0);
