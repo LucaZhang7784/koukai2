@@ -70,3 +70,27 @@
 :where(.uw2-modal, .uw2-float-win) :is(.uw2-btn-danger, .uw2-pill.err) { border-color: rgba(255, 156, 156, 0.5); }
 :where(.uw2-modal, .uw2-float-win) :is(.uw2-modal-body, .uw2-float-body, .uw2-list-col, .uw2-pane) { scrollbar-color: rgba(201, 166, 89, 0.58) rgba(9, 20, 28, 0.52); }
 :where(.uw2-modal, .uw2-float-win) :is(hr, .uw2-land-divider, .uw2-order-sep) { border-color: rgba(201, 166, 89, 0.28); background: rgba(201, 166, 89, 0.28); }
+
+/* Building prompts and older overlay panels still use pale inline or legacy surfaces. */
+.uw2-modal :is(.uw2-tabs, .uw2-step-row, .uw2-stepper, .uw2-design-grid, .uw2-fm-row, .uw2-dossier, .uw2-empty, .uw2-map-sel-bar, .uw2-land-speech.is-confirm, .uw2-slot-card.is-moved),
+.uw2-float-win :is(.uw2-step-row, .uw2-stepper, .uw2-design-grid, .uw2-fm-row, .uw2-dossier, .uw2-empty),
+:is(.uw2-modal, .uw2-float-win) div[style*="background:rgba(255"],
+:is(.uw2-modal, .uw2-float-win) div[style*="background:#fff"],
+:is(.uw2-modal, .uw2-float-win) div[style*="background:#f5f5f5"] {
+  background: rgba(18, 36, 49, 0.82) !important;
+  border: 1px solid rgba(201, 166, 89, 0.28) !important;
+  color: #f1e6cd !important;
+}
+
+.uw2-modal :is(.uw2-modal-header, .uw2-modal-toolbar, .uw2-modal-body > .uw2-tabs),
+.uw2-float-win .uw2-float-head {
+  background: rgba(18, 36, 49, 0.82) !important;
+  border-color: rgba(201, 166, 89, 0.28) !important;
+  color: #f1e6cd !important;
+}
+
+:is(.uw2-modal, .uw2-float-win) :is(.uw2-step-btn, .uw2-stepper-btn):disabled {
+  background: rgba(18, 36, 49, 0.82) !important;
+  border-color: rgba(201, 166, 89, 0.28) !important;
+  color: #f1e6cd !important;
+}

@@ -28,7 +28,7 @@
   --uw2-ink-muted: #66523a;
   --uw2-wood: #3d2817;
   --uw2-danger: #a9382b;
-  --uw2-font-ui: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --uw2-font-ui: "Noto Sans SC", "Noto Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --uw2-font-serif: "Noto Serif SC", "Source Han Serif SC", Georgia, "Palatino Linotype", serif;
   --uw2-android-safe-top: 0px;
   --uw2-android-safe-right: 0px;
