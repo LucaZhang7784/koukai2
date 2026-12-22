@@ -14,15 +14,16 @@ const COMMAND_ICONS: Record<string, string> = {
 };
 
 function setCommandLabel(btn: HTMLButtonElement, raw: string) {
-  const icon = COMMAND_ICONS[raw];
+  const labelText = raw.replace(/\s+/g, "").trim();
+  const icon = COMMAND_ICONS[labelText];
   if (!icon) { btn.textContent = raw; return; }
   const mark = document.createElement("span");
   mark.className = "uw2-battle-cmd-icon";
   mark.setAttribute("aria-hidden", "true");
   mark.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${icon}</svg>`;
   const label = document.createElement("span");
-  label.textContent = raw;
-  btn.append(mark, label);
+  label.textContent = labelText;
+  btn.replaceChildren(mark, label);
 }
 
 export function runDomBattleTurnPanel(
