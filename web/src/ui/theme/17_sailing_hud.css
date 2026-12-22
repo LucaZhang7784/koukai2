@@ -94,3 +94,31 @@
 }
 .uw2-world-hud.at-sea .uw2-hud-seabar { overflow: visible; }
 .uw2-world-hud.at-sea .uw2-hud-seabtn .uw2-hud-badge { top: -3px; right: -2px; }
+
+/* Visible layered shadows for the glass panels and floating controls. */
+.uw2-world-hud.at-sea :is(.uw2-hud-tl, .uw2-hud-pm),
+.uw2-world-hud:not(.at-sea) :is(.uw2-hud-tl, .uw2-hud-tr-wrap .uw2-hud-card, .uw2-hud-pm),
+.uw2-world-hud :is(.uw2-hud-seabar, .uw2-hud-seactx, .uw2-card.uw2-hud-compass) {
+  clip-path: none;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(2, 10, 18, 0.52), 0 3px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(230, 198, 124, 0.14);
+}
+.uw2-world-hud .uw2-card.uw2-hud-compass { border-radius: 50%; }
+.uw2-world-hud .uw2-hud-tl:hover,
+.uw2-world-hud .uw2-hud-tl:focus-visible {
+  box-shadow: 0 10px 26px rgba(2, 10, 18, 0.52), 0 3px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(230, 198, 124, 0.14), 0 0 0 1px rgba(212, 166, 74, 0.45);
+}
+#uw2-topbar .uw2-btn,
+html.uw2-topbar-compact #uw2-topbar .uw2-btn,
+html.uw2-topbar-tight #uw2-topbar .uw2-btn,
+.uw2-world-hud .uw2-btn.uw2-hud-icon-btn,
+.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn,
+.uw2-world-hud .uw2-hud-status-pill {
+  clip-path: none;
+  box-shadow: 0 6px 18px rgba(2, 10, 18, 0.55), 0 2px 6px rgba(0, 0, 0, 0.38);
+}
+#uw2-topbar .uw2-btn:hover:not(:disabled),
+.uw2-world-hud .uw2-btn.uw2-hud-icon-btn:hover:not(:disabled),
+.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:hover:not(:disabled) {
+  box-shadow: 0 6px 18px rgba(2, 10, 18, 0.55), 0 2px 6px rgba(0, 0, 0, 0.38), 0 0 14px rgba(230, 198, 124, 0.5);
+}

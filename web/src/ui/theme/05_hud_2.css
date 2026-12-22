@@ -1302,3 +1302,12 @@ body[data-uw2-battle="1"] .uw2-dialog-floating {
 .uw2-battle-cmd-icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; color: #e6c67c; }
 .uw2-battle-cmd-icon img { display: block; width: 22px; height: 22px; object-fit: contain; }
 .uw2-battle-hud .uw2-battle-mini-canvas { image-rendering: auto; background: #c0bea4; }
+
+/* Duel HUD panels and command buttons float above the stage. */
+.uw2-duel-hud :is(.uw2-duel-card, .uw2-duel-crest, .uw2-duel-bot, .uw2-duel-move-card) {
+  clip-path: none;
+  box-shadow: 0 6px 18px rgba(2, 10, 18, 0.55), 0 2px 6px rgba(0, 0, 0, 0.38);
+}
+.uw2-duel-hud .uw2-duel-move-card:is(:hover, .selected) {
+  box-shadow: 0 6px 18px rgba(2, 10, 18, 0.55), 0 2px 6px rgba(0, 0, 0, 0.38), 0 0 0 2px rgba(212, 173, 90, 0.25);
+}
