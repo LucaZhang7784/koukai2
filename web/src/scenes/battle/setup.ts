@@ -276,6 +276,44 @@ export const setupMethods = {
       this.combat.terrain[r + 1] = this.combat.terrain[r + 2]; this.combat.terrain[r] = this.combat.terrain[r + 2];
       this.combat.terrain[r + BATTLE_WIDTH - 2] = this.combat.terrain[r + BATTLE_WIDTH - 3]; this.combat.terrain[r + BATTLE_WIDTH - 1] = this.combat.terrain[r + BATTLE_WIDTH - 3];
     }
+    // Remove one-cell speckles before determining which water connects to open sea.
+    const terrain = this.combat.terrain;
+    const smooth = new Uint8Array(terrain);
+    for (let y = 1; y < BATTLE_HEIGHT - 1; y++) for (let x = 1; x < BATTLE_WIDTH - 1; x++) {
+      const i = y * BATTLE_WIDTH + x;
+      const land = Boolean(terrain[i] & BattleCell.BLOCKED);
+      if ([i - 1, i + 1, i - BATTLE_WIDTH, i + BATTLE_WIDTH].every(n => Boolean(terrain[n] & BattleCell.BLOCKED) !== land))
+        smooth[i] = land ? 1 : BattleCell.LAND;
+    }
+    terrain.set(smooth);
+
+    // Four-way flood from the map edge keeps only water connected to open sea.
+    const reached = new Uint8Array(terrain.length);
+    const queue = new Int32Array(terrain.length);
+    let head = 0, tail = 0;
+    const enqueue = (i: number): void => {
+      if (reached[i] || (terrain[i] & BattleCell.BLOCKED)) return;
+      reached[i] = 1;
+      queue[tail++] = i;
+    };
+    for (let x = 0; x < BATTLE_WIDTH; x++) {
+      enqueue(x);
+      enqueue((BATTLE_HEIGHT - 1) * BATTLE_WIDTH + x);
+    }
+    for (let y = 0; y < BATTLE_HEIGHT; y++) {
+      enqueue(y * BATTLE_WIDTH);
+      enqueue(y * BATTLE_WIDTH + BATTLE_WIDTH - 1);
+    }
+    while (head < tail) {
+      const i = queue[head++], x = i % BATTLE_WIDTH;
+      if (x > 0) enqueue(i - 1);
+      if (x < BATTLE_WIDTH - 1) enqueue(i + 1);
+      if (i >= BATTLE_WIDTH) enqueue(i - BATTLE_WIDTH);
+      if (i < terrain.length - BATTLE_WIDTH) enqueue(i + BATTLE_WIDTH);
+    }
+    for (let i = 0; i < terrain.length; i++)
+      if (!(terrain[i] & BattleCell.BLOCKED) && !reached[i]) terrain[i] = BattleCell.LAND;
+
     this.coastTiles();
     this.wind();
   },
