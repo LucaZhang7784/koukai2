@@ -94,3 +94,12 @@
   border-color: rgba(201, 166, 89, 0.28) !important;
   color: #f1e6cd !important;
 }
+
+/* Building portrait and tabs share one banner across building dialogs. */
+.uw2-modal > .uw2-bld-banner,
+.uw2-modal > .uw2-modal-toolbar {
+  background: rgba(16, 33, 45, 0.88) !important;
+  border-bottom: 1px solid rgba(201, 166, 89, 0.35) !important;
+  color: #f1e6cd;
+}
+.uw2-modal .uw2-item-price { color: #f0cc74; }
