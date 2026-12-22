@@ -92,7 +92,23 @@
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
-.uw2-world-hud.at-sea .uw2-hud-seabar { overflow: visible; }
+.uw2-world-hud.at-sea .uw2-hud-br-wrap { filter: none; pointer-events: none; }
+.uw2-world-hud.at-sea .uw2-hud-cmdbar { pointer-events: auto; }
+.uw2-world-hud.at-sea .uw2-hud-seabar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + var(--uw2-safe-bottom));
+  transform: translateX(-50%);
+  z-index: 41;
+  overflow: visible;
+}
+.uw2-world-hud.at-sea .uw2-hud-seactx {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + var(--uw2-safe-bottom) + 62px);
+  transform: translateX(-50%);
+  z-index: 41;
+}
 .uw2-world-hud.at-sea .uw2-hud-seabtn .uw2-hud-badge { top: -3px; right: -2px; }
 
 /* Visible layered shadows for the glass panels and floating controls. */
