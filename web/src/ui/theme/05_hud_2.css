@@ -1100,28 +1100,6 @@ body[data-uw2-battle="1"] .uw2-dialog-floating {
     linear-gradient(90deg, rgba(5, 12, 24, 0.82) 0%, rgba(7, 16, 32, 0.54) 44%, rgba(7, 16, 32, 0.14) 100%),
     radial-gradient(ellipse at 68% 48%, transparent 35%, rgba(4, 9, 18, 0.72) 100%);
 }
-.uw2-title-compass {
-  position: absolute;
-  width: 560px;
-  height: 560px;
-  top: 50%;
-  left: 26%;
-  pointer-events: none;
-  opacity: 0.55;
-  will-change: transform;
-  animation: uw2CompassSpin 140s linear infinite;
-}
-.uw2-title-compass-inner {
-  position: absolute;
-  width: 410px;
-  height: 410px;
-  top: 50%;
-  left: 26%;
-  pointer-events: none;
-  opacity: 0.45;
-  will-change: transform;
-  animation: uw2CompassSpinRev 95s linear infinite;
-}
 .uw2-title-stage {
   position: relative;
   z-index: 2;

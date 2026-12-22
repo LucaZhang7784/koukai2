@@ -1,0 +1,74 @@
+/* Painted harbor title composition. */
+.uw2-title-screen {
+  padding: 0 var(--uw2-safe-right) var(--uw2-safe-bottom) 0;
+}
+.uw2-title-bg-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% center;
+  pointer-events: none;
+  will-change: transform;
+  animation: uw2TitleDrift 26s ease-in-out infinite alternate;
+}
+@keyframes uw2TitleDrift {
+  from { transform: scale(1.0) translate3d(0, 0, 0); }
+  to { transform: scale(1.055) translate3d(-1.2%, -0.6%, 0); }
+}
+.uw2-title-canvas { z-index: 1; }
+.uw2-title-vignette {
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(5, 14, 26, 0.76) 0%, rgba(5, 14, 26, 0.52) 30%, rgba(5, 14, 26, 0.12) 56%, transparent 75%);
+}
+.uw2-title-stage {
+  width: min(520px, 44vw);
+  max-width: none;
+  align-items: flex-start;
+  text-align: left;
+  padding-left: calc(clamp(48px, 8vw, 132px) + var(--uw2-safe-left));
+  box-sizing: content-box;
+}
+.uw2-title-hero { text-align: left; }
+.uw2-title-main {
+  font-family: var(--uw2-font-serif);
+  text-shadow: 0 2px 2px rgba(0, 0, 0, 0.66);
+}
+.uw2-title-menu {
+  width: min(344px, 100%);
+  background: rgba(16, 33, 45, 0.72);
+  border: 1px solid rgba(201, 166, 89, 0.45);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42), 0 4px 12px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 240, 198, 0.13);
+}
+.uw2-title-btn {
+  font-family: 'Noto Sans SC', sans-serif;
+  background: rgba(16, 33, 45, 0.72);
+  border-color: rgba(201, 166, 89, 0.45);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 240, 198, 0.08);
+}
+.uw2-title-btn:hover,
+.uw2-title-btn.selected {
+  background: linear-gradient(90deg, rgba(101, 76, 36, 0.82), rgba(16, 33, 45, 0.78));
+  border-color: rgba(245, 210, 139, 0.9);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.38), 0 0 16px rgba(235, 183, 86, 0.22);
+}
+.uw2-title-btn-ico img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+}
+@media (max-width: 767px) {
+  .uw2-title-screen { justify-content: center; padding: 12px max(16px, var(--uw2-safe-right)) calc(12px + var(--uw2-safe-bottom)) max(16px, var(--uw2-safe-left)); }
+  .uw2-title-bg-art { object-position: 67% center; }
+  .uw2-title-vignette { background: linear-gradient(90deg, rgba(5, 14, 26, 0.76), rgba(5, 14, 26, 0.34) 72%, rgba(5, 14, 26, 0.18)); }
+  .uw2-title-stage { width: 100%; max-width: 344px; padding-left: 0; align-items: center; text-align: center; }
+  .uw2-title-hero { align-items: center; text-align: center; }
+  .uw2-title-menu { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uw2-title-bg-art { animation: none; }
+}
