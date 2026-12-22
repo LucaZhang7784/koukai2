@@ -6,6 +6,7 @@ import { makeChipRow, renderContents } from "./window.ts";
 import { drawWorldPins } from "./ports.ts";
 import { SEA_WORLD_W } from "../../data/sea_map.ts";
 import { listThumb } from "../list_thumb.ts";
+import { colonyEntry } from "../../game/list_rows.ts";
 
 export function renderVillagesTab(root: HTMLElement, ctx: any): void {
   const m = ctx.state.model;
@@ -53,7 +54,7 @@ export function renderVillagesTab(root: HTMLElement, ctx: any): void {
     split.innerHTML = "";
     const q = state.villageSearch.trim().toLowerCase();
     const entries: Array<{
-      key: number; isSupply: boolean; id: number; name: string; cat: string;
+      key: number; isSupply: boolean; id: number; icon?: number; name: string; cat: string;
       imp: number; flags: number; x: number; y: number; latlon: string; dist: number; desc: string;
       statusText: string; statusCls: string;
     }> = [];
@@ -96,7 +97,7 @@ export function renderVillagesTab(root: HTMLElement, ctx: any): void {
         else if (f & DiscoveryFlag.SEEN_AT_SEA) { statusText = "已发现村落"; statusCls = "warn"; }
 
         entries.push({
-          key: i, isSupply: false, id: i, name, cat: DISC_KIND_NAMES[f & DiscoveryFlag.KIND_MASK] ?? "未知",
+          key: i, isSupply: false, id: i, icon: colonyEntry(ctx, i).icon, name, cat: DISC_KIND_NAMES[f & DiscoveryFlag.KIND_MASK] ?? "未知",
           imp: d.importance, flags: f, x: wx, y: wy, latlon: formatLatLon(wx, wy).full, dist, desc,
           statusText, statusCls,
         });
@@ -116,7 +117,7 @@ export function renderVillagesTab(root: HTMLElement, ctx: any): void {
       info.innerHTML = `<div class="uw2-exp-row-title">#${e.id} ${e.name} <span class="uw2-badge">${e.cat}</span> <span class="uw2-badge ${e.statusCls}">${e.statusText}</span></div>`
         + `<div class="uw2-slot-sub">${e.latlon} · (${e.x}, ${e.y}) · 距当前 ${e.dist} 格</div>`;
       if (!e.isSupply) {
-        const thumb = listThumb(`/assets/${m.isGaiden ? "gaiden" : "art"}/discoveries/disc_${String(e.id).padStart(3, "0")}.png`);
+        const thumb = listThumb(ctx.art?.discoveryUrl?.(e.icon));
         if (thumb) info.querySelector(".uw2-exp-row-title")?.prepend(thumb);
       }
 
