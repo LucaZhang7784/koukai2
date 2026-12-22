@@ -4,11 +4,11 @@ import { getBuildBadgeLabel, getBuildInfo } from "../../platform/build_info.ts";
 import type { UserPrefs } from "../../platform/prefs.ts";
 import { getCachedUpdateResult, isUpdateAvailableForUser, subscribeUpdateResult, type UpdateCheckResult } from "../../platform/updater.ts";
 
-const TITLE_MENU_META: Record<string, { ico: string; sub: string }> = {
-  继续航海进度: { ico: "/assets/art/ui/sea_stop.png", sub: "CONTINUE VOYAGE" },
-  开始新航海: { ico: "/assets/art/ui/compass_face.png", sub: "NEW EXPEDITION" },
-  预制剧本: { ico: "/assets/art/ui/tb_book.png", sub: "PRESET SCENARIOS" },
-  设置: { ico: "/assets/art/ui/tb_settings.png", sub: "PREFERENCES" },
+const TITLE_MENU_META: Record<string, { ico: string; sub: string; numeral: string }> = {
+  继续航海进度: { ico: "/assets/art/ui/tb_save.png", sub: "CONTINUE VOYAGE", numeral: "I" },
+  开始新航海: { ico: "/assets/art/ui/compass_face.png", sub: "NEW EXPEDITION", numeral: "II" },
+  预制剧本: { ico: "/assets/art/ui/tb_book.png", sub: "PRESET SCENARIOS", numeral: "III" },
+  设置: { ico: "/assets/art/ui/tb_settings.png", sub: "PREFERENCES", numeral: "IV" },
 };
 
 export interface TitleWarmupStatus {
@@ -181,6 +181,17 @@ export function runDomTitleMenu(
   vignette.className = "uw2-title-vignette";
   backdrop.appendChild(vignette);
 
+  const grain = document.createElement("div");
+  grain.className = "uw2-title-grain";
+  grain.setAttribute("aria-hidden", "true");
+  backdrop.appendChild(grain);
+
+  const folioMark = document.createElement("div");
+  folioMark.className = "uw2-title-folio-mark";
+  folioMark.setAttribute("aria-hidden", "true");
+  folioMark.innerHTML = "<span>LISBON HARBOR · MMXXVI</span>";
+  backdrop.appendChild(folioMark);
+
   const updateBtn = document.createElement("button");
   updateBtn.type = "button";
   updateBtn.className = "uw2-title-update-btn";
@@ -223,9 +234,9 @@ export function runDomTitleMenu(
   const hero = document.createElement("div");
   hero.className = "uw2-title-hero";
   hero.innerHTML =
-    `<div class="uw2-title-sub">UNCHARTED WATERS II</div>` +
-    `<h1 class="uw2-title-main">大航海时代 II</h1>` +
-    `<div class="uw2-title-rule"><span class="uw2-title-rule-gem"></span></div>`;
+    `<div class="uw2-title-eyebrow"><span class="uw2-title-eyebrow-rule"></span><span class="uw2-title-eyebrow-text">38°42′N · 09°08′W — A.D. 1522 · LISBOA</span></div>` +
+    `<div class="uw2-title-lockup"><h1 class="uw2-title-main">大航海时代</h1><span class="uw2-title-numeral-sep" aria-hidden="true"></span><span class="uw2-title-numeral" aria-hidden="true">II</span></div>` +
+    `<div class="uw2-title-sub-row"><span class="uw2-title-sub">UNCHARTED WATERS</span><span class="uw2-title-rule"><span class="uw2-title-rule-gem"></span></span></div>`;
   stage.appendChild(hero);
 
   const card = document.createElement("div");
@@ -276,15 +287,17 @@ export function runDomTitleMenu(
 
   labels.forEach((raw, i) => {
     const label = raw.replace(/\s+/g, "");
-    const meta = TITLE_MENU_META[label] ?? { ico: "/assets/art/ui/compass_face.png", sub: "" };
+    const meta = TITLE_MENU_META[label] ?? { ico: "/assets/art/ui/tb_fleet.png", sub: "SAIL", numeral: "·" };
     const btn = document.createElement("button");
-    btn.className = `uw2-title-btn ${i === selected ? "selected" : ""}`;
+    btn.className = `uw2-title-btn ${i === 0 ? "is-primary" : "is-secondary"} ${i === selected ? "selected" : ""}`;
     btn.innerHTML =
-      `<span class="uw2-title-btn-ico"><img src="${meta.ico}" alt="" aria-hidden="true"></span>` +
-      `<span class="uw2-title-btn-text">` +
-        `<span class="uw2-title-btn-main">${label}</span>` +
-      `</span>` +
-      `<span class="uw2-title-btn-arr">▸</span>`;
+      `<span class="uw2-title-btn-shell">` +
+        `<span class="uw2-title-btn-sweep" aria-hidden="true"></span>` +
+        `<span class="uw2-title-btn-num">${meta.numeral}</span>` +
+        `<span class="uw2-title-btn-ico"><img src="${meta.ico}" alt="" aria-hidden="true"></span>` +
+        `<span class="uw2-title-btn-text"><span class="uw2-title-btn-main">${label}</span>${meta.sub ? `<span class="uw2-title-btn-sub">${meta.sub}</span>` : ""}</span>` +
+        `<span class="uw2-title-btn-medallion" aria-hidden="true"><span class="uw2-title-btn-arr">▸</span></span>` +
+      `</span>`;
     btn.addEventListener("mouseenter", () => { selected = i; sync(); });
     btn.addEventListener("click", () => done(i));
     btns.push(btn);
