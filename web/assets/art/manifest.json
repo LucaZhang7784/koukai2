@@ -643,6 +643,7 @@
     }
   },
   "discoveries": {
+    "132": { "path": "discoveries/disc_132.png", "w": 48, "h": 48 },
     "0": {
       "path": "discoveries/disc_000.png",
       "w": 48,

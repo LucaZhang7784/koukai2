@@ -8,6 +8,15 @@ export const modalIdBox = { v: 0 };
 export function isDialogInputCovered(): boolean {
   return !!document.querySelector(".uw2-modal-backdrop, .uw2-gaiden-video-overlay, .uw2-gaiden-intro-overlay, .uw2-gaiden-ending-overlay");
 }
+const COMPOSITE_PORTRAIT_SEEDS = new Set<number>([
+  49305, 49444, 49596, 49643, 49804, 50190, 50442, 51021,
+  51236, 51485, 51938, 52147, 52487, 52664, 52681, 53054,
+  53816, 53979, 54495, 54588, 54599, 54857, 55486, 56020,
+  56050, 56580, 56863, 57233, 58316, 58436, 59046, 59068,
+  59113, 59269, 59731, 60413, 60630, 60690, 60914, 61022,
+  61094, 61472, 61534, 62127, 63102, 63756, 63923, 64091,
+  64293, 64739, 64876, 65160, 65431, 65526
+]);
 const composedCache = new Map<string, string>();
 
 const SCROLL_SELECTORS = [
@@ -214,6 +223,9 @@ export async function getPersonPortraitSrc(
       else if (!rec.hasName) return null;
     }
     return art.portraitUrl?.(faceId) ?? null;
+  }
+  if (!(opts?.isGaiden ?? Boolean(art.hasOverlay)) && COMPOSITE_PORTRAIT_SEEDS.has(parts)) {
+    return `${art.baseUrl}/portraits/composite/${parts}.png`;
   }
   return getComposedPortraitSrc(art, rec.face & 15, parts);
 }
