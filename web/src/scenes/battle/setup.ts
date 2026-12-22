@@ -265,8 +265,10 @@ export const setupMethods = {
       const x0 = Math.max(0, col * 8 - 4) + 2, x1 = Math.min(48, col * 8 + 12) + 2;
       const y0 = Math.max(0, row * 8 - 4), y1 = Math.min(48, row * 8 + 12);
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-        const cell = g[Math.trunc(y / 8) * 6 + Math.trunc(x / 8)];
-        this.combat.terrain[y * BATTLE_WIDTH + x] = (cell & BattleCell.BLOCKED) && this.rnd(2) ? 0 : 1;
+        const sourceCol = Math.min(5, Math.max(0, Math.trunc((x - 2) / 8)));
+        const cell = g[Math.trunc(y / 8) * 6 + sourceCol];
+        if (cell & BattleCell.BLOCKED)
+          this.combat.terrain[y * BATTLE_WIDTH + x] = this.rnd(2) ? 0 : BattleCell.LAND;
       }
     }
     for (let y = 0; y < BATTLE_HEIGHT; y++) {
