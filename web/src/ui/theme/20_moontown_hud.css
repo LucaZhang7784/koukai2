@@ -352,3 +352,6 @@ html.uw2-topbar-collapsed #uw2-topbar,
 .uw2-world-hud.at-sea .uw2-hud-tr-wrap {
   top: calc(68px + var(--uw2-safe-top)) !important;
 }
+.uw2-world-hud.at-sea .uw2-hud-tr-wrap > .uw2-hud-card {
+  top: calc(var(--uw2-topbar-offset) + 68px + var(--uw2-safe-top)) !important;
+}
