@@ -4,11 +4,11 @@ import { getBuildBadgeLabel, getBuildInfo } from "../../platform/build_info.ts";
 import type { UserPrefs } from "../../platform/prefs.ts";
 import { getCachedUpdateResult, isUpdateAvailableForUser, subscribeUpdateResult, type UpdateCheckResult } from "../../platform/updater.ts";
 
-const TITLE_MENU_META: Record<string, { ico: string; sub: string; numeral: string }> = {
-  继续航海进度: { ico: "/assets/art/ui/tb_save.png", sub: "CONTINUE VOYAGE", numeral: "I" },
-  开始新航海: { ico: "/assets/art/ui/compass_face.png", sub: "NEW EXPEDITION", numeral: "II" },
-  预制剧本: { ico: "/assets/art/ui/tb_book.png", sub: "PRESET SCENARIOS", numeral: "III" },
-  设置: { ico: "/assets/art/ui/tb_settings.png", sub: "PREFERENCES", numeral: "IV" },
+const TITLE_MENU_META: Record<string, { ico: string; sub: string }> = {
+  继续航海进度: { ico: "/assets/art/ui/title_ico_continue.png", sub: "CONTINUE VOYAGE" },
+  开始新航海: { ico: "/assets/art/ui/title_ico_new.png", sub: "NEW EXPEDITION" },
+  预制剧本: { ico: "/assets/art/ui/title_ico_scenario.png", sub: "PRESET SCENARIOS" },
+  设置: { ico: "/assets/art/ui/title_ico_settings.png", sub: "PREFERENCES" },
 };
 
 export interface TitleWarmupStatus {
@@ -230,8 +230,7 @@ export function runDomTitleMenu(
   hero.innerHTML =
     '<div class="uw2-title-plate-top" aria-hidden="true"><span class="uw2-title-hairline"></span><span class="uw2-title-diamond-open">◇</span><span class="uw2-title-hairline"></span><span class="uw2-title-star-accent">✦</span></div>' +
     '<div class="uw2-title-lockup"><h1 class="uw2-title-main"><span class="uw2-title-cap">大</span>航海时代</h1><span class="uw2-title-numeral">II</span></div>' +
-    '<div class="uw2-title-plate-bottom" aria-hidden="true"><span class="uw2-title-hairline"></span><span class="uw2-title-diamond-solid">◆</span><span class="uw2-title-hairline"></span></div>' +
-    '<div class="uw2-title-sub">UNCHARTED WATERS · LISBOA 1522</div>';
+    '<div class="uw2-title-plate-bottom" aria-hidden="true"><span class="uw2-title-hairline"></span><span class="uw2-title-diamond-solid">◆</span><span class="uw2-title-hairline"></span></div>'; 
   stage.appendChild(hero);
 
   const card = document.createElement("div");
@@ -288,15 +287,14 @@ export function runDomTitleMenu(
 
   labels.forEach((raw, i) => {
     const label = raw.replace(/\s+/g, "");
-    const meta = TITLE_MENU_META[label] ?? { ico: "/assets/art/ui/tb_fleet.png", sub: "", numeral: "·" };
+    const meta = TITLE_MENU_META[label] ?? { ico: "/assets/art/ui/title_ico_new.png", sub: "" };
     const btn = document.createElement("button");
     btn.className = `uw2-title-btn ${i === 0 ? "is-primary" : "is-secondary"} ${i === selected ? "selected" : ""}`;
     btn.type = "button";
     btn.setAttribute("aria-label", label);
     btn.innerHTML = '<span class="uw2-plaque-frame"><span class="uw2-plaque-core">' +
-      (i === 0
-        ? '<span class="uw2-plaque-star" aria-hidden="true">✦</span>'
-        : '<span class="uw2-plaque-ico"><img src="' + meta.ico + '" alt="" aria-hidden="true"></span>') +
+      (i === 0 ? '<span class="uw2-plaque-star" aria-hidden="true">✦</span>' : '') +
+      '<span class="uw2-plaque-ico"><img src="' + meta.ico + '" alt="" aria-hidden="true"></span>' +
       '<span class="uw2-plaque-label"></span>' +
       (i === 0 ? '<span class="uw2-plaque-star" aria-hidden="true">✦</span>' : '') +
       '</span></span>';
@@ -307,8 +305,8 @@ export function runDomTitleMenu(
     (i === 0 ? primaryRow : secondaryRow).appendChild(btn);
   });
 
-  stage.appendChild(card);
   backdrop.appendChild(stage);
+  backdrop.appendChild(card);
 
   const blackout = document.createElement("div");
   blackout.className = "uw2-title-blackout";
@@ -371,61 +369,16 @@ export function runDomTitleMenu(
       }),
     };
 
-    // Painted harbor remains the scene; canvas adds only quiet light and drifting dust.
+    // Keep the canvas lifecycle available without painting over the matte poster.
     const ctx = canvas.getContext("2d");
-    const embers = Array.from({ length: 24 }, (_, idx) => ({
-      x: ((idx * 241) % 1000) / 1000,
-      y: 0.22 + ((idx * 193) % 620) / 1000,
-      r: 0.7 + ((idx * 13) % 8) * 0.16,
-      vx: -0.003 - ((idx * 7) % 5) * 0.0015,
-      vy: -0.004 - ((idx * 11) % 6) * 0.0015,
-      phase: idx * 1.13,
-    }));
-    let cw = 0;
-    let ch = 0;
     resizeCanvas = () => {
-      cw = window.innerWidth;
-      ch = window.innerHeight;
-      canvas.width = cw;
-      canvas.height = ch;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
     };
-
-    const startTs = performance.now();
-    let lastDrawMs = -Infinity;
-    const renderFrame = (now: number) => {
+    const renderFrame = () => {
       rafId = 0;
-      if (!ctx || !backdrop.isConnected || settled || backdrop.classList.contains("dimmed")) return;
-      if (now - lastDrawMs < 30) {
-        rafId = requestAnimationFrame(renderFrame);
-        return;
-      }
-      lastDrawMs = now;
-      const t = (now - startTs) * 0.001;
-      ctx.clearRect(0, 0, cw, ch);
-
-      // A faint sunset halo and smaller lantern glow breathe over the painting.
-      for (const light of [
-        { x: 0.86, y: 0.39, radius: 0.25, alpha: 0.055 },
-        { x: 0.69, y: 0.55, radius: 0.085, alpha: 0.085 },
-      ]) {
-        const pulse = 0.75 + 0.25 * Math.sin(t * 0.65 + light.x * 8);
-        const radius = Math.max(cw, ch) * light.radius;
-        const glow = ctx.createRadialGradient(light.x * cw, light.y * ch, 0, light.x * cw, light.y * ch, radius);
-        glow.addColorStop(0, `rgba(255, 198, 105, ${(light.alpha * pulse).toFixed(3)})`);
-        glow.addColorStop(1, "rgba(255, 198, 105, 0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(light.x * cw - radius, light.y * ch - radius, radius * 2, radius * 2);
-      }
-
-      for (const ember of embers) {
-        const x = (((ember.x + t * ember.vx) % 1) + 1) % 1;
-        const y = (((ember.y + t * ember.vy) % 1) + 1) % 1;
-        const alpha = 0.1 + 0.2 * (0.5 + 0.5 * Math.sin(t * 1.2 + ember.phase));
-        ctx.fillStyle = `rgba(255, 213, 137, ${alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(x * cw, y * ch, ember.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      if (!backdrop.isConnected || settled || backdrop.classList.contains("dimmed")) return;
       rafId = requestAnimationFrame(renderFrame);
     };
     startRenderLoop = () => {
