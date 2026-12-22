@@ -370,6 +370,56 @@ html.uw2-web-scaled #uw2-topbar {
   zoom: var(--uw2-web-ui-scale);
 }
 
+/* Circular icon controls in the global banner and world HUD. */
+#uw2-topbar .uw2-btn,
+html.uw2-topbar-compact #uw2-topbar .uw2-btn,
+html.uw2-topbar-tight #uw2-topbar .uw2-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+}
+#uw2-topbar .uw2-topbar-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn,
+.uw2-world-hud .uw2-btn.uw2-hud-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 46px;
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  clip-path: none;
+}
+.uw2-world-hud .uw2-hud-cmdbtn svg,
+.uw2-world-hud .uw2-hud-icon-btn svg {
+  display: block;
+  width: 23px;
+  height: 23px;
+  flex: none;
+}
+.uw2-world-hud:not(.at-sea) .uw2-hud-tl-wrap .uw2-hud-pm {
+  width: 356px;
+  max-width: min(356px, calc(100vw - 32px));
+}
+.uw2-pm-ico {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
 html.uw2-web-scaled .uw2-world-hud > *,
 html.uw2-web-scaled .uw2-notice-stack,
 html.uw2-web-scaled #uw2-stage > .uw2-pause-badge,

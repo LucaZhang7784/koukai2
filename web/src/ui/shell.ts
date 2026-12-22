@@ -87,11 +87,19 @@ export class Shell {
     const speedGroup = document.createElement("div");
     speedGroup.className = "uw2-group";
     const speedButtons = new Map<GameSpeed, HTMLButtonElement>();
-    const speedSpecs: Array<[GameSpeed, string]> = [[0, "暂停"], [1, "1×"], [2, "2×"], [4, "4×"]];
-    for (const [sp, label] of speedSpecs) {
+    const icon = (body: string) => `<svg class="uw2-topbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+    const speedSpecs: Array<[GameSpeed, string, string]> = [
+      [0, "暂停", icon('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>')],
+      [1, "1×", icon('<path d="M8 6v12M5 9l3-3"/><path d="M15 9l5 6m0-6l-5 6"/>')],
+      [2, "2×", icon('<path d="M4 8a3 3 0 0 1 6 0c0 2-6 6-6 9h6"/><path d="M15 9l5 6m0-6l-5 6"/>')],
+      [4, "4×", icon('<path d="M8 5L4 13h6m-2-8v13"/><path d="M15 9l5 6m0-6l-5 6"/>')],
+    ];
+    for (const [sp, label, markup] of speedSpecs) {
       const btn = document.createElement("button");
       btn.className = "uw2-btn";
-      btn.textContent = label;
+      btn.innerHTML = markup;
+      btn.title = label;
+      btn.setAttribute("aria-label", label);
       btn.addEventListener("click", () => this.runtime.setSpeed(sp));
       speedButtons.set(sp, btn);
       speedGroup.appendChild(btn);
@@ -102,7 +110,9 @@ export class Shell {
     bgmWrap.className = "uw2-slider-wrap";
     const bgmMute = document.createElement("button");
     bgmMute.className = "uw2-btn";
-    bgmMute.textContent = "音乐";
+    bgmMute.innerHTML = icon('<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>');
+    bgmMute.title = "音乐";
+    bgmMute.setAttribute("aria-label", "音乐");
     bgmMute.addEventListener("click", () => this.runtime.toggleBgmMute());
     const bgmSlider = document.createElement("input");
     bgmSlider.type = "range"; bgmSlider.min = "0"; bgmSlider.max = "100"; bgmSlider.className = "uw2-slider";
@@ -114,7 +124,9 @@ export class Shell {
     sfxWrap.className = "uw2-slider-wrap";
     const sfxMute = document.createElement("button");
     sfxMute.className = "uw2-btn";
-    sfxMute.textContent = "音效";
+    sfxMute.innerHTML = icon('<path d="M4 9v6h4l5 4V5L8 9H4zM17 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12"/>');
+    sfxMute.title = "音效";
+    sfxMute.setAttribute("aria-label", "音效");
     sfxMute.addEventListener("click", () => this.runtime.toggleSfxMute());
     const sfxSlider = document.createElement("input");
     sfxSlider.type = "range"; sfxSlider.min = "0"; sfxSlider.max = "100"; sfxSlider.className = "uw2-slider";
@@ -127,7 +139,9 @@ export class Shell {
 
     const tutBtn = document.createElement("button");
     tutBtn.className = "uw2-btn";
-    tutBtn.textContent = "航海教程";
+    tutBtn.innerHTML = icon('<path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>');
+    tutBtn.title = "航海教程";
+    tutBtn.setAttribute("aria-label", "航海教程");
     tutBtn.addEventListener("click", async () => {
       const releasePause = this.runtime.pushAutoPause();
       try {
@@ -139,15 +153,18 @@ export class Shell {
 
     const expBtn = document.createElement("button");
     expBtn.className = "uw2-btn uw2-btn-exp";
-    expBtn.textContent = "航海统筹";
+    expBtn.innerHTML = icon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2M8 3v3M16 3v3"/>');
     expBtn.title = "打开独立航海统筹浮窗 (F8)";
+    expBtn.setAttribute("aria-label", "航海统筹");
     expBtn.style.display = this.expeditionEnabled ? "inline-flex" : "none";
     expBtn.addEventListener("click", () => this.onToggleExpedition?.());
     this.expeditionBtn = expBtn;
 
     const saveBtn = document.createElement("button");
     saveBtn.className = "uw2-btn uw2-btn-primary";
-    saveBtn.textContent = "存档管理";
+    saveBtn.innerHTML = icon('<path d="M4 3h14l3 3v15H4zM7 3v7h10V3M8 21v-8h9v8"/>');
+    saveBtn.title = "存档管理";
+    saveBtn.setAttribute("aria-label", "存档管理");
     saveBtn.addEventListener("click", async () => {
       const releasePause = this.runtime.pushAutoPause();
       try {
@@ -160,7 +177,8 @@ export class Shell {
     const settingsBtn = document.createElement("button");
     settingsBtn.className = "uw2-btn uw2-btn-icon";
     settingsBtn.title = "设置";
-    settingsBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>设置</span>`;
+    settingsBtn.innerHTML = icon('<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9L7 7m10 10 2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>');
+    settingsBtn.setAttribute("aria-label", "设置");
     settingsBtn.addEventListener("click", async () => {
       if (this.settingsBusy || !this.onOpenSettings) return;
       this.settingsBusy = true;
@@ -175,7 +193,9 @@ export class Shell {
 
     const titleBtn = document.createElement("button");
     titleBtn.className = "uw2-btn";
-    titleBtn.textContent = "返回标题";
+    titleBtn.innerHTML = icon('<path d="M3 11.5L12 4l9 7.5V21H3zM9 21v-7h6v7"/>');
+    titleBtn.title = "返回标题";
+    titleBtn.setAttribute("aria-label", "返回标题");
     titleBtn.style.display = this.inGame ? "inline-flex" : "none";
     titleBtn.addEventListener("click", () => this.onReturnToTitle?.());
     this.titleBtn = titleBtn;
@@ -183,7 +203,9 @@ export class Shell {
     const fsBtn = document.createElement("button");
     fsBtn.id = "uw2-fs-btn";
     fsBtn.className = "uw2-btn";
-    fsBtn.textContent = "全屏";
+    fsBtn.innerHTML = icon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>');
+    fsBtn.title = "全屏";
+    fsBtn.setAttribute("aria-label", "全屏");
     fsBtn.addEventListener("click", () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.().catch(() => {});

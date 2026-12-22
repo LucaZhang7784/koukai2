@@ -62,34 +62,6 @@ const BLD_NAMES = [
   "银行", "道具店", "教会", "占卜师",
 ];
 
-// 12 种建筑专属线性图标 (4×3 固定宫格)
-const BLD_ICONS = [
-  // 0 交易所：天平/商贸
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z"/><path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z"/><path d="M8 21h8"/></svg>`,
-  // 1 酒馆：酒杯
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h10v9a5 5 0 0 1-10 0V4z"/><path d="M16 7h2a2 2 0 0 1 0 4h-2"/><path d="M5 20h12"/></svg>`,
-  // 2 造船厂：舵轮
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></svg>`,
-  // 3 码头：船锚
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M12 7.5V21"/><path d="M5 13a7 7 0 0 0 14 0"/><path d="M8 10h8"/></svg>`,
-  // 4 旅馆：床铺
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8"/><path d="M3 14h18"/><path d="M7 10v4"/></svg>`,
-  // 5 王宫：皇冠
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18l-1.5-9-4.5 4L12 5l-3 8-4.5-4L3 18z"/></svg>`,
-  // 6 事务所：公文卷轴
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M8 9h7M8 13h7M8 17h4"/></svg>`,
-  // 7 住宅：钥匙
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="12" r="3.5"/><path d="M11 12h9"/><path d="M16 12v3.5"/><path d="M19 12v2.5"/></svg>`,
-  // 8 银行：钱袋/金库
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10" width="18" height="10" rx="2"/><path d="M3 10l9-6 9 6"/><path d="M8 14v3M12 14v3M16 14v3"/></svg>`,
-  // 9 道具店：药水瓶
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3h5"/><path d="M10.5 3v4.5l-.3 2.3a5.5 5.5 0 1 0 3.6 0l-.3-2.3V3"/><path d="M7.2 14.5h9.6"/></svg>`,
-  // 10 教会：十字教堂
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v7"/><path d="M9 6h6"/><path d="M6 21V11l6-3 6 3v10"/><path d="M10 21v-4h4v4"/></svg>`,
-  // 11 占卜师：水晶球
-  `<svg class="uw2-pm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="6"/><path d="M9 10a3 3 0 0 1 3-3"/><path d="M7 20h10l-1.5-3h-7L7 20z"/></svg>`,
-];
-
 // 底部常驻 3 枚主指令按钮：情报 / 经营 / 随身物（已移除 F1-F4 快捷键）
 const CMD_DEFS: Array<{ label: string; action: any }> = [
   { label: "情报", action: "info" },
@@ -204,7 +176,7 @@ function ensureHudRoot(): HTMLElement | null {
   pmEl = document.createElement("div");
   pmEl.className = "uw2-card uw2-hud-pm";
 
-  trWrapEl.append(trEl, pmToggleEl, pmEl);
+  trWrapEl.append(trEl, pmToggleEl);
 
   blWrapEl = document.createElement("div");
   blWrapEl.className = "uw2-hud-bl-wrap";
@@ -234,12 +206,20 @@ function ensureHudRoot(): HTMLElement | null {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "uw2-btn uw2-hud-cmdbtn";
-    btn.textContent = label;
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+    const cmdIcons: Record<string, string> = {
+      "情报": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',
+      "经营": '<path d="M3 20h18M5 20V9h14v11M8 9V5h8v4M9 13h2m2 0h2m-6 4h2m2 0h2"/>',
+      "随身物": '<rect x="4" y="8" width="16" height="13" rx="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2M4 13h16"/>',
+    };
+    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cmdIcons[label]}</svg>`;
     bindHudInteractive(btn, () => action);
     brEl!.appendChild(btn);
   });
 
   brWrapEl.append(seaCtxEl, seaBarEl, brEl);
+  tlWrapEl.appendChild(pmEl);
 
   if (!(window as any).__uw2CmdKeyHooked) {
     (window as any).__uw2CmdKeyHooked = true;
@@ -293,6 +273,8 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
   root.style.display = "block";
   root.classList.toggle("at-sea", atSea);
   root.classList.toggle("compact-sea", atSea && !seaStatsExpanded);
+  const pmParent = atSea ? trWrapEl : tlWrapEl;
+  if (pmEl && pmParent && pmEl.parentElement !== pmParent) pmParent.appendChild(pmEl);
   if (pmToggleEl) {
     pmToggleEl.style.display = atSea ? "" : "none";
     if (atSea) pmToggleEl.textContent = seaStatsExpanded ? "收起船况 ▴" : "船况详情 ▾";
@@ -590,7 +572,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
                   : BLD_NAMES[k]
               : BLD_NAMES[k] || "";
           btn.title = present ? bldLabel : `${bldLabel}（本港无此设施）`;
-          btn.innerHTML = `${present ? `<span class="uw2-pm-dot"></span>` : ""}${BLD_ICONS[k] || ""}<span class="uw2-pm-lbl">${bldLabel}</span>`;
+          btn.innerHTML = `${present ? `<span class="uw2-pm-dot"></span>` : ""}<img class="uw2-pm-ico" src="/assets/art/ui/facility_${String(k).padStart(2, "0")}.png" alt="" aria-hidden="true"><span class="uw2-pm-lbl">${bldLabel}</span>`;
           btn.addEventListener("pointerdown", e => e.stopPropagation());
           btn.addEventListener("mousedown", e => e.stopPropagation());
           if (present) {
@@ -736,7 +718,8 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
       mapBtn.className = "uw2-btn uw2-hud-icon-btn";
       mapBtn.disabled = !canWorldMap;
       mapBtn.title = "航海图 (M)";
-      mapBtn.innerHTML = `${SVG_MAP}<span>航海图</span>`;
+      mapBtn.setAttribute("aria-label", "航海图");
+      mapBtn.innerHTML = SVG_MAP;
       bindHudInteractive(mapBtn, () => "map", () => !canWorldMap);
       blToolsEl.append(mapBtn);
 
@@ -745,7 +728,8 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
         svBtn.type = "button";
         svBtn.className = "uw2-btn uw2-hud-icon-btn";
         svBtn.title = `测量坐标（${surveyItem.name}）`;
-        svBtn.innerHTML = `${SVG_SURVEY}<span>测位</span>`;
+        svBtn.setAttribute("aria-label", "测位");
+        svBtn.innerHTML = SVG_SURVEY;
         bindHudInteractive(svBtn, () => "survey");
         blToolsEl.append(svBtn);
       }
