@@ -534,16 +534,23 @@ export function syncDomBattleHud(battle: NavalBattle) {
   }
 
   if (miniCtx) {
-    miniCtx.fillStyle = "#163b64";
-    miniCtx.fillRect(0, 0, 208, 192);
-    miniCtx.fillStyle = "#5b7a48";
-    for (let y = 0; y < BATTLE_HEIGHT; y++) {
-      for (let x = 0; x < BATTLE_WIDTH; x++) {
-        if (battle.combat.terrain[battle.mapAt(x, y)] & BattleCell.BLOCKED) {
-          miniCtx.fillRect(x * 4, y * 4, 4, 4);
-        }
-      }
+    const w = miniCanvas?.width ?? 208, h = miniCanvas?.height ?? 192;
+    const sea = miniCtx.createLinearGradient(0, 0, w, h);
+    sea.addColorStop(0, "#d0c5a6"); sea.addColorStop(1, "#a9baa9");
+    miniCtx.fillStyle = sea; miniCtx.fillRect(0, 0, w, h);
+    for (let y = 0; y < BATTLE_HEIGHT; y++) for (let x = 0; x < BATTLE_WIDTH; x++) {
+      const land = Boolean(battle.combat.terrain[battle.mapAt(x, y)] & BattleCell.BLOCKED);
+      if (!land) continue;
+      const px = x * 4, py = y * 4;
+      miniCtx.fillStyle = ((x * 13 + y * 7) % 5) < 2 ? "#70846c" : "#829078";
+      miniCtx.fillRect(px, py, 4, 4);
+      miniCtx.strokeStyle = "#564f39"; miniCtx.lineWidth = 0.8;
+      if (x === 0 || !(battle.combat.terrain[battle.mapAt(x - 1, y)] & BattleCell.BLOCKED)) { miniCtx.beginPath(); miniCtx.moveTo(px, py); miniCtx.lineTo(px, py + 4); miniCtx.stroke(); }
+      if (y === 0 || !(battle.combat.terrain[battle.mapAt(x, y - 1)] & BattleCell.BLOCKED)) { miniCtx.beginPath(); miniCtx.moveTo(px, py); miniCtx.lineTo(px + 4, py); miniCtx.stroke(); }
     }
+    miniCtx.strokeStyle = "rgba(65,75,66,0.24)"; miniCtx.lineWidth = 0.5;
+    for (let x = 0; x <= w; x += 16) { miniCtx.beginPath(); miniCtx.moveTo(x, 0); miniCtx.lineTo(x, h); miniCtx.stroke(); }
+    for (let y = 0; y <= h; y += 16) { miniCtx.beginPath(); miniCtx.moveTo(0, y); miniCtx.lineTo(w, y); miniCtx.stroke(); }
     const ox = battle.combat.camera.x, oy = battle.combat.camera.y;
     const vp = battle?.c?.sys?._battleViewport as BattleViewport | undefined;
     const rx = Math.max(0.75, (vp?.camX ?? ox) * 4 + 0.75);
@@ -560,8 +567,13 @@ export function syncDomBattleHud(battle: NavalBattle) {
         const [sx, sy] = battle.pos(s);
         const fl = battle.combat.ship(s).affiliation;
         const isFlag = battle.combat.fleet(((fl >> 4) & 3) + 1).flagshipId === s;
-        miniCtx.fillStyle = (fl & Affiliation.PLAYER_SIDE) ? (isFlag ? "#ffe066" : "#6ee7b7") : (isFlag ? "#ff5a5f" : "#fca5a5");
-        miniCtx.fillRect(sx * 4, sy * 4, 4, 4);
+        const px = sx * 4 + 2, py = sy * 4 + 2;
+        miniCtx.fillStyle = (fl & Affiliation.PLAYER_SIDE) ? (isFlag ? "#f4d576" : "#318a79") : (isFlag ? "#ca5247" : "#a95f54");
+        miniCtx.strokeStyle = "#272d29"; miniCtx.lineWidth = 0.8;
+        miniCtx.beginPath();
+        if (isFlag) { miniCtx.moveTo(px, py - 4); miniCtx.lineTo(px + 4, py); miniCtx.lineTo(px, py + 4); miniCtx.lineTo(px - 4, py); }
+        else { miniCtx.arc(px, py, 2.5, 0, Math.PI * 2); }
+        miniCtx.closePath(); miniCtx.fill(); miniCtx.stroke();
       }
     }
   }

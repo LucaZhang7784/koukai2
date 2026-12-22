@@ -126,47 +126,38 @@ export function drawAnimatedOcean(
   ctx: CanvasRenderingContext2D, vp: BattleViewport, scale: number, ox: number, oy: number,
   tSec: number, windDir: number, windStr: number, mode: ReturnType<typeof battleModeFromTime>,
 ) {
-  // Broad, world-anchored gouache facets share the sea map's restrained blue-green range.
   const dark = mode === "night" || mode === "storm";
-  const base = dark ? "#193947" : "#527f8b";
-  const shades = dark
-    ? ["#244b57", "#2c5260", "#315665", "#1d424e"]
-    : ["#65939b", "#719ba0", "#5b8994", "#477581"];
-  ctx.fillStyle = base;
+  ctx.fillStyle = dark ? "#193947" : "#527f8b";
   ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
-  const size = 78 * scale;
-  const camX = vp.camX ?? ox;
-  const camY = vp.camY ?? oy;
-  const offsetX = ((camX * 32 * scale) % size + size) % size;
-  const offsetY = ((camY * 32 * scale) % size + size) % size;
-  for (let row = -1; row <= Math.ceil(vp.h / size) + 1; row++) {
-    for (let col = -1; col <= Math.ceil(vp.w / size) + 1; col++) {
-      const worldCol = col + Math.floor(camX * 32 * scale / size);
-      const worldRow = row + Math.floor(camY * 32 * scale / size);
-      const x = vp.x + col * size - offsetX;
-      const y = vp.y + row * size - offsetY;
-      const jitter = (hash2(worldCol, worldRow) - 0.5) * size * 0.24;
-      ctx.fillStyle = shades[Math.floor(hash2(worldCol + 17, worldRow - 9) * shades.length)];
-      ctx.globalAlpha = 0.22;
+  const palette = dark ? ["#244b57", "#2c5260", "#315665", "#1d424e"] : ["#65939b", "#719ba0", "#5b8994", "#477581"];
+  const size = 42 * scale;
+  const camX = vp.camX ?? ox, camY = vp.camY ?? oy;
+  const offX = camX * 32 * scale, offY = camY * 32 * scale;
+  const firstCol = Math.floor(offX / size) - 1, firstRow = Math.floor(offY / size) - 1;
+  for (let row = firstRow; row < firstRow + Math.ceil(vp.h / size) + 4; row++) {
+    for (let col = firstCol; col < firstCol + Math.ceil(vp.w / size) + 4; col++) {
+      const x = vp.x + col * size - offX, y = vp.y + row * size - offY;
+      const j = (hash2(col, row) - 0.5) * size * 0.28;
+      ctx.fillStyle = palette[Math.floor(hash2(col + 17, row - 9) * palette.length)];
+      ctx.globalAlpha = 0.42;
       ctx.beginPath();
-      ctx.moveTo(x - size * 0.12, y + size * 0.18);
-      ctx.lineTo(x + size * 0.62, y - size * 0.08);
-      ctx.lineTo(x + size * 1.12, y + size * 0.42 + jitter);
-      ctx.lineTo(x + size * 0.38, y + size * 0.92);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(x - size * 0.16, y + j);
+      ctx.lineTo(x + size * 0.55, y - size * 0.16);
+      ctx.lineTo(x + size * 1.18, y + size * 0.24 + j);
+      ctx.lineTo(x + size * 0.94, y + size * 0.91);
+      ctx.lineTo(x + size * 0.17, y + size * 1.17);
+      ctx.closePath(); ctx.fill();
       ctx.globalAlpha = 1;
-      // Sparse wind-driven brush strokes retain the original directional motion cue.
-      if (hash2(worldCol - 23, worldRow + 4) > 0.53) {
-        const angle = WIND_RAD[windDir % 6] ?? 0;
-        const drift = (tSec * (3 + windStr) + hash2(worldCol, worldRow) * 13) % 13;
-        ctx.strokeStyle = dark ? "rgba(171,202,200,0.13)" : "rgba(220,231,213,0.20)";
-        ctx.lineWidth = Math.max(1, scale * 1.5);
-        ctx.beginPath();
-        ctx.moveTo(x + size * 0.25 + drift * Math.cos(angle), y + size * 0.5 + drift * Math.sin(angle));
-        ctx.lineTo(x + size * 0.57 + drift * Math.cos(angle), y + size * 0.5 + drift * Math.sin(angle));
-        ctx.stroke();
-      }
+      // Flow traces travel across the painted facets and remain visible at night.
+      const angle = WIND_RAD[windDir % 6] ?? 0;
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      const phase = (tSec * (8 + windStr * 2) + hash2(col - 23, row + 4) * size) % size;
+      const sx = x + size * 0.36 + dx * phase, sy = y + size * 0.48 + dy * phase;
+      ctx.strokeStyle = dark ? "rgba(194,221,217,0.42)" : "rgba(236,240,218,0.56)";
+      ctx.lineWidth = Math.max(1, scale * 1.4);
+      ctx.beginPath(); ctx.moveTo(sx - dx * size * 0.2, sy - dy * size * 0.2);
+      ctx.quadraticCurveTo(sx - dy * size * 0.08, sy + dx * size * 0.08, sx + dx * size * 0.25, sy + dy * size * 0.25);
+      ctx.stroke();
     }
   }
 }
@@ -187,60 +178,33 @@ export function drawTerrainAndHexGrid(
     const c = battle.combat.terrain[battle.mapAt(gx, gy)];
     return unmanned?.has(`${gx},${gy}`) ? c & ~BattleCell.BLOCKED : c;
   };
-  // 1) 柔和六角战术底格（仅水格绘制，帮助玩家直观判读走位与炮击射程）
-  ctx.save();
-  ctx.strokeStyle = mode === "night" ? "rgba(170, 212, 255, 0.095)" : "rgba(255, 255, 255, 0.085)";
-  ctx.lineWidth = 1;
-  for (let gy = minGy; gy <= maxGy; gy++) {
-    for (let gx = minGx; gx <= maxGx; gx++) {
-      const cell = cellAt(gx, gy);
-      if (cell & BattleCell.BLOCKED) continue;
-      const [sx, sy] = hexCenter(gx, gy, ox, oy, vp, scale);
-      traceHex(ctx, sx, sy, scale, 0.99);
-      ctx.stroke();
+  // Terrain cells define the land mask; clipped irregular facets erase the tiled look.
+  for (let gy = minGy; gy <= maxGy; gy++) for (let gx = minGx; gx <= maxGx; gx++) {
+    const cell = cellAt(gx, gy), tile = cell & BattleCell.TILE_MASK;
+    if (!(cell & BattleCell.BLOCKED) && tile < 2) continue;
+    const [sx, sy] = hexCenter(gx, gy, ox, oy, vp, scale);
+    const reef = tile === 2, shoal = tile === 3 && !(cell & BattleCell.BLOCKED);
+    ctx.save(); traceHex(ctx, sx, sy, scale, 1.015); ctx.clip();
+    ctx.fillStyle = reef ? "#647b7b" : shoal ? "#a4ac95" : tile === 4 ? "#758b70" : "#b5a886";
+    ctx.fillRect(sx - 23 * scale, sy - 17 * scale, 46 * scale, 34 * scale);
+    for (let k = 0; k < 4; k++) {
+      const n = hash2(gx * 7 + k, gy * 11 - k);
+      const px = sx + (n - 0.5) * 38 * scale, py = sy + (hash2(gy + k, gx) - 0.5) * 28 * scale;
+      ctx.fillStyle = reef ? "rgba(42,65,67,0.3)" : "rgba(59,83,62,0.24)";
+      ctx.beginPath(); ctx.moveTo(px - 15 * scale, py - 5 * scale); ctx.lineTo(px + 4 * scale, py - 10 * scale);
+      ctx.lineTo(px + 17 * scale, py + 4 * scale); ctx.lineTo(px - 3 * scale, py + 11 * scale); ctx.closePath(); ctx.fill();
     }
+    ctx.restore();
+  }
+  // The tactical grid is always drawn last, including across islands and reefs.
+  ctx.save();
+  ctx.strokeStyle = mode === "night" ? "rgba(208,225,215,0.31)" : "rgba(252,245,212,0.38)";
+  ctx.lineWidth = Math.max(0.8, scale * 0.8);
+  for (let gy = minGy; gy <= maxGy; gy++) for (let gx = minGx; gx <= maxGx; gx++) {
+    const [sx, sy] = hexCenter(gx, gy, ox, oy, vp, scale);
+    traceHex(ctx, sx, sy, scale, 0.99); ctx.stroke();
   }
   ctx.restore();
-
-  // Muted sand, moss and slate facets distinguish coast, island and reef.
-  for (let gy = minGy; gy <= maxGy; gy++) {
-    for (let gx = minGx; gx <= maxGx; gx++) {
-      const cell = cellAt(gx, gy);
-      const tile = cell & BattleCell.TILE_MASK;
-      if (!(cell & BattleCell.BLOCKED) && tile < 2) continue;
-      const [sx, sy] = hexCenter(gx, gy, ox, oy, vp, scale);
-      const reef = tile === 2;
-      const shoal = tile === 3 && !(cell & BattleCell.BLOCKED);
-      traceHex(ctx, sx, sy, scale, 1.01);
-      ctx.fillStyle = reef ? "#697d7c" : shoal ? "#9aab9b" : tile === 4 ? "#738b70" : "#b5aa86";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(224,219,180,0.65)";
-      ctx.lineWidth = Math.max(1, scale);
-      ctx.stroke();
-      ctx.save();
-      traceHex(ctx, sx, sy, scale, 0.94);
-      ctx.clip();
-      const n = hash2(gx, gy);
-      ctx.fillStyle = reef ? "rgba(45,68,73,0.48)" : shoal ? "rgba(218,215,174,0.38)" : "rgba(64,91,70,0.36)";
-      ctx.beginPath();
-      ctx.moveTo(sx - 22 * scale, sy + (n - 0.5) * 9 * scale);
-      ctx.lineTo(sx + 21 * scale, sy - 8 * scale);
-      ctx.lineTo(sx + 22 * scale, sy + 18 * scale);
-      ctx.lineTo(sx - 22 * scale, sy + 18 * scale);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      if (shoal || reef) {
-        ctx.strokeStyle = "rgba(229,227,195,0.52)";
-        ctx.lineWidth = Math.max(1, scale * 0.8);
-        ctx.beginPath();
-        ctx.moveTo(sx - 9 * scale, sy + 4 * scale);
-        ctx.lineTo(sx - 2 * scale, sy + 2 * scale);
-        ctx.lineTo(sx + 8 * scale, sy + 3 * scale);
-        ctx.stroke();
-      }
-    }
-  }
 }
 
 export function drawTacticalMarks(

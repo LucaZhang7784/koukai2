@@ -4,6 +4,20 @@ import { ensureBattleRoot, actionCard, msgCard, bindBattleCanvasPick } from "./r
 import { ShipOrder } from "../../model/battle_state.ts";
 
 /** 右侧海战 HUD 主回合指令面板：内联「全舰信号」切换 + 6 项主指令 + 战场直点友船/情报 */
+const COMMAND_ICONS: Record<string, string> = { "移动": "↗", "攻击": "⚔", "情报": "◈", "停船": "⚓", "随身物": "▣", "撤离": "⇢" };
+
+function setCommandLabel(btn: HTMLButtonElement, raw: string) {
+  const icon = COMMAND_ICONS[raw];
+  if (!icon) { btn.textContent = raw; return; }
+  const mark = document.createElement("span");
+  mark.className = "uw2-battle-cmd-icon";
+  mark.setAttribute("aria-hidden", "true");
+  mark.textContent = icon;
+  const label = document.createElement("span");
+  label.textContent = raw;
+  btn.append(mark, label);
+}
+
 export function runDomBattleTurnPanel(
   battle: NavalBattle,
   labels: string[],
@@ -197,7 +211,8 @@ export function runDomBattleMenu(
       const btn = document.createElement("button");
       btn.className = "uw2-battle-cmd-btn";
       btn.disabled = dis;
-      btn.textContent = raw;
+      if (title === "战斗指令") setCommandLabel(btn, raw);
+      else btn.textContent = raw;
       btn.addEventListener("mouseenter", () => { if (!dis) { selected = i; syncSel(); } });
       btn.addEventListener("click", () => { if (!dis) done(i); });
       btns.push(btn);
