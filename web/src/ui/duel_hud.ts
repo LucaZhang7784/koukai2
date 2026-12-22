@@ -146,7 +146,7 @@ export function syncDomDuelHud(duel: Duel) {
     `</div>`;
 
   const fullBodySrc = (portrait: number): string | null =>
-    !isGaiden && portrait >= 0 && portrait <= 2
+    !isGaiden && portrait >= 0 && portrait <= 11
       ? `${art.baseUrl}/duel/captain_${String(portrait).padStart(3, "0")}.png`
       : null;
 
