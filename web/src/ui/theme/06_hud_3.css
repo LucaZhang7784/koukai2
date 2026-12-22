@@ -67,6 +67,14 @@
   justify-content: center;
   flex-shrink: 0;
   opacity: 0.85;
+  width: 16px;
+  height: 16px;
+}
+.uw2-settings-nav-ico img {
+  display: block;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
 }
 .uw2-settings-nav-btn.is-active .uw2-settings-nav-ico {
   color: #f0c975;
@@ -338,6 +346,14 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+}
+.uw2-inn-sleep-ico img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 .uw2-inn-sleep-hero.is-night .uw2-inn-sleep-ico {
   color: #f0c975;

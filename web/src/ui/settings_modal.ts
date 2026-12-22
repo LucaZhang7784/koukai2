@@ -41,7 +41,7 @@ type SettingsTabId = "general" | "rules" | "assist" | "about";
 interface TabDef {
   id: SettingsTabId;
   label: string;
-  iconSvg: string;
+  iconSrc: string;
   pane: HTMLElement;
   navBtn?: HTMLButtonElement;
   metaEl?: HTMLElement;
@@ -49,10 +49,10 @@ interface TabDef {
 }
 
 const TAB_ICONS: Record<SettingsTabId, string> = {
-  general: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>`,
-  rules: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>`,
-  assist: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>`,
-  about: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>`,
+  general: "/assets/art/ui/tb_settings.png",
+  rules: "/assets/art/ui/tb_book.png",
+  assist: "/assets/art/ui/sea_compass_needle.png",
+  about: "/assets/art/ui/bt_info.png",
 };
 
 /** 独立现代环境设置界面（分类侧栏 + 分区卡片 + 古铜金分段钮，标题画面与游戏内共用） */
@@ -335,7 +335,7 @@ export function runDomSettingsModal(opts: {
       tabs.push({
         id: "general",
         label: "显示与音频",
-        iconSvg: TAB_ICONS.general,
+        iconSrc: TAB_ICONS.general,
         pane,
         getMeta: () => {
           const scaleOpt = opts.choices?.find(c => c.label === "界面缩放") ?? opts.choices?.[0];
@@ -382,7 +382,7 @@ export function runDomSettingsModal(opts: {
       tabs.push({
         id: "rules",
         label: "规则与修复",
-        iconSvg: TAB_ICONS.rules,
+        iconSrc: TAB_ICONS.rules,
         pane,
         getMeta: () => `${rules.filter(r => r.get()).length}/${rules.length}`,
       });
@@ -403,7 +403,7 @@ export function runDomSettingsModal(opts: {
       tabs.push({
         id: "assist",
         label: "辅助工具",
-        iconSvg: TAB_ICONS.assist,
+        iconSrc: TAB_ICONS.assist,
         pane,
         getMeta: () => (assists.some(a => a.get()) ? "已开启" : "关闭"),
       });
@@ -444,7 +444,7 @@ export function runDomSettingsModal(opts: {
       tabs.push({
         id: "about",
         label: "版本与更新",
-        iconSvg: TAB_ICONS.about,
+        iconSrc: TAB_ICONS.about,
         pane,
         getMeta: () => "",
       });
@@ -470,7 +470,7 @@ export function runDomSettingsModal(opts: {
 
       const ico = document.createElement("span");
       ico.className = "uw2-settings-nav-ico";
-      ico.innerHTML = t.iconSvg;
+      ico.innerHTML = `<img src="${t.iconSrc}" alt="" width="16" height="16">`;
 
       const text = document.createElement("span");
       text.className = "uw2-settings-nav-text";

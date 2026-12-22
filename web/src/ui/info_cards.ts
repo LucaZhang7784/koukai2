@@ -214,7 +214,7 @@ export function renderPersonDetailsCard(
   for (const sk of meta.skills) {
     const pill = makeEl("span", `uw2-skill-pill${sk.owned ? " is-owned" : ""}`);
     if (sk.owned) {
-      pill.innerHTML = `<svg class="uw2-skill-pill-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4L6.4 11.6L12.8 4.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      pill.append(makeEl("span", "uw2-skill-pill-check"));
     }
     pill.append(makeEl("span", "", sk.label));
     pills.append(pill);

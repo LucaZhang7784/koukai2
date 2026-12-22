@@ -272,7 +272,6 @@ export function runDomPersonPicker(
     sortTrigger.setAttribute("aria-label", "排序方式");
     const sortLbl = makeEl("span", "uw2-pers-sort-lbl", SORT_OPTIONS[0].label);
     const sortCaret = makeEl("span", "uw2-pers-sort-caret");
-    sortCaret.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     sortTrigger.append(sortLbl, sortCaret);
 
     const sortMenu = makeEl("div", "uw2-pers-sort-menu");
@@ -409,7 +408,7 @@ export function runDomPersonPicker(
       for (const sk of active.skills) {
         const pill = makeEl("span", `uw2-skill-pill${sk.owned ? " is-owned" : ""}`);
         if (sk.owned) {
-          pill.innerHTML = `<svg class="uw2-skill-pill-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4L6.4 11.6L12.8 4.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+          pill.append(makeEl("span", "uw2-skill-pill-check"));
         }
         pill.append(makeEl("span", "", sk.label));
         skPills.append(pill);

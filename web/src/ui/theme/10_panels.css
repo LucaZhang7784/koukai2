@@ -209,4 +209,17 @@
   height: 11px;
   flex-shrink: 0;
   display: block;
+  position: relative;
+}
+.uw2-skill-pill-check::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 4px;
+  left: 1px;
+  top: 1px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  border-radius: 1px;
+  transform: rotate(-45deg);
 }

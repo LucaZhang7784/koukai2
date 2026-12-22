@@ -320,9 +320,16 @@
 .uw2-pers-sort-caret {
   flex-shrink: 0;
   transition: transform 140ms ease;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: -3px 2px 0 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
 }
 .uw2-pers-sort-wrap.is-open .uw2-pers-sort-caret {
-  transform: rotate(180deg);
+  transform: rotate(225deg);
 }
 .uw2-pers-sort-menu {
   display: none;

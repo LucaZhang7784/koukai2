@@ -153,27 +153,27 @@ export async function runDomInnWorkbench(b: Buildings): Promise<void> {
               return {
                 cls: "is-night",
                 label: hr < 4 ? "深夜" : "夜晚",
-                icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+                icon: "/assets/art/ui/time_night.png",
               };
             }
             if (hr < 8) {
               return {
                 cls: "is-dawn",
                 label: "黎明",
-                icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M4.93 10.93l2.83 2.83M19.07 10.93l-2.83 2.83M2 18h20M7 18a5 5 0 0 1 10 0"/></svg>`,
+                icon: "/assets/art/ui/time_dawn.png",
               };
             }
             if (hr < 16) {
               return {
                 cls: "is-day",
                 label: hr < 12 ? "上午" : "正午",
-                icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+                icon: "/assets/art/ui/time_day.png",
               };
             }
             return {
               cls: "is-dusk",
               label: "黄昏",
-              icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10V2M4.93 10.93l2.83 2.83M19.07 10.93l-2.83 2.83M2 18h20M17 18a5 5 0 0 0-10 0"/></svg>`,
+              icon: "/assets/art/ui/time_dusk.png",
             };
           };
 
@@ -249,7 +249,7 @@ export async function runDomInnWorkbench(b: Buildings): Promise<void> {
             wakeHour = Math.max(0, Math.min(23, Math.trunc(hr)));
             const meta = periodMeta(wakeHour);
             hero.className = `uw2-inn-sleep-hero ${meta.cls}`;
-            icoEl.innerHTML = meta.icon;
+            icoEl.innerHTML = `<img src="${meta.icon}" alt="" width="24" height="24">`;
             clockEl.textContent = `次日 ${pad2(wakeHour)}:00`;
             periodPill.textContent = meta.label;
             for (const p of presetBtns) p.btn.classList.toggle("is-active", p.hour === wakeHour);
