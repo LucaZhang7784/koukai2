@@ -17,7 +17,7 @@ let trWrapEl: HTMLElement | null = null;
 let trEl: HTMLElement | null = null;
 let pmEl: HTMLElement | null = null;
 let pmToggleEl: HTMLButtonElement | null = null;
-let seaStatsExpanded = false;
+let seaStatsExpanded = true;
 let portSupportExpanded = false;
 let blWrapEl: HTMLElement | null = null;
 let blEl: HTMLElement | null = null;
@@ -174,7 +174,7 @@ function ensureHudRoot(): HTMLElement | null {
   pmEl = document.createElement("div");
   pmEl.className = "uw2-card uw2-hud-pm";
 
-  trWrapEl.append(trEl, pmToggleEl);
+  trWrapEl.append(pmEl, trEl, pmToggleEl);
 
   blWrapEl = document.createElement("div");
   blWrapEl.className = "uw2-hud-bl-wrap";
@@ -213,7 +213,6 @@ function ensureHudRoot(): HTMLElement | null {
   });
 
   brWrapEl.append(seaCtxEl, seaBarEl, brEl);
-  tlWrapEl.appendChild(pmEl);
 
   if (!(window as any).__uw2CmdKeyHooked) {
     (window as any).__uw2CmdKeyHooked = true;
@@ -237,7 +236,12 @@ function ensureHudRoot(): HTMLElement | null {
         if (canWorld) action = "map";
       } else if (e.code === "KeyB" || e.code === "KeyI") action = "belongings";
       else if (e.code === "KeyC") action = "lord";
-      else if (e.code === "Space" && atSea && !landed) action = "stopToggle";
+       else if (e.code === "Space" && atSea && !landed) action = "stopToggle";
+       else if (atSea && e.code === "Digit1" && !landed) action = "stopToggle";
+       else if (atSea && e.code === "Digit2" && currentScene?.canDelegate?.()) action = "delegate";
+       else if (atSea && e.code === "Digit3") action = "scout";
+       else if (atSea && e.code === "Digit4") action = "negotiate";
+       else if (atSea && e.code === "Digit5") action = "battle";
        else if (e.key === "Enter" && atSea && !document.querySelector(".uw2-modal-backdrop, .uw2-gaiden-video-overlay, .uw2-gaiden-intro-overlay, .uw2-gaiden-ending-overlay") && !tgt?.closest("button, [role=button], a") && !document.activeElement?.closest("button, [role=button], a")) {
          const dockBtn = seaCtxEl?.querySelector<HTMLButtonElement>("button[data-uw2-action=dock]");
          if (dockBtn && !dockBtn.disabled && seaCtxEl?.style.display !== "none") action = "dock";
@@ -266,11 +270,11 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
   scene?.c?.shell?.syncInGame?.(true);
   root.style.display = "block";
   root.classList.toggle("at-sea", atSea);
-  root.classList.toggle("compact-sea", atSea && !seaStatsExpanded);
+  root.classList.remove("compact-sea");
   const pmParent = atSea ? trWrapEl : tlWrapEl;
-  if (pmEl && pmParent && pmEl.parentElement !== pmParent) pmParent.appendChild(pmEl);
+  if (pmEl && pmParent && pmEl.parentElement !== pmParent) pmParent.prepend(pmEl);
   if (pmToggleEl) {
-    pmToggleEl.style.display = atSea ? "" : "none";
+    pmToggleEl.style.display = "none";
     if (atSea) pmToggleEl.textContent = seaStatsExpanded ? "收起船况 ▴" : "船况详情 ▾";
   }
 
@@ -593,24 +597,23 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
     const trKey = `S|${windDir}|${windStr}|${curDir}|${curStr}|${headDir}|${spd}|${days}`;
     if (trKey !== lastTrKey) {
       lastTrKey = trKey;
-      const arrowIcon = (dir: number, active: boolean, color: string) => active && dir < 8
-        ? `<span class="uw2-hud-sea-arrow" style="color:${color};transform:rotate(${dir * 45}deg)" aria-hidden="true">▲</span>`
-        : '<span class="uw2-hud-sea-arrow" aria-hidden="true">·</span>';
+      const arrowIcon = (dir: number, active: boolean, kind: string) =>
+        `<span class="uw2-hud-sea-dial" aria-hidden="true"><img class="uw2-hud-sea-ring" src="/assets/art/ui/sea_dial_ring.png" alt=""><img class="uw2-hud-sea-pointer${active && dir < 8 ? "" : " is-idle"}" src="/assets/art/ui/sea_ptr_${kind}.png" alt="" style="transform:rotate(${dir * 45}deg)"></span>`;
       trEl.innerHTML = `
         <div class="uw2-hud-sea-env">
           <div style="min-width:0;">
             <div style="color:var(--uw2-ink-muted);margin-bottom:2px;font-weight:600;">风向</div>
-            ${arrowIcon(windDir, windStr > 0, "#247544")}
+            ${arrowIcon(windDir, windStr > 0, "wind")}
             <b style="display:block;white-space:nowrap;">${windStr ? `${DIR_LABELS[windDir]} ${windStr}` : "无风"}</b>
           </div>
           <div style="min-width:0;">
             <div style="color:var(--uw2-ink-muted);margin-bottom:2px;font-weight:600;">洋流</div>
-            ${arrowIcon(curDir, curStr > 0, "#2a6bb8")}
+            ${arrowIcon(curDir, curStr > 0, "current")}
             <b style="display:block;white-space:nowrap;">${curStr ? `${DIR_LABELS[curDir]} ${curStr}` : "平静"}</b>
           </div>
           <div style="min-width:0;">
             <div style="color:var(--uw2-ink-muted);margin-bottom:2px;font-weight:600;">航向</div>
-            ${arrowIcon(headDir, headDir < 8, "#c93b2b")}
+            ${arrowIcon(headDir, headDir < 8, "heading")}
             <b style="display:block;white-space:nowrap;color:#8a5d17;">${spd}kt · ${days}天</b>
           </div>
         </div>
@@ -669,7 +672,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
   const blKey = `${deg}`;
   if (blKey !== lastBlKey) {
     lastBlKey = blKey;
-    blEl.innerHTML = `<div class="uw2-hud-compass" aria-hidden="true"><span class="uw2-hud-compass-n">N</span><span class="uw2-hud-compass-s">S</span><span class="uw2-hud-compass-w">W</span><span class="uw2-hud-compass-e">E</span><span class="uw2-hud-compass-needle" style="transform:rotate(${deg}deg)">▲</span></div>`;
+    blEl.innerHTML = `<div class="uw2-hud-compass" aria-hidden="true"><span class="uw2-hud-compass-n">N</span><span class="uw2-hud-compass-s">S</span><span class="uw2-hud-compass-w">W</span><span class="uw2-hud-compass-e">E</span><span class="uw2-hud-compass-needle" style="transform:rotate(${deg}deg)"><img src="/assets/art/ui/sea_compass_needle.png" alt=""></span></div>`;
   }
 
   // 3b. 左下快捷工具（航海图 + 海上背包测位）
@@ -713,7 +716,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
   const mkSeaBtn = (
     label: string,
     action: any,
-    opts?: { cls?: string; disabled?: boolean; title?: string; badge?: string; badgeOk?: boolean },
+    opts?: { cls?: string; disabled?: boolean; title?: string; badge?: string; badgeOk?: boolean; icon?: string; shortcut?: string },
   ) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -723,7 +726,14 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
     const sp = document.createElement("span");
     sp.className = "uw2-hud-sealabel";
     sp.textContent = label;
+    if (opts?.icon) btn.insertAdjacentHTML("beforeend", HUD_ICON(opts.icon));
     btn.append(sp);
+    if (opts?.shortcut) {
+      const key = document.createElement("kbd");
+      key.className = "uw2-hud-shortcut";
+      key.textContent = opts.shortcut;
+      btn.append(key);
+    }
     if (opts?.badge) {
       const bg = document.createElement("span");
       bg.className = `uw2-hud-badge${opts.badgeOk ? " ok" : ""}`;
@@ -806,25 +816,21 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
           mkSeaBtn(isStopped ? "起航" : "停船", "stopToggle", {
             cls: isStopped ? "is-active" : "",
             disabled: landInfo.landed,
-            title: "停船 / 起航 (Space)",
+            title: "停船 / 起航 (1 / Space)", icon: "sea_stop", shortcut: "1",
           }),
-          mkSeaBtn("委任", "delegate", { disabled: !canDel }),
+          mkSeaBtn("委任", "delegate", { disabled: !canDel, icon: "sea_delegate", shortcut: "2" }),
         );
 
         const sep = document.createElement("span");
         sep.className = "uw2-hud-seasep";
         seaBarEl.append(
           sep,
-          mkSeaBtn("侦察", "scout"),
-          mkSeaBtn("交涉", "negotiate", ordSum.nearFleets > 0 ? { badge: String(ordSum.nearFleets), badgeOk: true } : undefined),
+          mkSeaBtn("侦察", "scout", { icon: "sea_scout", shortcut: "3" }),
+          mkSeaBtn("交涉", "negotiate", { icon: "sea_negotiate", shortcut: "4", ...(ordSum.nearFleets > 0 ? { badge: String(ordSum.nearFleets), badgeOk: true } : {}) }),
           mkSeaBtn(
             "战斗",
             "battle",
-            ordSum.nearFleets > 0
-              ? { badge: String(ordSum.nearFleets), badgeOk: true }
-              : ordSum.isNight
-                ? { badge: "夜" }
-                : undefined,
+            { icon: "sea_battle", shortcut: "5", ...(ordSum.nearFleets > 0 ? { badge: String(ordSum.nearFleets), badgeOk: true } : ordSum.isNight ? { badge: "夜" } : {}) },
           ),
         );
       }
