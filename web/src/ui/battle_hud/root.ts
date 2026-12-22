@@ -522,7 +522,7 @@ export function syncDomBattleHud(battle: NavalBattle) {
         `<div><div class="uw2-battle-ship">${shipName}</div><div class="uw2-battle-sub">我方 ${allyShips} 艘 · 敌方 ${enemyShips} 艘</div></div>` +
         `<div class="uw2-battle-meta">` +
           `<div class="uw2-battle-clock">${hh}:${mm}</div>` +
-          `<div class="uw2-battle-wind"><span class="uw2-battle-wind-dial" aria-hidden="true"><img src="/assets/art/ui/sea_dial_ring.png" alt=""><img class="uw2-battle-wind-pointer" src="/assets/art/ui/sea_ptr_wind.png" alt="" style="transform:rotate(${WIND_ANGLES[windDir]}deg)"></span><span>${WIND_NAMES[windDir]} ${windStr}</span></div>` +
+          `<div class="uw2-battle-wind"><span class="uw2-battle-wind-dial" aria-hidden="true"><img src="/assets/art/ui/compass_face.png" alt=""><img class="uw2-battle-wind-pointer" src="/assets/art/ui/compass_needle_wind.png" alt="" style="transform:rotate(${WIND_ANGLES[windDir]}deg)"></span><span>${WIND_NAMES[windDir]} ${windStr}</span></div>` +
         `</div>` +
       `</div>` +
       `<div class="uw2-battle-bars">` +

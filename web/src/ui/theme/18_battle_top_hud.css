@@ -48,7 +48,7 @@
 .uw2-battle-hud .uw2-battle-mini-head { min-height: 25px; }
 .uw2-battle-hud .uw2-battle-mini-canvas { display: block; width: 184px; height: auto; max-width: 100%; max-height: none; flex: none; aspect-ratio: 208 / 192; border: 1px solid #c9a659; border-radius: 4px; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
 .uw2-battle-hud .uw2-battle-wind { padding: 0; border: 0; background: transparent; color: #f4ecdc; }
-.uw2-battle-wind-dial { position: relative; display: inline-block; width: 30px; height: 30px; flex: 0 0 30px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.uw2-battle-wind-dial { position: relative; display: inline-block; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55)); }
 .uw2-battle-wind-dial img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .uw2-battle-wind-pointer { transform-origin: center; }
 .uw2-battle-hud .uw2-bar-track { height: 8px; overflow: hidden; border-radius: 8px; border: 1px solid #a58243; background: linear-gradient(#07131d,#142c38); box-shadow: inset 0 2px 4px rgba(0,0,0,.8), 0 1px 0 rgba(230,198,124,.3); }

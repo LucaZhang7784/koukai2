@@ -598,7 +598,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
     if (trKey !== lastTrKey) {
       lastTrKey = trKey;
       const arrowIcon = (dir: number, active: boolean, kind: string) =>
-        `<span class="uw2-hud-sea-dial" aria-hidden="true"><img class="uw2-hud-sea-ring" src="/assets/art/ui/sea_dial_ring.png" alt=""><img class="uw2-hud-sea-pointer${active && dir < 8 ? "" : " is-idle"}" src="/assets/art/ui/sea_ptr_${kind}.png" alt="" style="transform:rotate(${dir * 45}deg)"></span>`;
+        `<span class="uw2-hud-sea-dial" aria-hidden="true"><img class="uw2-hud-sea-ring" src="/assets/art/ui/compass_face.png" alt=""><img class="uw2-hud-sea-pointer${active && dir < 8 ? "" : " is-idle"}" src="/assets/art/ui/compass_needle_${kind}.png" alt="" style="transform:rotate(${dir * 45}deg)"></span>`;
       trEl.innerHTML = `
         <div class="uw2-hud-sea-env">
           <div style="min-width:0;">
@@ -672,7 +672,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
   const blKey = `${deg}`;
   if (blKey !== lastBlKey) {
     lastBlKey = blKey;
-    blEl.innerHTML = `<div class="uw2-hud-compass-inner" aria-hidden="true"><span class="uw2-hud-compass-n">N</span><span class="uw2-hud-compass-s">S</span><span class="uw2-hud-compass-w">W</span><span class="uw2-hud-compass-e">E</span><span class="uw2-hud-compass-needle" style="transform:rotate(${deg}deg)"><img src="/assets/art/ui/sea_compass_needle.png" alt=""></span></div>`;
+    blEl.innerHTML = `<div class="uw2-hud-compass-inner" aria-hidden="true"><img class="uw2-hud-compass-face" src="/assets/art/ui/compass_face.png" alt=""><span class="uw2-hud-compass-n">N</span><span class="uw2-hud-compass-s">S</span><span class="uw2-hud-compass-w">W</span><span class="uw2-hud-compass-e">E</span><img class="uw2-hud-compass-needle" src="/assets/art/ui/compass_needle_heading.png" alt="" style="transform:rotate(${deg}deg)"></div>`;
   }
 
   // 3b. 左下快捷工具（航海图 + 海上背包测位）

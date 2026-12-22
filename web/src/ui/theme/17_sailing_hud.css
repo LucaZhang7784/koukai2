@@ -42,7 +42,7 @@
 .uw2-world-hud.at-sea .uw2-hud-sea-env { grid-template-columns: repeat(3, 1fr); gap: 12px; color: #f1e6cd; }
 .uw2-world-hud.at-sea .uw2-hud-sea-env > div > div { color: #f1e6cd !important; }
 .uw2-world-hud.at-sea .uw2-hud-sea-env b { color: #e6c67c !important; }
-.uw2-hud-sea-dial { position: relative; display: block; width: 48px; height: 48px; margin: 2px auto; filter: drop-shadow(0 3px 5px rgba(0,0,0,.55)); }
+.uw2-hud-sea-dial { position: relative; display: block; width: 50px; height: 50px; margin: 2px auto; border-radius: 50%; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55)); }
 .uw2-hud-sea-ring, .uw2-hud-sea-pointer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .uw2-hud-sea-pointer { transform-origin: center; }
 .uw2-hud-sea-pointer.is-idle { opacity: .25; }
@@ -59,7 +59,7 @@
 .uw2-world-hud.at-sea .uw2-hud-seabar .uw2-btn.uw2-hud-seabtn { min-width: 108px; width: auto; height: 38px; padding: 0 12px; gap: 7px; }
 .uw2-world-hud.at-sea .uw2-hud-seabtn img { width: 25px; height: 25px; object-fit: contain; flex: none; }
 .uw2-world-hud.at-sea .uw2-hud-shortcut { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 19px; border: 1px solid #c9a659; border-radius: 3px; background: rgba(6,16,25,.8); color: #e6c67c; font-size: 11px; line-height: 1; box-shadow: inset 0 1px 0 rgba(255,239,190,.25); }
-.uw2-hud-compass-needle img { width: 100%; height: 100%; object-fit: contain; }
+
 
 /* Port hero and facility cards use the same glass as the sailing hero. */
 .uw2-world-hud:not(.at-sea) .uw2-hud-card {
@@ -84,13 +84,12 @@
   height: 78px;
   flex: 0 0 78px;
   box-sizing: border-box;
-  padding: 6px;
+  padding: 0;
   border-radius: 50%;
   clip-path: none;
-  background: radial-gradient(circle, rgba(31, 59, 72, .94), rgba(9, 22, 33, .98) 72%);
-  border: 3px solid #c9a659;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  border: none;
+  background: transparent;
+  box-shadow: 0 6px 18px rgba(2, 10, 18, 0.55), 0 2px 6px rgba(0, 0, 0, 0.38);
 }
 .uw2-world-hud.at-sea .uw2-hud-br-wrap { filter: none; pointer-events: none; }
 .uw2-world-hud.at-sea .uw2-hud-cmdbar { pointer-events: auto; }
@@ -119,7 +118,7 @@
   border-radius: 10px;
   box-shadow: 0 10px 26px rgba(2, 10, 18, 0.52), 0 3px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(230, 198, 124, 0.14);
 }
-.uw2-world-hud .uw2-card.uw2-hud-compass { border-radius: 50%; }
+.uw2-world-hud .uw2-card.uw2-hud-compass { border-radius: 50%; box-shadow: 0 6px 18px rgba(2, 10, 18, 0.55), 0 2px 6px rgba(0, 0, 0, 0.38); }
 .uw2-world-hud .uw2-hud-tl:hover,
 .uw2-world-hud .uw2-hud-tl:focus-visible {
   box-shadow: 0 10px 26px rgba(2, 10, 18, 0.52), 0 3px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(230, 198, 124, 0.14), 0 0 0 1px rgba(212, 166, 74, 0.45);
