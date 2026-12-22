@@ -215,6 +215,26 @@ export class Shell {
     controls.append(speedGroup, bgmWrap, sfxWrap, utilGroup);
     bar.replaceChildren(brand, controls);
 
+    // Keep the full toolbar available without covering the world by default.
+    document.documentElement.classList.add("uw2-topbar-collapsed");
+    bar.classList.add("is-collapsed");
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "uw2-topbar-toggle";
+    toggle.setAttribute("aria-label", "展开工具栏");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.title = "展开/收起顶部工具栏";
+    toggle.innerHTML = '<span class="uw2-topbar-toggle-glyph" aria-hidden="true">☰</span>';
+    toggle.addEventListener("click", () => {
+      const expanded = bar.classList.toggle("is-collapsed") === false;
+      document.documentElement.classList.toggle("uw2-topbar-collapsed", !expanded);
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.setAttribute("aria-label", expanded ? "收起工具栏" : "展开工具栏");
+      const glyph = toggle.querySelector(".uw2-topbar-toggle-glyph");
+      if (glyph) glyph.textContent = expanded ? "×" : "☰";
+    });
+    (document.getElementById("uw2-stage") ?? document.body).appendChild(toggle);
+
     this.runtime.subscribe(s => {
       for (const [sp, btn] of speedButtons) btn.classList.toggle("active", s.speed === sp);
       this.pauseBadge.style.display = s.speed === 0 ? "block" : "none";

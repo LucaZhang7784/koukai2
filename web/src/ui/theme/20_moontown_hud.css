@@ -188,3 +188,167 @@ html.uw2-topbar-tight #uw2-topbar .uw2-btn {
 /* Sailing context pill and shortcut keycaps. */
 .uw2-world-hud.at-sea .uw2-hud-seactx :is(button, .uw2-hud-status-pill, span, div) { background: transparent !important; color: #9e3e28 !important; font-weight: bold !important; }
 .uw2-world-hud.at-sea .uw2-hud-shortcut { background: #ede0c6 !important; border: 1px solid #9e3e28 !important; color: #9e3e28 !important; box-shadow: none !important; }
+
+/* Translucent cotton vellum across world, battle, and dialog surfaces. */
+.uw2-world-hud.at-sea :is(.uw2-hud-tl, .uw2-hud-pm, .uw2-hud-seabar, .uw2-hud-seactx),
+.uw2-world-hud:not(.at-sea) :is(.uw2-hud-tl, .uw2-hud-pm, .uw2-hud-card),
+.uw2-battle-hud .uw2-card,
+.uw2-dialog, .uw2-dialog-floating {
+  background: linear-gradient(180deg, rgba(250, 244, 232, .78), rgba(240, 229, 206, .74)) !important;
+  backdrop-filter: blur(10px) saturate(1.08) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.08) !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-tr-wrap > .uw2-hud-card {
+  background: transparent !important; border: none !important; outline: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important;
+}
+:is(.uw2-modal, .uw2-float-win, .uw2-ctx-menu) {
+  background: rgba(245, 236, 218, .88) !important;
+  backdrop-filter: blur(12px) saturate(1.08) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.08) !important;
+}
+:is(.uw2-modal, .uw2-float-win, .uw2-ctx-menu) :is(.uw2-modal-header, .uw2-modal-footer, .uw2-float-head, .uw2-modal-toolbar, .uw2-bld-banner, .uw2-modal-body > .uw2-tabs,
+.uw2-pane, .uw2-action-box, .uw2-row-card, .uw2-wharf-row, .uw2-slot-card, .uw2-pers-card, .uw2-design-summary, .uw2-design-row, .uw2-kv-row, .uw2-fleet-kpi, .uw2-sup-mini-card, .uw2-exp-row, .uw2-exp-field, .uw2-tut-item, .uw2-tut-reader, .uw2-tut-tip-row, .uw2-fleet-section-box, .uw2-fleet-hero-card, .uw2-fleet-cargo-card, .uw2-fleet-cargo-row, .uw2-fleet-stat-row, .uw2-fleet-ration-item, .uw2-pers-preview-card, .uw2-delegate-info-card, .uw2-land-status-card, .uw2-land-ship-row, .uw2-order-setting, .uw2-order-ration-card, .uw2-belong-equip-slot, .uw2-skill-pill, .uw2-fleet-quote-row, .uw2-fleet-summary, .uw2-card, .uw2-tabs, .uw2-step-row, .uw2-stepper, .uw2-design-grid, .uw2-fm-row, .uw2-dossier, .uw2-empty, .uw2-map-sel-bar, .uw2-land-speech.is-confirm, .uw2-slot-card.is-moved, .uw2-pill, .uw2-badge) {
+  background: rgba(232, 220, 196, .68) !important;
+}
+
+/* Continuous button edges replace the inherited clipped nautical corners. */
+:is(.uw2-hud-seabtn, .uw2-btn.uw2-hud-icon-btn, .uw2-btn.uw2-hud-cmdbtn, .uw2-pm-btn, .uw2-battle-cmd-icon-btn, #uw2-topbar .uw2-btn) {
+  outline: none !important; clip-path: none !important;
+  transition: transform 240ms cubic-bezier(.22, 1, .36, 1), background-color 200ms ease, border-color 200ms ease, box-shadow 220ms ease !important;
+}
+:is(.uw2-hud-seabtn, .uw2-btn.uw2-hud-icon-btn, .uw2-btn.uw2-hud-cmdbtn, .uw2-pm-btn, .uw2-battle-cmd-icon-btn, #uw2-topbar .uw2-btn)::before,
+:is(.uw2-hud-seabtn, .uw2-btn.uw2-hud-icon-btn, .uw2-btn.uw2-hud-cmdbtn, .uw2-pm-btn, .uw2-battle-cmd-icon-btn, #uw2-topbar .uw2-btn)::after,
+.uw2-hud-seabar::before, .uw2-hud-seabar::after,
+.uw2-hud-tl::before, .uw2-hud-tl::after,
+.uw2-hud-pm::before, .uw2-hud-pm::after { content: none !important; display: none !important; }
+.uw2-world-hud :is(.uw2-hud-seabtn, .uw2-pm-btn) {
+  border: 1px solid rgba(138, 114, 88, .56) !important; border-radius: 8px !important;
+  background: rgba(251, 246, 236, .78) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .78), 0 1px 2px rgba(58, 40, 24, .14) !important;
+}
+:is(#uw2-topbar .uw2-btn, .uw2-btn.uw2-hud-icon-btn, .uw2-btn.uw2-hud-cmdbtn, .uw2-battle-cmd-icon-btn) {
+  border: 1px solid rgba(138, 114, 88, .62) !important; border-radius: 50% !important;
+  background: rgba(251, 246, 236, .80) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .82), 0 2px 6px rgba(58, 40, 24, .16) !important;
+}
+.uw2-world-hud .uw2-hud-shortcut {
+  background: rgba(237, 224, 198, .88) !important; border: 1px solid rgba(158, 62, 40, .58) !important;
+  color: #9e3e28 !important; border-radius: 4px !important; box-shadow: none !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-seabar {
+  border: 1px solid rgba(138, 114, 88, .52) !important; border-radius: 12px !important;
+  outline: none !important; clip-path: none !important;
+  box-shadow: 0 8px 24px rgba(34, 24, 14, .20), inset 0 1px 0 rgba(255, 255, 255, .68) !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-seactx {
+  border: 1px solid rgba(158, 62, 40, .52) !important; border-radius: 999px !important;
+  outline: none !important; clip-path: none !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-seactx :is(button, .uw2-hud-status-pill, span, div) {
+  background: transparent !important; color: #9e3e28 !important;
+}
+:is(.uw2-hud-seabtn, .uw2-btn.uw2-hud-icon-btn, .uw2-btn.uw2-hud-cmdbtn, .uw2-pm-btn, .uw2-battle-cmd-icon-btn, #uw2-topbar .uw2-btn):hover:not(:disabled) {
+  transform: translate3d(0, -2px, 0) scale(1.035) !important;
+  border-color: rgba(158, 62, 40, .88) !important;
+  box-shadow: 0 6px 14px rgba(58, 40, 24, .22), 0 0 0 2px rgba(158, 62, 40, .14), inset 0 1px 0 rgba(255, 255, 255, .9) !important;
+}
+:is(.uw2-hud-seabtn, .uw2-btn.uw2-hud-icon-btn, .uw2-btn.uw2-hud-cmdbtn, .uw2-pm-btn, .uw2-battle-cmd-icon-btn, #uw2-topbar .uw2-btn):active:not(:disabled) {
+  transform: translate3d(0, 1px, 0) scale(.965) !important;
+}
+:is(.uw2-hud-seabtn, .uw2-hud-icon-btn, .uw2-hud-cmdbtn, .uw2-pm-btn, .uw2-battle-cmd-icon-btn, #uw2-topbar .uw2-btn) img {
+  transition: transform 260ms cubic-bezier(.22, 1, .36, 1);
+}
+:is(.uw2-hud-seabtn, .uw2-hud-icon-btn, .uw2-hud-cmdbtn, .uw2-pm-btn, .uw2-battle-cmd-icon-btn, #uw2-topbar .uw2-btn):hover:not(:disabled) img {
+  transform: scale(1.12) rotate(-4deg);
+}
+@keyframes uw2HudSettle {
+  from { opacity: .01; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-pm),
+.uw2-world-hud:not(.at-sea) .uw2-hud-card,
+.uw2-battle-hud .uw2-card {
+  animation: uw2HudSettle 420ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+/* Floating, collapsible toolbar. */
+html.uw2-topbar-collapsed { --uw2-topbar-offset: 0px !important; }
+#uw2-topbar {
+  position: fixed !important; top: calc(10px + var(--uw2-safe-top, 0px)) !important;
+  left: calc(16px + var(--uw2-safe-left, 0px)) !important;
+  right: calc(64px + var(--uw2-safe-right, 0px)) !important;
+  height: 48px !important; border-radius: 12px !important;
+  border: 1px solid rgba(138, 114, 88, .56) !important; outline: none !important;
+  background: linear-gradient(180deg, rgba(250, 244, 232, .80), rgba(240, 229, 206, .76)) !important;
+  backdrop-filter: blur(12px) saturate(1.08) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.08) !important;
+  box-shadow: 0 8px 24px rgba(34, 24, 14, .20), inset 0 1px 0 rgba(255, 255, 255, .76) !important;
+  opacity: 1 !important; transform: translate3d(0, 0, 0) !important;
+  transition: transform 340ms cubic-bezier(.22, 1, .36, 1), opacity 240ms ease !important;
+  z-index: 94 !important;
+}
+html.uw2-topbar-collapsed #uw2-topbar,
+#uw2-topbar.is-collapsed {
+  transform: translate3d(0, calc(-100% - 20px), 0) !important;
+  opacity: 0 !important; pointer-events: none !important;
+}
+#uw2-topbar .uw2-slider-wrap {
+  background: transparent !important; border: none !important; box-shadow: none !important;
+  padding: 0 4px !important; gap: 6px !important;
+}
+#uw2-topbar .uw2-slider {
+  height: 4px !important; border-radius: 999px !important;
+  background: rgba(138, 114, 88, .32) !important;
+}
+#uw2-topbar .uw2-slider::-webkit-slider-thumb {
+  background: #9e3e28 !important; border: 2px solid #f8f0df !important; border-radius: 50% !important;
+}
+#uw2-topbar .uw2-slider::-moz-range-thumb {
+  background: #9e3e28 !important; border: 2px solid #f8f0df !important; border-radius: 50% !important;
+}
+.uw2-topbar-toggle {
+  position: fixed; top: calc(12px + var(--uw2-safe-top, 0px));
+  right: calc(14px + var(--uw2-safe-right, 0px));
+  width: 40px; height: 40px; border-radius: 50%; z-index: 96;
+  display: grid; place-items: center; cursor: pointer;
+  background: rgba(250, 244, 232, .80);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(138, 114, 88, .62); color: #9e3e28;
+  font-size: 16px; line-height: 1;
+  box-shadow: 0 4px 12px rgba(34, 24, 14, .20), inset 0 1px 0 rgba(255, 255, 255, .85);
+  transition: transform 240ms cubic-bezier(.22, 1, .36, 1), background-color 200ms ease, border-color 200ms ease, box-shadow 220ms ease;
+}
+.uw2-topbar-toggle:hover { transform: translate3d(0, -2px, 0) scale(1.06); border-color: #9e3e28; }
+.uw2-topbar-toggle:active { transform: translate3d(0, 1px, 0) scale(.965); }
+.uw2-topbar-toggle[aria-expanded="true"] { background: #9e3e28; color: #f8f0df; }
+.uw2-topbar-toggle-glyph { display: block; transition: transform 260ms cubic-bezier(.22, 1, .36, 1); }
+.uw2-topbar-toggle[aria-expanded="true"] .uw2-topbar-toggle-glyph { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) {
+  .uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-pm),
+  .uw2-world-hud:not(.at-sea) .uw2-hud-card, .uw2-battle-hud .uw2-card { animation: none !important; }
+  :is(.uw2-hud-seabtn, .uw2-btn.uw2-hud-icon-btn, .uw2-btn.uw2-hud-cmdbtn, .uw2-pm-btn, .uw2-battle-cmd-icon-btn, #uw2-topbar .uw2-btn, .uw2-topbar-toggle, .uw2-topbar-toggle-glyph) { transition-duration: .01ms !important; }
+  #uw2-topbar { transition-duration: .01ms !important; }
+}
+
+#uw2-topbar .uw2-btn:is(.active, .selected, .is-active, [aria-pressed="true"]) {
+  background: #9e3e28 !important;
+  border-color: #7f2f1e !important;
+  color: #f8f0df !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 224, 0.28), 0 2px 6px rgba(58, 40, 24, 0.24) !important;
+}
+#uw2-topbar .uw2-btn:is(.active, .selected, .is-active, [aria-pressed="true"]):hover:not(:disabled) {
+  background: #b54a31 !important;
+  border-color: #7f2f1e !important;
+  color: #ffffff !important;
+}
+#uw2-topbar .uw2-btn:is(.active, .selected, .is-active, [aria-pressed="true"]) img {
+  filter: brightness(2.8) saturate(0.2) sepia(0.12) !important;
+}
+
+.uw2-world-hud .uw2-hud-tl-wrap,
+.uw2-world-hud .uw2-hud-tr-wrap,
+.uw2-world-hud.at-sea .uw2-hud-tl-wrap,
+.uw2-world-hud.at-sea .uw2-hud-tr-wrap {
+  top: calc(68px + var(--uw2-safe-top)) !important;
+}
