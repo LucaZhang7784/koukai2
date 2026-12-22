@@ -186,12 +186,6 @@ export function runDomTitleMenu(
   grain.setAttribute("aria-hidden", "true");
   backdrop.appendChild(grain);
 
-  const folioMark = document.createElement("div");
-  folioMark.className = "uw2-title-folio-mark";
-  folioMark.setAttribute("aria-hidden", "true");
-  folioMark.innerHTML = "<span>LISBON HARBOR · MMXXVI</span>";
-  backdrop.appendChild(folioMark);
-
   const updateBtn = document.createElement("button");
   updateBtn.type = "button";
   updateBtn.className = "uw2-title-update-btn";
@@ -234,13 +228,19 @@ export function runDomTitleMenu(
   const hero = document.createElement("div");
   hero.className = "uw2-title-hero";
   hero.innerHTML =
-    `<div class="uw2-title-eyebrow"><span class="uw2-title-eyebrow-rule"></span><span class="uw2-title-eyebrow-text">38°42′N · 09°08′W — A.D. 1522 · LISBOA</span></div>` +
-    `<div class="uw2-title-lockup"><h1 class="uw2-title-main">大航海时代</h1><span class="uw2-title-numeral-sep" aria-hidden="true"></span><span class="uw2-title-numeral" aria-hidden="true">II</span></div>` +
-    `<div class="uw2-title-sub-row"><span class="uw2-title-sub">UNCHARTED WATERS</span><span class="uw2-title-rule"><span class="uw2-title-rule-gem"></span></span></div>`;
+    '<div class="uw2-title-plate-top" aria-hidden="true"><span class="uw2-title-hairline"></span><span class="uw2-title-diamond-open">◇</span><span class="uw2-title-hairline"></span><span class="uw2-title-star-accent">✦</span></div>' +
+    '<div class="uw2-title-lockup"><h1 class="uw2-title-main"><span class="uw2-title-cap">大</span>航海时代</h1><span class="uw2-title-numeral">II</span></div>' +
+    '<div class="uw2-title-plate-bottom" aria-hidden="true"><span class="uw2-title-hairline"></span><span class="uw2-title-diamond-solid">◆</span><span class="uw2-title-hairline"></span></div>' +
+    '<div class="uw2-title-sub">UNCHARTED WATERS · LISBOA 1522</div>';
   stage.appendChild(hero);
 
   const card = document.createElement("div");
   card.className = "uw2-title-menu";
+  const primaryRow = document.createElement("div");
+  primaryRow.className = "uw2-title-menu-primary";
+  const secondaryRow = document.createElement("div");
+  secondaryRow.className = "uw2-title-menu-row";
+  card.append(primaryRow, secondaryRow);
   const btns: HTMLButtonElement[] = [];
 
   const sync = () => btns.forEach((b, i) => b.classList.toggle("selected", i === selected));
@@ -248,6 +248,7 @@ export function runDomTitleMenu(
     if (backdrop.classList.contains("dimmed") || document.querySelector(".uw2-modal-backdrop")) return;
     if (e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); selected = (selected + labels.length - 1) % labels.length; sync(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); e.stopPropagation(); selected = (selected + 1) % labels.length; sync(); }
+    else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && selected > 0) { e.preventDefault(); e.stopPropagation(); selected = 1 + (selected - 1 + (e.key === "ArrowRight" ? 1 : labels.length - 2)) % (labels.length - 1); sync(); }
     else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); done(selected); }
   };
 
@@ -287,21 +288,23 @@ export function runDomTitleMenu(
 
   labels.forEach((raw, i) => {
     const label = raw.replace(/\s+/g, "");
-    const meta = TITLE_MENU_META[label] ?? { ico: "/assets/art/ui/tb_fleet.png", sub: "SAIL", numeral: "·" };
+    const meta = TITLE_MENU_META[label] ?? { ico: "/assets/art/ui/tb_fleet.png", sub: "", numeral: "·" };
     const btn = document.createElement("button");
     btn.className = `uw2-title-btn ${i === 0 ? "is-primary" : "is-secondary"} ${i === selected ? "selected" : ""}`;
-    btn.innerHTML =
-      `<span class="uw2-title-btn-shell">` +
-        `<span class="uw2-title-btn-sweep" aria-hidden="true"></span>` +
-        `<span class="uw2-title-btn-num">${meta.numeral}</span>` +
-        `<span class="uw2-title-btn-ico"><img src="${meta.ico}" alt="" aria-hidden="true"></span>` +
-        `<span class="uw2-title-btn-text"><span class="uw2-title-btn-main">${label}</span>${meta.sub ? `<span class="uw2-title-btn-sub">${meta.sub}</span>` : ""}</span>` +
-        `<span class="uw2-title-btn-medallion" aria-hidden="true"><span class="uw2-title-btn-arr">▸</span></span>` +
-      `</span>`;
+    btn.type = "button";
+    btn.setAttribute("aria-label", label);
+    btn.innerHTML = '<span class="uw2-plaque-frame"><span class="uw2-plaque-core">' +
+      (i === 0
+        ? '<span class="uw2-plaque-star" aria-hidden="true">✦</span>'
+        : '<span class="uw2-plaque-ico"><img src="' + meta.ico + '" alt="" aria-hidden="true"></span>') +
+      '<span class="uw2-plaque-label"></span>' +
+      (i === 0 ? '<span class="uw2-plaque-star" aria-hidden="true">✦</span>' : '') +
+      '</span></span>';
+    (btn.querySelector(".uw2-plaque-label") as HTMLElement).textContent = label;
     btn.addEventListener("mouseenter", () => { selected = i; sync(); });
     btn.addEventListener("click", () => done(i));
     btns.push(btn);
-    card.appendChild(btn);
+    (i === 0 ? primaryRow : secondaryRow).appendChild(btn);
   });
 
   stage.appendChild(card);
