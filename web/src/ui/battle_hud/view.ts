@@ -4,15 +4,13 @@ import type { Screen } from "../../renderer/screen.ts";
 import type { NavalBattle } from "../../scenes/battle.ts";
 import type { BattleViewport } from "../../renderer/battle_view/terrain.ts";
 import { renderBattle } from "../../renderer/battle_view.ts";
-import { BATTLE_VIEWPORT, battleRoot, syncDomBattleHud } from "./root.ts";
+import { BATTLE_VIEWPORT, syncDomBattleHud } from "./root.ts";
 import { BATTLE_WIDTH, BATTLE_HEIGHT } from "../../model/battle_state.ts";
 
-/** 计算铺满左侧可用区域的自适应海战视口（保持六角格等比不拉伸，并在设置界面缩放或矮屏/移动端下同步放大） */
+/** 计算铺满全屏的自适应海战视口（保持六角格等比不拉伸，并在设置界面缩放或矮屏/移动端下同步放大） */
 export function computeBattleViewport(
   vw: number,
   vh: number,
-  safe: { top?: number; right?: number; bottom?: number; left?: number },
-  hudLeftInView: number | null,
   ox: number,
   oy: number,
   camCenter?: { cx: number; cy: number } | null,
@@ -23,13 +21,8 @@ export function computeBattleViewport(
     uiScale?: number;
   },
 ): BattleViewport {
-  const leftPad = Math.max(12, 8 + (safe.left || 0));
-  const topPad = Math.max(10, 10 + (safe.top || 0));
-  const bottomPad = Math.max(10, 10 + (safe.bottom || 0));
-  const fallbackHudLeft = vw - (Math.min(vw * 0.41, 512) + (safe.right || 0));
-  const rightEdge = hudLeftInView !== null ? hudLeftInView - 12 : fallbackHudLeft - 8;
-  const w = Math.max(240, Math.round(rightEdge - leftPad));
-  const h = Math.max(240, Math.round(vh - topPad - bottomPad));
+  const w = vw;
+  const h = vh;
   const baseScale = Math.min(w / BATTLE_VIEWPORT.srcW, h / BATTLE_VIEWPORT.srcH);
   let scale = baseScale;
   const uiScale = Math.max(1, opts?.uiScale || 1);
@@ -65,11 +58,11 @@ export function computeBattleViewport(
       : oy + 6.25;
   const camX = Math.max(0, Math.min(Math.max(0, BATTLE_WIDTH - visCols), targetCx - visCols / 2));
   const camY = Math.max(0, Math.min(Math.max(0, BATTLE_HEIGHT - visRows), targetCy - visRows / 2));
-  const coreX = leftPad + (ox - camX) * 32 * scale;
-  const coreY = topPad + (oy - camY) * 32 * scale;
+  const coreX = (ox - camX) * 32 * scale;
+  const coreY = (oy - camY) * 32 * scale;
   return {
-    x: leftPad,
-    y: topPad,
+    x: 0,
+    y: 0,
     w,
     h,
     srcW: BATTLE_VIEWPORT.srcW,
@@ -106,25 +99,15 @@ export function resolveBattleFocusPos(battle: NavalBattle): [number, number] | n
   return null;
 }
 
-/** 自适应现代海战场渲染器：铺满左侧全部可用区域渲染六角格战场，右侧交由羊皮纸 DOM HUD */
+/** 自适应现代海战场渲染器：铺满全屏渲染六角格战场，上方叠加 DOM HUD */
 export function renderWideBattle(ctx: CanvasRenderingContext2D, scr: Screen, battle: NavalBattle) {
   const vw = scr?.viewW || 1280;
   const vh = scr?.viewH || 720;
-  const safe = typeof scr?.getSafeViewInsets === "function"
-    ? scr.getSafeViewInsets()
-    : { top: 0, right: 0, bottom: 0, left: 0 };
 
-  let hudLeftInView: number | null = null;
   let cssH: number | null = null;
   if (scr?.canvas?.getBoundingClientRect) {
     const cr = scr.canvas.getBoundingClientRect();
     if (cr.height > 0) cssH = cr.height;
-    if (battleRoot && battleRoot.style.display !== "none") {
-      const hr = battleRoot.getBoundingClientRect();
-      if (cr.width > 0 && hr.width > 0) {
-        hudLeftInView = ((hr.left - cr.left) * vw) / cr.width;
-      }
-    }
   }
   const isCoarse = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
   const focusPos = resolveBattleFocusPos(battle);
@@ -132,8 +115,6 @@ export function renderWideBattle(ctx: CanvasRenderingContext2D, scr: Screen, bat
   const vp = computeBattleViewport(
     vw,
     vh,
-    safe,
-    hudLeftInView,
     battle.combat.camera.x,
     battle.combat.camera.y,
     battle?._camOverride ?? null,
@@ -145,12 +126,6 @@ export function renderWideBattle(ctx: CanvasRenderingContext2D, scr: Screen, bat
   ctx.fillRect(0, 0, vw, vh);
 
   renderBattle(ctx, scr, battle, vp);
-
-  ctx.save();
-  ctx.strokeStyle = "#b8904a";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(vp.x - 1, vp.y - 1, vp.w + 2, vp.h + 2);
-  ctx.restore();
 
   if (scr._battleHudActive) syncDomBattleHud(battle);
 }

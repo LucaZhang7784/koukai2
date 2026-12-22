@@ -13,13 +13,14 @@ function setCommandLabel(btn: HTMLButtonElement, raw: string) {
   const labelText = raw.replace(/\s+/g, "").trim();
   const icon = COMMAND_ICONS[labelText];
   if (!icon) { btn.textContent = raw; return; }
+  btn.classList.add("uw2-battle-cmd-icon-btn");
+  btn.title = labelText;
+  btn.setAttribute("aria-label", labelText);
   const mark = document.createElement("span");
   mark.className = "uw2-battle-cmd-icon";
   mark.setAttribute("aria-hidden", "true");
   mark.innerHTML = `<img src="/assets/art/ui/${icon}.png" alt="" aria-hidden="true">`;
-  const label = document.createElement("span");
-  label.textContent = labelText;
-  btn.replaceChildren(mark, label);
+  btn.replaceChildren(mark);
 }
 
 export function runDomBattleTurnPanel(

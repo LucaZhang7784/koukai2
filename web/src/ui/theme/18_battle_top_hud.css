@@ -1,0 +1,72 @@
+/* Full-screen naval battle: transparent top panels over the sea. */
+.uw2-battle-hud {
+  top: calc(10px + var(--uw2-safe-top));
+  left: calc(16px + var(--uw2-safe-left));
+  right: calc(16px + var(--uw2-safe-right));
+  bottom: auto;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+  --uw2-ink: #f4ecdc;
+  --uw2-ink-muted: #d5e0df;
+  color: #f4ecdc;
+  font-family: var(--uw2-font-ui);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .88);
+}
+.uw2-battle-hud *, .uw2-battle-hud *::before, .uw2-battle-hud *::after { font-family: var(--uw2-font-ui); }
+.uw2-battle-hud .uw2-card {
+  background: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  clip-path: none;
+  color: #f4ecdc;
+  padding: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  pointer-events: auto;
+}
+.uw2-battle-hud .uw2-pane-title { font-family: var(--uw2-font-ui); color: #e6c67c; }
+.uw2-battle-hud .uw2-battle-status-card { order: 1; flex: 0 1 340px; width: 340px; max-width: 360px; min-width: 280px; }
+.uw2-battle-hud .uw2-battle-action-card,
+.uw2-battle-hud .uw2-battle-msg-card { order: 2; flex: 1 1 0; min-width: 0; align-items: center; text-align: center; }
+.uw2-battle-hud .uw2-battle-action-card { gap: 8px; }
+.uw2-battle-hud .uw2-battle-msg-card { max-width: 560px; margin-inline: auto; }
+.uw2-battle-hud .uw2-battle-msg-text { color: #f4ecdc; max-height: 72px; text-shadow: 0 2px 6px rgba(0,0,0,.88); }
+.uw2-battle-hud .uw2-battle-mini-card { order: 3; flex: 0 0 184px; width: 184px; align-items: stretch; }
+.uw2-battle-hud .uw2-battle-mini-head { min-height: 25px; }
+.uw2-battle-hud .uw2-battle-mini-canvas { display: block; width: 184px; height: auto; max-width: 100%; max-height: none; flex: none; aspect-ratio: 208 / 192; border: 1px solid #c9a659; border-radius: 4px; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
+.uw2-battle-hud .uw2-battle-wind { padding: 0; border: 0; background: transparent; color: #f4ecdc; }
+.uw2-battle-wind-dial { position: relative; display: inline-block; width: 30px; height: 30px; flex: 0 0 30px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.uw2-battle-wind-dial img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.uw2-battle-wind-pointer { transform-origin: center; }
+.uw2-battle-hud .uw2-bar-track { height: 8px; overflow: hidden; border-radius: 8px; border: 1px solid #a58243; background: linear-gradient(#07131d,#142c38); box-shadow: inset 0 2px 4px rgba(0,0,0,.8), 0 1px 0 rgba(230,198,124,.3); }
+.uw2-battle-hud .uw2-bar-fill { height: 100%; border-radius: 7px; background: linear-gradient(180deg,#fff0b6 0%,#e6c67c 28%,#b88936 76%,#77521e 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 3px rgba(51,29,5,.5); }
+.uw2-battle-hud .uw2-bar-fill.green { background: linear-gradient(180deg,#c9f4ca,#55bc73 30%,#237d49 76%,#125132); }
+.uw2-battle-hud .uw2-bar-fill.red { background: linear-gradient(180deg,#ffc9b2,#e96d59 30%,#ae332f 76%,#651d27); }
+.uw2-battle-hud .uw2-battle-cmd-grid,
+.uw2-battle-hud .uw2-battle-cmd-row { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 10px; max-width: 100%; }
+.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn { width: 46px; min-width: 46px; height: 46px; padding: 0; border-radius: 50%; clip-path: none; border: 1.5px solid #c9a659; background: rgba(16,33,45,.90); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 5px 14px rgba(2,10,18,.5); }
+.uw2-battle-hud .uw2-battle-cmd-icon-btn .uw2-battle-cmd-icon,
+.uw2-battle-hud .uw2-battle-cmd-icon-btn .uw2-battle-cmd-icon img { width: 23px; height: 23px; object-fit: contain; }
+.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:hover:not(:disabled),
+.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn.selected:not(:disabled),
+.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:focus-visible { background: rgba(16,33,45,.90); border-color: #e6c67c; box-shadow: 0 0 14px rgba(230,198,124,.5); }
+.uw2-battle-hud .uw2-battle-signal-bar { justify-content: center; flex-wrap: wrap; padding: 0; border: 0; background: transparent; gap: 6px; }
+.uw2-battle-hud .uw2-battle-signal-pills { flex-wrap: nowrap; }
+.uw2-battle-hud .uw2-battle-sig-btn { padding: 3px 9px; border-radius: 999px; background: rgba(16,33,45,.90); font-size: 11px; }
+.uw2-battle-hud .uw2-battle-sig-btn.is-ok { background: rgba(16,33,45,.90); }
+.uw2-battle-hud .uw2-battle-sig-btn.is-on { background: rgba(63,48,26,.92); }
+.uw2-battle-hud .uw2-battle-sig-btn.is-danger { background: rgba(83,38,34,.92); }
+body[data-uw2-battle="1"] .uw2-dialog-floating { left: calc(24px + var(--uw2-safe-left)); bottom: calc(18px + var(--uw2-safe-bottom)); width: min(56%, 680px); }
+@media (max-height: 760px) { .uw2-battle-hud { top: calc(6px + var(--uw2-safe-top)); bottom: auto; gap: 12px; } }
+@media (max-width: 900px) { .uw2-battle-hud { left: 8px; right: 8px; gap: 8px; } .uw2-battle-hud .uw2-battle-status-card { flex-basis: 280px; min-width: 220px; } .uw2-battle-hud .uw2-battle-mini-card { flex-basis: 144px; width: 144px; } .uw2-battle-hud .uw2-battle-mini-canvas { width: 144px; } .uw2-battle-hud .uw2-battle-cmd-grid, .uw2-battle-hud .uw2-battle-cmd-row { gap: 4px; } .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn { width: 40px; min-width: 40px; height: 40px; } }

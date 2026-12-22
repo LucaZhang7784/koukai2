@@ -36,15 +36,6 @@ let miniResetBtn: HTMLButtonElement | null = null;
 let activeBattle: NavalBattle | null = null;
 let lastStatusKey = "";
 
-function arrowSvg(deg: number): string {
-  return `<svg class="uw2-dir-arrow" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">`
-    + `<circle cx="12" cy="12" r="10" fill="rgba(61,40,23,0.06)" stroke="rgba(138,93,23,0.45)" stroke-width="1.2"/>`
-    + `<g transform="rotate(${deg} 12 12)">`
-    + `<polygon points="12,3.5 16,14 12,11.6 8,14" fill="#9e2a2b"/>`
-    + `<polygon points="12,20.5 14.5,14 12,15.4 9.5,14" fill="#5e4732"/>`
-    + `</g></svg>`;
-}
-
 export function computeBattleMinimapCenter(relX: number, relY: number): { cx: number; cy: number } {
   const nx = Math.max(0, Math.min(1, relX));
   const ny = Math.max(0, Math.min(1, relY));
@@ -531,7 +522,7 @@ export function syncDomBattleHud(battle: NavalBattle) {
         `<div><div class="uw2-battle-ship">${shipName}</div><div class="uw2-battle-sub">我方 ${allyShips} 艘 · 敌方 ${enemyShips} 艘</div></div>` +
         `<div class="uw2-battle-meta">` +
           `<div class="uw2-battle-clock">${hh}:${mm}</div>` +
-          `<div class="uw2-battle-wind">${arrowSvg(WIND_ANGLES[windDir])}<span>${WIND_NAMES[windDir]} ${windStr}</span></div>` +
+          `<div class="uw2-battle-wind"><span class="uw2-battle-wind-dial" aria-hidden="true"><img src="/assets/art/ui/sea_dial_ring.png" alt=""><img class="uw2-battle-wind-pointer" src="/assets/art/ui/sea_ptr_wind.png" alt="" style="transform:rotate(${WIND_ANGLES[windDir]}deg)"></span><span>${WIND_NAMES[windDir]} ${windStr}</span></div>` +
         `</div>` +
       `</div>` +
       `<div class="uw2-battle-bars">` +
