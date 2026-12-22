@@ -70,6 +70,13 @@ export function readyImg(im: HTMLImageElement | null | undefined): im is HTMLIma
   return Boolean(im && im.complete && (im.naturalWidth || im.width) > 0);
 }
 
+export interface BattleTerrainArt {
+  sea: HTMLImageElement | null;
+  land: HTMLImageElement | null;
+  coast: HTMLImageElement | null;
+  current: HTMLImageElement | null;
+}
+
 /** 绘制精确无缝密铺的平顶六角形路径（匹配 32×32 奇偶半格错排矩阵: halfH=16, flatHalfW=10.67, tipHalfW=21.33） */
 export function traceHex(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number, shrink = 1.0) {
   const hh = 16 * scale * shrink;
@@ -122,81 +129,53 @@ function hash2(x: number, y: number): number {
   return n - Math.floor(n);
 }
 
+function pattern(ctx: CanvasRenderingContext2D, image: HTMLImageElement | null): CanvasPattern | null {
+  return readyImg(image) ? ctx.createPattern(image, "repeat") : null;
+}
+
 export function drawAnimatedOcean(
   ctx: CanvasRenderingContext2D, vp: BattleViewport, scale: number, ox: number, oy: number,
-  tSec: number, windDir: number, windStr: number, mode: ReturnType<typeof battleModeFromTime>,
+  tSec: number, windDir: number, windStr: number, mode: ReturnType<typeof battleModeFromTime>, art: BattleTerrainArt,
 ) {
-  const dark = mode === "night" || mode === "storm";
-  ctx.fillStyle = dark ? "#193947" : "#527f8b";
-  ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
-  const palette = dark ? ["#244b57", "#2c5260", "#315665", "#1d424e"] : ["#65939b", "#719ba0", "#5b8994", "#477581"];
-  const size = 42 * scale;
-  const camX = vp.camX ?? ox, camY = vp.camY ?? oy;
-  const offX = camX * 32 * scale, offY = camY * 32 * scale;
-  const firstCol = Math.floor(offX / size) - 1, firstRow = Math.floor(offY / size) - 1;
-  for (let row = firstRow; row < firstRow + Math.ceil(vp.h / size) + 4; row++) {
-    for (let col = firstCol; col < firstCol + Math.ceil(vp.w / size) + 4; col++) {
-      const x = vp.x + col * size - offX, y = vp.y + row * size - offY;
-      const j = (hash2(col, row) - 0.5) * size * 0.28;
-      ctx.fillStyle = palette[Math.floor(hash2(col + 17, row - 9) * palette.length)];
-      ctx.globalAlpha = 0.42;
-      ctx.beginPath();
-      ctx.moveTo(x - size * 0.16, y + j);
-      ctx.lineTo(x + size * 0.55, y - size * 0.16);
-      ctx.lineTo(x + size * 1.18, y + size * 0.24 + j);
-      ctx.lineTo(x + size * 0.94, y + size * 0.91);
-      ctx.lineTo(x + size * 0.17, y + size * 1.17);
-      ctx.closePath(); ctx.fill();
-      ctx.globalAlpha = 1;
-      // Flow traces travel across the painted facets and remain visible at night.
-      const angle = WIND_RAD[windDir % 6] ?? 0;
-      const dx = Math.cos(angle), dy = Math.sin(angle);
-      const phase = (tSec * (8 + windStr * 2) + hash2(col - 23, row + 4) * size) % size;
-      const sx = x + size * 0.36 + dx * phase, sy = y + size * 0.48 + dy * phase;
-      ctx.strokeStyle = dark ? "rgba(194,221,217,0.42)" : "rgba(236,240,218,0.56)";
-      ctx.lineWidth = Math.max(1, scale * 1.4);
-      ctx.beginPath(); ctx.moveTo(sx - dx * size * 0.2, sy - dy * size * 0.2);
-      ctx.quadraticCurveTo(sx - dy * size * 0.08, sy + dx * size * 0.08, sx + dx * size * 0.25, sy + dy * size * 0.25);
-      ctx.stroke();
-    }
+  ctx.save();
+  ctx.translate(-(vp.camX ?? ox) * 32 * scale, -(vp.camY ?? oy) * 32 * scale);
+  ctx.fillStyle = pattern(ctx, art.sea) ?? "#335e69";
+  ctx.fillRect(vp.x + (vp.camX ?? ox) * 32 * scale, vp.y + (vp.camY ?? oy) * 32 * scale, vp.w, vp.h);
+  ctx.restore();
+  if (!readyImg(art.current)) return;
+  const angle = WIND_RAD[windDir % 6] ?? 0;
+  const drift = tSec * (8 + windStr * 2) * scale;
+  const spacingX = 145 * scale, spacingY = 115 * scale;
+  ctx.save();
+  ctx.globalAlpha = mode === "night" || mode === "storm" ? 0.32 : 0.5;
+  for (let row = -1; row < Math.ceil(vp.h / spacingY) + 1; row++) for (let col = -1; col < Math.ceil(vp.w / spacingX) + 1; col++) {
+    const x = vp.x + col * spacingX + hash2(col, row) * 35 * scale + (Math.cos(angle) * drift) % spacingX;
+    const y = vp.y + row * spacingY + hash2(row, col) * 25 * scale + (Math.sin(angle) * drift) % spacingY;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    ctx.drawImage(art.current, -45 * scale, -11 * scale, 90 * scale, 22 * scale);
+    ctx.restore();
   }
+  ctx.restore();
 }
 
 export function drawTerrainAndHexGrid(
-  ctx: CanvasRenderingContext2D,
-  battle: any,
-  vp: BattleViewport,
-  scale: number,
-  ox: number,
-  oy: number,
-  mode: ReturnType<typeof battleModeFromTime>,
+  ctx: CanvasRenderingContext2D, battle: any, vp: BattleViewport, scale: number,
+  ox: number, oy: number, mode: ReturnType<typeof battleModeFromTime>, art: BattleTerrainArt,
 ) {
   const { minGx, maxGx, minGy, maxGy } = visibleGridBounds(ox, oy, vp);
-  // 无人船所在格在原版里被标成不可通行 (bit7)，但仍是水格：按被标记前的地形绘制，不画陆地贴图
   const unmanned: Set<string> | undefined = battle._unmanned;
-  const cellAt = (gx: number, gy: number): number => {
-    const c = battle.combat.terrain[battle.mapAt(gx, gy)];
-    return unmanned?.has(`${gx},${gy}`) ? c & ~BattleCell.BLOCKED : c;
-  };
-  // Terrain cells define the land mask; clipped irregular facets erase the tiled look.
+  const land = pattern(ctx, art.land), coast = pattern(ctx, art.coast);
   for (let gy = minGy; gy <= maxGy; gy++) for (let gx = minGx; gx <= maxGx; gx++) {
-    const cell = cellAt(gx, gy), tile = cell & BattleCell.TILE_MASK;
+    const raw = battle.combat.terrain[battle.mapAt(gx, gy)];
+    const cell = unmanned?.has(String(gx) + "," + String(gy)) ? raw & ~BattleCell.BLOCKED : raw;
+    const tile = cell & BattleCell.TILE_MASK;
     if (!(cell & BattleCell.BLOCKED) && tile < 2) continue;
     const [sx, sy] = hexCenter(gx, gy, ox, oy, vp, scale);
-    const reef = tile === 2, shoal = tile === 3 && !(cell & BattleCell.BLOCKED);
     ctx.save(); traceHex(ctx, sx, sy, scale, 1.015); ctx.clip();
-    ctx.fillStyle = reef ? "#647b7b" : shoal ? "#a4ac95" : tile === 4 ? "#758b70" : "#b5a886";
+    ctx.fillStyle = tile === 2 || tile === 3 || tile === 5 ? (coast ?? "#9b9c88") : (land ?? "#74836a");
     ctx.fillRect(sx - 23 * scale, sy - 17 * scale, 46 * scale, 34 * scale);
-    for (let k = 0; k < 4; k++) {
-      const n = hash2(gx * 7 + k, gy * 11 - k);
-      const px = sx + (n - 0.5) * 38 * scale, py = sy + (hash2(gy + k, gx) - 0.5) * 28 * scale;
-      ctx.fillStyle = reef ? "rgba(42,65,67,0.3)" : "rgba(59,83,62,0.24)";
-      ctx.beginPath(); ctx.moveTo(px - 15 * scale, py - 5 * scale); ctx.lineTo(px + 4 * scale, py - 10 * scale);
-      ctx.lineTo(px + 17 * scale, py + 4 * scale); ctx.lineTo(px - 3 * scale, py + 11 * scale); ctx.closePath(); ctx.fill();
-    }
     ctx.restore();
   }
-  // The tactical grid is always drawn last, including across islands and reefs.
   ctx.save();
   ctx.strokeStyle = mode === "night" ? "rgba(208,225,215,0.31)" : "rgba(252,245,212,0.38)";
   ctx.lineWidth = Math.max(0.8, scale * 0.8);

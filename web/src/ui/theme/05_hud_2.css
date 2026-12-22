@@ -1259,5 +1259,6 @@ body[data-uw2-battle="1"] .uw2-dialog-floating {
 .uw2-battle-hud .uw2-battle-wind { padding: 4px 8px; border: 1px solid #c9a659; border-radius: 6px; background: rgba(194,151,66,0.22); color: #ffe5a1; font-size: 14px; }
 .uw2-battle-wind svg { width: 22px; height: 22px; flex: none; }
 .uw2-battle-cmd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
-.uw2-battle-cmd-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; color: #e6c67c; font-family: var(--uw2-font-serif); font-size: 19px; line-height: 1; }
+.uw2-battle-cmd-icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; color: #e6c67c; }
+.uw2-battle-cmd-icon svg { display: block; width: 22px; height: 22px; }
 .uw2-battle-hud .uw2-battle-mini-canvas { image-rendering: auto; background: #c0bea4; }

@@ -4,6 +4,27 @@
 import { type BattleViewport, readyImg, smoothStateBox, battleModeFromTime, drawAnimatedOcean, drawTerrainAndHexGrid, drawTacticalMarks } from "./battle_view/terrain.ts";
 import { drawBattleShips, drawCombatFx, drawAtmosphereFinish } from "./battle_view/units.ts";
 
+const terrainUrls = {
+  sea: "/assets/art/battle/sea_tex.png",
+  land: "/assets/art/battle/land_tex.png",
+  coast: "/assets/art/battle/coast_tex.png",
+  current: "/assets/art/battle/current_streak.png",
+};
+const terrainImages: Record<keyof typeof terrainUrls, HTMLImageElement | null> = {
+  sea: null, land: null, coast: null, current: null,
+};
+
+function battleTerrainImages(battle: any) {
+  for (const key of Object.keys(terrainUrls) as (keyof typeof terrainUrls)[]) {
+    if (terrainImages[key]) continue;
+    const image = new Image();
+    image.onload = () => { if (battle?.c?.scr) battle.c.scr.dirty = true; };
+    image.src = terrainUrls[key];
+    terrainImages[key] = image;
+  }
+  return terrainImages;
+}
+
 /** 渲染海战主视口 */
 export function renderBattle(
   ctx: CanvasRenderingContext2D,
@@ -36,14 +57,15 @@ export function renderBattle(
   const windStr = battle.combat.wind.strength;
   const mode = battleModeFromTime(battle.c.rt?.time ?? 30, battle.m?.globals?.weather ?? 0);
   const scale = vp.scale ?? (vp.w / vp.srcW);
+  const terrainArt = battleTerrainImages(battle);
 
   ctx.save();
   ctx.beginPath();
   ctx.rect(vp.x, vp.y, vp.w, vp.h);
   ctx.clip();
 
-  drawAnimatedOcean(ctx, vp, scale, ox, oy, tSec, windDir, windStr, mode);
-  drawTerrainAndHexGrid(ctx, battle, vp, scale, ox, oy, mode);
+  drawAnimatedOcean(ctx, vp, scale, ox, oy, tSec, windDir, windStr, mode, terrainArt);
+  drawTerrainAndHexGrid(ctx, battle, vp, scale, ox, oy, mode, terrainArt);
   drawTacticalMarks(ctx, battle, vp, scale, ox, oy, tSec);
   drawBattleShips(ctx, battle, vp, scale, ox, oy, tSec, dt, shipsImg, readyImg(fortImg) ? fortImg : null);
   drawCombatFx(

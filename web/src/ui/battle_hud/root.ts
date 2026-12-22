@@ -24,6 +24,7 @@ let msgText: HTMLElement | null = null;
 export let actionCard: HTMLElement | null = null;
 let hoverCard: HTMLElement | null = null;
 let miniResetBtn: HTMLButtonElement | null = null;
+let miniBackground: HTMLImageElement | null = null;
 let activeBattle: NavalBattle | null = null;
 let lastStatusKey = "";
 
@@ -62,6 +63,11 @@ function panBattleFromMinimap(battle: NavalBattle, clientX: number, clientY: num
 }
 
 export function ensureBattleRoot(): HTMLElement | null {
+  if (!miniBackground) {
+    miniBackground = new Image();
+    miniBackground.onload = () => { if (activeBattle?.c?.scr) activeBattle.c.scr.dirty = true; };
+    miniBackground.src = "/assets/art/battle/minimap_bg.png";
+  }
   const host = document.getElementById("uw2-overlay");
   if (!host) return null;
   if (!hoverCard || hoverCard.parentElement !== host) {
@@ -97,8 +103,9 @@ export function ensureBattleRoot(): HTMLElement | null {
   miniHead.append(miniTitle, miniResetBtn);
 
   miniCanvas = document.createElement("canvas");
-  miniCanvas.width = 208;
-  miniCanvas.height = 192;
+  const miniDpr = Math.max(1, window.devicePixelRatio || 1);
+  miniCanvas.width = Math.round(208 * miniDpr);
+  miniCanvas.height = Math.round(192 * miniDpr);
   miniCanvas.className = "uw2-battle-mini-canvas";
   miniCtx = miniCanvas.getContext("2d");
   let dragging = false;
@@ -534,10 +541,15 @@ export function syncDomBattleHud(battle: NavalBattle) {
   }
 
   if (miniCtx) {
-    const w = miniCanvas?.width ?? 208, h = miniCanvas?.height ?? 192;
-    const sea = miniCtx.createLinearGradient(0, 0, w, h);
-    sea.addColorStop(0, "#d0c5a6"); sea.addColorStop(1, "#a9baa9");
-    miniCtx.fillStyle = sea; miniCtx.fillRect(0, 0, w, h);
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const w = 208, h = 192;
+    if (miniCanvas && (miniCanvas.width !== Math.round(w * dpr) || miniCanvas.height !== Math.round(h * dpr))) {
+      miniCanvas.width = Math.round(w * dpr);
+      miniCanvas.height = Math.round(h * dpr);
+    }
+    miniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (miniBackground?.complete && miniBackground.naturalWidth) miniCtx.drawImage(miniBackground, 0, 0, w, h);
+    else { miniCtx.fillStyle = "#c6b99b"; miniCtx.fillRect(0, 0, w, h); }
     for (let y = 0; y < BATTLE_HEIGHT; y++) for (let x = 0; x < BATTLE_WIDTH; x++) {
       const land = Boolean(battle.combat.terrain[battle.mapAt(x, y)] & BattleCell.BLOCKED);
       if (!land) continue;
