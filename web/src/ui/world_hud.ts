@@ -52,9 +52,7 @@ let cachedSurveyItem: { itemId: number; name: string } | null = null;
 let currentSys: any = null;
 let currentScene: any = null;
 
-const SVG_LORD = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h16l-1.5-9-4 3.5L12 6l-2.5 6.5-4-3.5L4 18z"/></svg>`;
-const SVG_MAP = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>`;
-const SVG_SURVEY = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="2"/></svg>`;
+const HUD_ICON = (name: string) => `<img src="/assets/art/ui/${name}.png" alt="" aria-hidden="true">`;
 
 const BLD_NAMES = [
   "交易所", "酒馆", "造船厂", "码头",
@@ -208,12 +206,8 @@ function ensureHudRoot(): HTMLElement | null {
     btn.className = "uw2-btn uw2-hud-cmdbtn";
     btn.title = label;
     btn.setAttribute("aria-label", label);
-    const cmdIcons: Record<string, string> = {
-      "情报": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',
-      "经营": '<path d="M3 20h18M5 20V9h14v11M8 9V5h8v4M9 13h2m2 0h2m-6 4h2m2 0h2"/>',
-      "随身物": '<rect x="4" y="8" width="16" height="13" rx="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2M4 13h16"/>',
-    };
-    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cmdIcons[label]}</svg>`;
+    const cmdIcons: Record<string, string> = { "情报": "bt_info", "经营": "bt_manage", "随身物": "bt_bag" };
+    btn.innerHTML = HUD_ICON(cmdIcons[label]);
     bindHudInteractive(btn, () => action);
     brEl!.appendChild(btn);
   });
@@ -335,7 +329,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
 
     const info = document.createElement("div");
     info.className = "uw2-hud-tl-info";
-    const headHtml = `<div class="uw2-hud-tl-head"><div class="uw2-hud-tl-date">${dateText}</div><span class="uw2-hud-lord-badge">${SVG_LORD}<span>主公</span></span></div>`;
+    const headHtml = `<div class="uw2-hud-tl-head"><div class="uw2-hud-tl-date">${dateText}</div><span class="uw2-hud-lord-badge">♛<span>主公</span></span></div>`;
     if (atSea && ss) {
       info.innerHTML = `${headHtml}
         <div class="uw2-hud-tl-grid">
@@ -599,32 +593,24 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
     const trKey = `S|${windDir}|${windStr}|${curDir}|${curStr}|${headDir}|${spd}|${days}`;
     if (trKey !== lastTrKey) {
       lastTrKey = trKey;
-      const arrowSvg = (dir: number, active: boolean, color: string) => active && dir < 8
-        ? `<svg class="uw2-hud-sea-svg" viewBox="0 0 28 28" aria-hidden="true">
-             <circle cx="14" cy="14" r="12" fill="rgba(255,252,244,0.9)" stroke="#b3873a" stroke-width="1.3"/>
-             <g transform="rotate(${dir * 45} 14 14)">
-               <polygon points="14,4 18.5,18 14,15 9.5,18" fill="${color}"/>
-             </g>
-           </svg>`
-        : `<svg class="uw2-hud-sea-svg" viewBox="0 0 28 28" aria-hidden="true">
-             <circle cx="14" cy="14" r="12" fill="rgba(255,252,244,0.75)" stroke="#b3873a" stroke-width="1.3"/>
-             <circle cx="14" cy="14" r="3" fill="#8a7a62"/>
-           </svg>`;
+      const arrowIcon = (dir: number, active: boolean, color: string) => active && dir < 8
+        ? `<span class="uw2-hud-sea-arrow" style="color:${color};transform:rotate(${dir * 45}deg)" aria-hidden="true">▲</span>`
+        : '<span class="uw2-hud-sea-arrow" aria-hidden="true">·</span>';
       trEl.innerHTML = `
         <div class="uw2-hud-sea-env">
           <div style="min-width:0;">
             <div style="color:var(--uw2-ink-muted);margin-bottom:2px;font-weight:600;">风向</div>
-            ${arrowSvg(windDir, windStr > 0, "#247544")}
+            ${arrowIcon(windDir, windStr > 0, "#247544")}
             <b style="display:block;white-space:nowrap;">${windStr ? `${DIR_LABELS[windDir]} ${windStr}` : "无风"}</b>
           </div>
           <div style="min-width:0;">
             <div style="color:var(--uw2-ink-muted);margin-bottom:2px;font-weight:600;">洋流</div>
-            ${arrowSvg(curDir, curStr > 0, "#2a6bb8")}
+            ${arrowIcon(curDir, curStr > 0, "#2a6bb8")}
             <b style="display:block;white-space:nowrap;">${curStr ? `${DIR_LABELS[curDir]} ${curStr}` : "平静"}</b>
           </div>
           <div style="min-width:0;">
             <div style="color:var(--uw2-ink-muted);margin-bottom:2px;font-weight:600;">航向</div>
-            ${arrowSvg(headDir, headDir < 8, "#c93b2b")}
+            ${arrowIcon(headDir, headDir < 8, "#c93b2b")}
             <b style="display:block;white-space:nowrap;color:#8a5d17;">${spd}kt · ${days}天</b>
           </div>
         </div>
@@ -683,20 +669,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
   const blKey = `${deg}`;
   if (blKey !== lastBlKey) {
     lastBlKey = blKey;
-    blEl.innerHTML = `
-      <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-        <circle cx="32" cy="32" r="28" fill="none" stroke="#b3873a" stroke-width="1.5" opacity="0.55"/>
-        <text x="32" y="12" text-anchor="middle" font-size="9" font-weight="700" fill="#7a4e10">N</text>
-        <text x="32" y="58" text-anchor="middle" font-size="9" font-weight="700" fill="#7a4e10">S</text>
-        <text x="10" y="35" text-anchor="middle" font-size="9" font-weight="700" fill="#7a4e10">W</text>
-        <text x="54" y="35" text-anchor="middle" font-size="9" font-weight="700" fill="#7a4e10">E</text>
-        <g transform="rotate(${deg} 32 32)">
-          <polygon points="32,14 36,32 28,32" fill="#c93b2b"/>
-          <polygon points="32,50 36,32 28,32" fill="#3a4c66"/>
-          <circle cx="32" cy="32" r="3" fill="#e5c170"/>
-        </g>
-      </svg>
-    `;
+    blEl.innerHTML = `<div class="uw2-hud-compass" aria-hidden="true"><span class="uw2-hud-compass-n">N</span><span class="uw2-hud-compass-s">S</span><span class="uw2-hud-compass-w">W</span><span class="uw2-hud-compass-e">E</span><span class="uw2-hud-compass-needle" style="transform:rotate(${deg}deg)">▲</span></div>`;
   }
 
   // 3b. 左下快捷工具（航海图 + 海上背包测位）
@@ -719,7 +692,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
       mapBtn.disabled = !canWorldMap;
       mapBtn.title = "航海图 (M)";
       mapBtn.setAttribute("aria-label", "航海图");
-      mapBtn.innerHTML = SVG_MAP;
+      mapBtn.innerHTML = HUD_ICON("bt_map");
       bindHudInteractive(mapBtn, () => "map", () => !canWorldMap);
       blToolsEl.append(mapBtn);
 
@@ -729,7 +702,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
         svBtn.className = "uw2-btn uw2-hud-icon-btn";
         svBtn.title = `测量坐标（${surveyItem.name}）`;
         svBtn.setAttribute("aria-label", "测位");
-        svBtn.innerHTML = SVG_SURVEY;
+        svBtn.innerHTML = HUD_ICON("bt_survey");
         bindHudInteractive(svBtn, () => "survey");
         blToolsEl.append(svBtn);
       }

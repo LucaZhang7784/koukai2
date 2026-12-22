@@ -5,12 +5,8 @@ import { ShipOrder } from "../../model/battle_state.ts";
 
 /** 右侧海战 HUD 主回合指令面板：内联「全舰信号」切换 + 6 项主指令 + 战场直点友船/情报 */
 const COMMAND_ICONS: Record<string, string> = {
-  "移动": '<circle cx="12" cy="12" r="8"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
-  "攻击": '<circle cx="12" cy="12" r="5"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/>',
-  "情报": '<path d="m4 17 8-8 3 3-8 8H4zM13 8l2-2 3 3-2 2M16 5l2-2 3 3-2 2"/>',
-  "停船": '<circle cx="12" cy="5" r="2"/><path d="M12 7v13M5 13a7 7 0 0 0 14 0M8 10h8"/>',
-  "随身物": '<rect x="4" y="8" width="16" height="13" rx="2"/><path d="M9 8V6a3 3 0 0 1 6 0v2M4 13h16m-8 0v3"/>',
-  "撤离": '<path d="M4 19h16M7 17l5-13 5 13H7zM12 4v13M5 17h14"/>',
+  "移动": "cmd_move", "攻击": "cmd_attack", "情报": "cmd_info",
+  "停船": "cmd_stop", "随身物": "cmd_items", "撤离": "cmd_retreat",
 };
 
 function setCommandLabel(btn: HTMLButtonElement, raw: string) {
@@ -20,7 +16,7 @@ function setCommandLabel(btn: HTMLButtonElement, raw: string) {
   const mark = document.createElement("span");
   mark.className = "uw2-battle-cmd-icon";
   mark.setAttribute("aria-hidden", "true");
-  mark.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${icon}</svg>`;
+  mark.innerHTML = `<img src="/assets/art/ui/${icon}.png" alt="" aria-hidden="true">`;
   const label = document.createElement("span");
   label.textContent = labelText;
   btn.replaceChildren(mark, label);
