@@ -19,12 +19,20 @@ export let battleRoot: HTMLElement | null = null;
 let statusCard: HTMLElement | null = null;
 let miniCanvas: HTMLCanvasElement | null = null;
 let miniCtx: CanvasRenderingContext2D | null = null;
+let miniSeaTexture: HTMLImageElement | null = null;
+let miniLandTexture: HTMLImageElement | null = null;
+
+function loadMiniTexture(name: "sea" | "land"): HTMLImageElement {
+  const image = new Image();
+  image.onload = () => { if (activeBattle) syncDomBattleHud(activeBattle); };
+  image.src = `/assets/art/battle/${name}_tex.png`;
+  return image;
+}
 export let msgCard: HTMLElement | null = null;
 let msgText: HTMLElement | null = null;
 export let actionCard: HTMLElement | null = null;
 let hoverCard: HTMLElement | null = null;
 let miniResetBtn: HTMLButtonElement | null = null;
-let miniBackground: HTMLImageElement | null = null;
 let activeBattle: NavalBattle | null = null;
 let lastStatusKey = "";
 
@@ -63,11 +71,6 @@ function panBattleFromMinimap(battle: NavalBattle, clientX: number, clientY: num
 }
 
 export function ensureBattleRoot(): HTMLElement | null {
-  if (!miniBackground) {
-    miniBackground = new Image();
-    miniBackground.onload = () => { if (activeBattle?.c?.scr) activeBattle.c.scr.dirty = true; };
-    miniBackground.src = "/assets/art/battle/minimap_bg.png";
-  }
   const host = document.getElementById("uw2-overlay");
   if (!host) return null;
   if (!hoverCard || hoverCard.parentElement !== host) {
@@ -108,6 +111,8 @@ export function ensureBattleRoot(): HTMLElement | null {
   miniCanvas.height = Math.round(192 * miniDpr);
   miniCanvas.className = "uw2-battle-mini-canvas";
   miniCtx = miniCanvas.getContext("2d");
+  miniSeaTexture ??= loadMiniTexture("sea");
+  miniLandTexture ??= loadMiniTexture("land");
   let dragging = false;
   miniCanvas.addEventListener("pointerdown", e => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -548,14 +553,20 @@ export function syncDomBattleHud(battle: NavalBattle) {
       miniCanvas.height = Math.round(h * dpr);
     }
     miniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (miniBackground?.complete && miniBackground.naturalWidth) miniCtx.drawImage(miniBackground, 0, 0, w, h);
-    else { miniCtx.fillStyle = "#c6b99b"; miniCtx.fillRect(0, 0, w, h); }
+    miniCtx.clearRect(0, 0, w, h);
+    if (miniSeaTexture?.complete && miniSeaTexture.naturalWidth) {
+      miniCtx.drawImage(miniSeaTexture, 0, 0, w, h);
+    }
+    const landPattern = miniLandTexture?.complete && miniLandTexture.naturalWidth
+      ? miniCtx.createPattern(miniLandTexture, "repeat") : null;
     for (let y = 0; y < BATTLE_HEIGHT; y++) for (let x = 0; x < BATTLE_WIDTH; x++) {
       const land = Boolean(battle.combat.terrain[battle.mapAt(x, y)] & BattleCell.BLOCKED);
       if (!land) continue;
       const px = x * 4, py = y * 4;
-      miniCtx.fillStyle = ((x * 13 + y * 7) % 5) < 2 ? "#70846c" : "#829078";
-      miniCtx.fillRect(px, py, 4, 4);
+      if (landPattern) {
+        miniCtx.fillStyle = landPattern;
+        miniCtx.fillRect(px, py, 4, 4);
+      }
       miniCtx.strokeStyle = "#564f39"; miniCtx.lineWidth = 0.8;
       if (x === 0 || !(battle.combat.terrain[battle.mapAt(x - 1, y)] & BattleCell.BLOCKED)) { miniCtx.beginPath(); miniCtx.moveTo(px, py); miniCtx.lineTo(px, py + 4); miniCtx.stroke(); }
       if (y === 0 || !(battle.combat.terrain[battle.mapAt(x, y - 1)] & BattleCell.BLOCKED)) { miniCtx.beginPath(); miniCtx.moveTo(px, py); miniCtx.lineTo(px + 4, py); miniCtx.stroke(); }
@@ -563,6 +574,14 @@ export function syncDomBattleHud(battle: NavalBattle) {
     miniCtx.strokeStyle = "rgba(65,75,66,0.24)"; miniCtx.lineWidth = 0.5;
     for (let x = 0; x <= w; x += 16) { miniCtx.beginPath(); miniCtx.moveTo(x, 0); miniCtx.lineTo(x, h); miniCtx.stroke(); }
     for (let y = 0; y <= h; y += 16) { miniCtx.beginPath(); miniCtx.moveTo(0, y); miniCtx.lineTo(w, y); miniCtx.stroke(); }
+    const vignette = miniCtx.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, h * 0.78);
+    vignette.addColorStop(0, "rgba(48, 38, 24, 0)");
+    vignette.addColorStop(1, "rgba(48, 38, 24, 0.28)");
+    miniCtx.fillStyle = vignette;
+    miniCtx.fillRect(0, 0, w, h);
+    miniCtx.strokeStyle = "rgba(201, 177, 126, 0.9)";
+    miniCtx.lineWidth = 2;
+    miniCtx.strokeRect(1, 1, w - 2, h - 2);
     const ox = battle.combat.camera.x, oy = battle.combat.camera.y;
     const vp = battle?.c?.sys?._battleViewport as BattleViewport | undefined;
     const rx = Math.max(0.75, (vp?.camX ?? ox) * 4 + 0.75);
