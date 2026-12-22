@@ -529,6 +529,13 @@ body[data-uw2-battle="1"] .uw2-dialog-floating {
   gap: 4px;
   white-space: nowrap;
 }
+.uw2-duel-eq-item img {
+  display: block;
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  flex: none;
+}
 .uw2-duel-hp-track {
   height: 8px;
   border-radius: 999px;
@@ -629,6 +636,13 @@ body[data-uw2-battle="1"] .uw2-dialog-floating {
   justify-content: center;
   min-height: 72px;
 }
+.uw2-duel-stage-vs img {
+  display: block;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: none;
+}
 .uw2-duel-stage-vs {
   display: inline-flex;
   align-items: center;
@@ -665,6 +679,13 @@ body[data-uw2-battle="1"] .uw2-dialog-floating {
   color: #ffe89e;
   background: linear-gradient(180deg, #a6221a, #64110c);
   border: 1px solid rgba(255, 218, 130, 0.65);
+}
+.uw2-duel-crest-head img {
+  display: block;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: none;
 }
 .uw2-duel-crest-head {
   display: inline-flex;
@@ -735,6 +756,13 @@ body[data-uw2-battle="1"] .uw2-dialog-floating {
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
+}
+.uw2-duel-phase-badge img {
+  display: block;
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  flex: none;
 }
 .uw2-duel-phase-badge.attack {
   background: linear-gradient(180deg, #9d2e2e, #7b1e1e);

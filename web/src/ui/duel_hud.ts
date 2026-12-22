@@ -16,9 +16,9 @@ let lastTopKey = "";
 let lastDuel: Duel | null = null;
 let lastHitSeq = 0;
 
-const SVG_SWORD = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>`;
-const SVG_SHIELD = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
-const SVG_CREST = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/><path d="M3 21l4-4"/><path d="M21 21l-4-4"/></svg>`;
+const ICON_SWORD = `<img src="/assets/art/ui/duel_sword.png" alt="" aria-hidden="true">`;
+const ICON_SHIELD = `<img src="/assets/art/ui/duel_shield.png" alt="" aria-hidden="true">`;
+const ICON_CREST = `<img src="/assets/art/ui/duel_crest.png" alt="" aria-hidden="true">`;
 
 function ensureDuelRoot(): HTMLElement | null {
   const host = document.getElementById("uw2-overlay");
@@ -116,14 +116,14 @@ export function syncDomDuelHud(duel: Duel) {
           `<span class="uw2-duel-hp">${enemyHp}</span>` +
         `</div>` +
         `<div class="uw2-duel-eq">` +
-          `<span class="uw2-duel-eq-item">${SVG_SWORD}<span>${enemyWep}</span></span>` +
-          `<span class="uw2-duel-eq-item">${SVG_SHIELD}<span>${enemyArm}</span></span>` +
+          `<span class="uw2-duel-eq-item">${ICON_SWORD}<span>${enemyWep}</span></span>` +
+          `<span class="uw2-duel-eq-item">${ICON_SHIELD}<span>${enemyArm}</span></span>` +
         `</div>` +
         `<div class="uw2-duel-hp-track"><div class="uw2-duel-hp-fill enemy" style="width:${enemyPct}%"></div></div>` +
       `</div>` +
     `</div>` +
     `<div class="uw2-card uw2-duel-crest">` +
-      `<div class="uw2-duel-crest-head">${SVG_CREST}<span>第 ${roundNum} 回合</span></div>` +
+      `<div class="uw2-duel-crest-head">${ICON_CREST}<span>第 ${roundNum} 回合</span></div>` +
       `<div class="uw2-duel-tug" aria-label="双方体力">` +
         `<div class="uw2-duel-tug-enemy" style="width:${enemyPct}%"></div>` +
         `<div class="uw2-duel-tug-mid"></div>` +
@@ -137,8 +137,8 @@ export function syncDomDuelHud(duel: Duel) {
           `<span class="uw2-duel-name">${heroName}</span>` +
         `</div>` +
         `<div class="uw2-duel-eq">` +
-          `<span class="uw2-duel-eq-item">${SVG_SWORD}<span>${heroWep}</span></span>` +
-          `<span class="uw2-duel-eq-item">${SVG_SHIELD}<span>${heroArm}</span></span>` +
+          `<span class="uw2-duel-eq-item">${ICON_SWORD}<span>${heroWep}</span></span>` +
+          `<span class="uw2-duel-eq-item">${ICON_SHIELD}<span>${heroArm}</span></span>` +
         `</div>` +
         `<div class="uw2-duel-hp-track"><div class="uw2-duel-hp-fill hero" style="width:${heroPct}%"></div></div>` +
       `</div>` +
@@ -179,7 +179,7 @@ export function syncDomDuelHud(duel: Duel) {
       ? `<span class="uw2-duel-stage-move ${hIsAtk ? "atk" : "def"}">${moveText(hIsAtk, hMove)}</span>`
       : "";
 
-    let clashBadge = `<div class="uw2-duel-stage-vs">${SVG_CREST}<span>VS</span></div>`;
+    let clashBadge = `<div class="uw2-duel-stage-vs">${ICON_CREST}<span>VS</span></div>`;
     if (duel.lastEvent && (phase === "clash" || phase === "result")) {
       const ev = duel.lastEvent;
       if (ev.kind === "hit") {
@@ -237,7 +237,7 @@ export function runDomDuelMove(isAttack: boolean): Promise<number> {
 
     const badge = document.createElement("span");
     badge.className = `uw2-duel-phase-badge ${isAttack ? "attack" : "defend"}`;
-    badge.innerHTML = `${isAttack ? SVG_SWORD : SVG_SHIELD}<span>${isAttack ? "进攻" : "防守"}</span>`;
+    badge.innerHTML = `${isAttack ? ICON_SWORD : ICON_SHIELD}<span>${isAttack ? "进攻" : "防守"}</span>`;
 
     const row = document.createElement("div");
     row.className = "uw2-duel-moves";
