@@ -181,17 +181,37 @@ def stilts(m,w,d,top):
     m.box(-.2,-.2,top-.12,w+.2,d+.2,top,"wood_plank")
 
 
+def side_wing(m, w, x_width, y0, y1, height, wall="adobe"):
+    """Compact annex; its inner roof edge meets the main wall without an overhang."""
+    x1 = w + x_width
+    m.box(w, y0, 0, x1, y1, height, wall)
+    e_inner = 0
+    e_outer = .22
+    m.quad([(w-e_inner, y0-.18, height+.22),
+            (w-e_inner, y1+.18, height+.22),
+            (x1+e_outer, y1+.18, height-.12),
+            (x1+e_outer, y0-.18, height-.12)], "thatch", True)
+    window(m, x1, (y0+y1)/2-.25, .83, side=True)
+
+
+def offset_steps(m, x, top, depth):
+    for i in range(5):
+        front=-depth+(depth/5)*i
+        m.box(x-.53,front,0,x+.53,front+depth/5,top*(i+1)/5,"wood_plank")
+
+
 def make_building(slot):
     m=Mesh()
     if slot==0:  # Mission with a raised stepped bell facade.
         w,d,h=8.2,5.,3.6;wall_house(m,w,d,h,rise=1.25)
         for i in range(9):
-            x=i*w/9; level=1-abs(i-4)/4
+            x=i*w/9; level=1-abs(i-3)/5
             m.box(x,-.18,h-.2,x+w/9,-.02,h+.35+level*1.65,"adobe")
-        m.box(3.53,-.22,h+1.08,4.67,-.01,h+2.02,"ink")
-        m.beam((4.1,-.24,h+1.23),(4.1,-.24,h+1.83),.13,"brass")
-        m.box(3.9,-.3,h+1.3,4.3,-.17,h+1.55,"brass")
+        m.box(2.38,-.22,h+1.08,3.52,-.01,h+2.02,"ink")
+        m.beam((2.95,-.24,h+1.23),(2.95,-.24,h+1.83),.13,"brass")
+        m.box(2.75,-.3,h+1.3,3.15,-.17,h+1.55,"brass")
         windows(m,w,d,h,1,5,3);door(m,w)
+        side_wing(m,w,1.4,.9,3.9,2.35)
     elif slot==1:  # Open stilt boat shed.
         w,d,h=6.8,4.6,2.7
         for x in (.18,w-.18):
@@ -204,54 +224,80 @@ def make_building(slot):
             m.beam((2.1,y,.32),(4.7,y,.32),.07)
             m.beam((4.7,y,.32),(5.8,y,1.25),.07)
         for i in range(4):m.beam((5.9+i*.14,-.5,.15),(6.2+i*.14,1.1,.15),.12)
+        side_wing(m,w-.05,1.4,2.0,4.3,2.15,"wood_plank")
+        for i in range(3): m.beam((-.65,1.1+i*.3,.13),(.5,1.1+i*.3,.13),.16)
     elif slot==2:
         w,d,h=5.8,4.8,3.6;wall_house(m,w,d,h,rise=.85)
         m.box(0,-.025,1.85,w+.02,.025,2.42,"wood_plank")
-        windows(m,w,d,h,2,4,3);door(m,w)
+        windows(m,w,d,h,2,4,3);door(m,w,x=1.15)
+        m.box(w-1.8,-.85,0,w,0,2.15,"wood_plank")
+        m.quad([(w-1.8,-1.03,2.26),(w-1.8,0,2.26),
+                (w+.2,0,2.05),(w+.2,-1.03,2.05)],"thatch",True)
+        window(m,w,-.48,.9,side=True)
     elif slot==3:
         w,d,h=6.,4.8,4.;wall_house(m,w,d,h,"wood_plank",rise=1.3)
         porch(m,w,1.8,1.0,True);porch(m,w,.12,1.0)
         windows(m,w,d,h,2,4,3);door(m,w)
+        side_wing(m,w,1.25,1.8,4.3,2.25,"wood_plank")
     elif slot==4:
         w,d,h=6.,4.8,2.9;wall_house(m,w,d,h,rise=1.05)
         awnings(m,w,d);windows(m,w,d,h,1,3,3);door(m,w)
         for x in (.15,5.3):crate(m,x,-.72)
         barrel(m,4.8,-.45)
+        m.box(w+.28,1.25,0,w+.43,4.35,1.05,"adobe")
+        m.box(w-.25,4.2,0,w+.43,4.35,1.05,"adobe")
+        crate(m,w+.02,2.9)
+        m.quad([(w+.08,1.55,2.05),(w+.08,3.1,2.05),
+                (w+.78,3.1,1.68),(w+.78,1.55,1.68)],"thatch",True)
     elif slot==5:
         w,d,h=6.4,4.8,3.4;m.box(0,0,0,w,d,1.6,"adobe")
         m.box(0,0,1.6,w,d,h,"wood_plank");hip_roof(m,0,0,w,d,h,1.5,e=.48)
-        porch(m,w,.15,.85);m.box(0,-.9,2.25,w,.1,2.39,"wood_plank")
-        windows(m,w,d,h,1,4,3);door(m,w);crate(m,.2,-.55);barrel(m,5.7,-.5)
+        porch(m,w*2/3,.15,.85);m.box(0,-.9,2.25,w*2/3,.1,2.39,"wood_plank")
+        windows(m,w,d,h,1,4,3);door(m,w,x=1.65);crate(m,.2,-.55);barrel(m,5.7,-.5)
+        side_wing(m,w,1.25,1.2,3.8,2.15,"wood_plank")
     elif slot==6:
-        w,d,h=6.2,4.8,3.5;wall_house(m,w,d,h,roof=None)
-        for xa,xb in ((0,w/2),(w/2,w)):
-            gable(m,xa,xb,0,h,1.5,"adobe")
-            gable_roof(m,xa,0,xb,d,h,1.5)
-        windows(m,w,d,h,1,5,3);door(m,w)
+        w,d,h=6.2,4.8,3.5
+        for xa,xb,y0,eave,rise in ((0,w/2,0,h+.45,1.5),(w/2,w,.35,h-.30,1.5)):
+            m.box(xa,y0,0,xb,d,eave,"adobe")
+            gable(m,xa,xb,y0,eave,rise,"adobe")
+            gable_roof(m,xa,y0,xb,d,eave,rise)
+        for x in (.5,2.05): window(m,x,0,.85)
+        for x in (3.65,5.15): window(m,x,.35,.85)
+        for y in (1.05,2.65,4.05): window(m,w,y,.85,side=True)
+        door(m,w,x=1.08)
     elif slot==7:
         w,d,h=5.8,4.6,3.7;stilts(m,w,d,1.1)
         m.box(0,0,1.1,w,d,h,"wood_plank")
         gable(m,0,w,0,h,1.6,"wood_plank");gable_roof(m,0,0,w,d,h,1.6)
-        porch(m,w,1.1,.9,True);steps(m,w,1.1,1.6)
+        porch(m,w,1.1,.9,True);offset_steps(m,1.65,1.1,1.6)
+        m.box(w,.5,.98,w+1.15,3.2,1.1,"wood_plank")
+        for y in (.65,1.85,3.05): m.beam((w+1.05,y,1.1),(w+1.05,y,1.78),.06)
+        m.beam((w+1.05,.65,1.78),(w+1.05,3.05,1.78),.06)
         windows(m,w,d,h,1,3,3,z0=1.1);door(m,w,1.1)
     elif slot==8:
         w,d,h=5.6,4.6,3.;wall_house(m,w,d,h,rise=1.35)
         windows(m,w,d,h,1,3,3);door(m,w)
+        side_wing(m,w,1.2,1.2,3.6,1.95)
     elif slot==9:
         w,d,h=5.6,4.6,3.1;m.box(0,0,0,w,d,1.65,"adobe")
         m.box(0,0,1.65,w,d,h,"wood_plank")
         gable(m,0,w,0,h,1.55,"wood_plank");gable_roof(m,0,0,w,d,h,1.55)
-        porch(m,w,.12,.72);windows(m,w,d,h,1,3,3);door(m,w);barrel(m,.3,-.48)
+        porch(m,w*.62,.12,.72);windows(m,w,d,h,1,3,3);door(m,w,x=1.15);barrel(m,.3,-.48)
+        m.box(-1.0,-.05,0,0,.10,1.05,"timber_solid")
     elif slot==10:
         w,d,h=5.6,4.6,3.;wall_house(m,w,d,h,rise=1.15)
         awnings(m,w,d,2.1);windows(m,w,d,h,1,3,3);door(m,w)
         crate(m,.2,-.6);crate(m,4.9,-.55);barrel(m,4.3,-.65)
+        side_wing(m,w,1.1,1.8,4.1,1.95,"wood_plank")
+        barrel(m,w+.55,3.6);barrel(m,w+.35,2.25)
     elif slot==11:
         w,d,h=5.6,4.6,3.1;stilts(m,w,d,.55)
         m.box(0,0,.55,w,d,h,"wood_plank")
         gable(m,0,w,0,h,1.65,"wood_plank");gable_roof(m,0,0,w,d,h,1.65)
-        porch(m,w,.55,.67,True);steps(m,w,.55,.95)
-        windows(m,w,d,h,1,3,3,z0=.55);door(m,w,.55)
+        porch(m,w,.55,.67,True);offset_steps(m,1.55,.55,.95)
+        m.box(w,.6,.43,w+1.0,3.2,.55,"wood_plank")
+        barrel(m,w+.48,1.2,.55);barrel(m,w+.52,2.55,.55)
+        windows(m,w,d,h,1,3,3,z0=.55);door(m,w,.55,x=1.06)
     else: raise ValueError(slot)
     return m.faces
 
