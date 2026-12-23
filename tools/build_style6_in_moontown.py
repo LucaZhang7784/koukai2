@@ -147,6 +147,42 @@ def parapet(m,w,d,z,texture="sandstone_plain",merlons=True):
             m.box(w-t,y,z+.34,w,min(y+.22,d),z+.53,"sandstone_carved")
 
 
+def cylinder(m, cx, cy, z0, z1, radius, texture="sandstone_plain", sides=20):
+    """Faceted round drum with a flat cap and continuous stone courses."""
+    bottom, top = ring(cx, cy, z0, radius, sides), ring(cx, cy, z1, radius, sides)
+    shade = {"sandstone_plain": "sandstone_shade", "marble": "marble_shade"}.get(texture, texture)
+    for i in range(sides):
+        j = (i + 1) % sides
+        m.quad([bottom[i], bottom[j], top[j], top[i]],
+               texture if i < sides // 2 else shade, texture in ("sandstone_plain", "marble"))
+    for i in range(sides):
+        j = (i + 1) % sides
+        m.polygon([(cx, cy, z1), top[i], top[j]], "marble_light")
+    for z in (z0 + .22, z1 - .28):
+        lower, upper = ring(cx, cy, z, radius + .035, sides), ring(cx, cy, z + .09, radius + .035, sides)
+        for i in range(sides):
+            j = (i + 1) % sides
+            m.quad([lower[i], lower[j], upper[j], upper[i]], "marble_light")
+
+
+def low_wing(m, x0, y0, x1, y1, h, texture="sandstone_plain", dome=False):
+    m.box(x0, y0, 0, x1, y1, h, texture,
+          top="marble_light" if texture == "marble" else "terrace")
+    m.box(x0, y0 - .08, h, x1, y0 + .08, h + .25, "marble_light")
+    m.box(x1 - .13, y0, h, x1, y1, h + .25, "marble_light")
+    jali_window(m, x1, y0 + (y1-y0)*.42, .72, side=True)
+    if dome:
+        onion_dome(m, (x0+x1)/2, (y0+y1)/2, h + .05, .34, .45, .12)
+
+
+def offset_parapet(m, x0, y0, w, d, z, texture="sandstone_plain"):
+    """Pavilion parapet contained exactly within its supporting wall corners."""
+    m.box(x0, y0, z, x0+w, y0+.15, z+.31, texture)
+    m.box(x0+w-.15, y0, z, x0+w, y0+d, z+.31, texture)
+    m.box(x0, y0, z+.31, x0+w, y0+.15, z+.39, "marble_light")
+    m.box(x0+w-.15, y0, z+.31, x0+w, y0+d, z+.39, "marble_light")
+
+
 def jali_window(m,x,y,z,width=.55,height=.95,side=False):
     if side:
         m.quad([(x+.035,y,z),(x+.035,y+width,z),
@@ -158,8 +194,8 @@ def jali_window(m,x,y,z,width=.55,height=.95,side=False):
         m.beam((x,y-.05,z+height),(x+width,y-.05,z+height),.055,"marble_light")
 
 
-def portal(m,w,height=1.75,width=1.17):
-    x=(w-width)/2
+def portal(m,w,height=1.75,width=1.17,offset=0):
+    x=(w-width)/2+offset
     m.quad([(x,-.07,0),(x+width,-.07,0),
             (x+width,-.07,height),(x,-.07,height)],"door_crop")
     for xx in (x-.09,x+width+.09):
@@ -224,6 +260,10 @@ def make_building(slot):
         onion_dome(m,w/2,d*.48,h+.19,1.17,1.48,.42)
         for x in (.55,w-.55):
             for y in (.48,d-.5):chhatri(m,x,y,h+.04,.34)
+        low_wing(m,w,.8,w+1.35,3.8,2.35)
+        chhatri(m,w+1.08,3.45,2.42,.25)
+        cylinder(m,-.18,d-.35,0,4.75,.55)
+        chhatri(m,-.18,d-.35,4.74,.31)
     elif slot==1:  # Vaulted open boat shed.
         w,d,h=6.8,4.6,2.7
         m.box(0,0,0,w,d,.25,"marble_dark")
@@ -237,6 +277,12 @@ def make_building(slot):
         curved_shed_roof(m,w,d,h)
         m.box(w-.18,d*.60,.25,w,d,h-.16,"sandstone_plain")
         jali_window(m,w,d*.73,1.04,side=True)
+        # Raised vented monitor follows the roof ridge of the workshop.
+        m.box(w*.37,.55,h+.68,w*.63,d-.45,h+1.27,"terracotta_dark")
+        for y in (1.0,2.2,3.4):
+            jali_window(m,w*.63,y,h+.83,.38,.27,side=True)
+        m.box(w*.35,.48,h+1.27,w*.65,d-.38,h+1.39,"terracotta_light")
+        low_wing(m,w,1.6,w+1.25,4.0,2.15)
     elif slot==2:  # Ornate bank.
         w,d,h=6.0,4.8,3.9
         walls(m,w,d,h,rows=2);trim(m,w,d,1.81);trim(m,w,d,3.45)
@@ -245,30 +291,39 @@ def make_building(slot):
             for y in (.27,d-.27):
                 column(m,x,y,h-.08,h+.54,.085,"marble_light")
                 onion_dome(m,x,y,h+.50,.13,.18,.04)
+        cylinder(m,w+.3,3.3,0,4.4,.90)
+        onion_dome(m,w+.3,3.3,4.35,.72,.88,.18)
     elif slot==3:  # Carved inn and chhajja.
         w,d,h=6.2,4.8,3.7
         walls(m,w,d,h,rows=2);trim(m,w,d,1.75);parapet(m,w,d,h)
         m.box(-.22,-.49,2.37,w+.22,.05,2.55,"sandstone_carved")
         for x in (.43,w-.43):m.beam((x,-.30,2.37),(x,0,2.04),.10,"marble_dark")
         for x in (.65,w-.65):chhatri(m,x,d*.56,h+.05,.36)
+        low_wing(m,w,.5,w+1.25,3.0,2.25)
+        portal(m,w,offset=-.55)
         barrel(m,.52,-.54);crate(m,w-.76,-.55)
     elif slot==4:  # Spice bazaar.
         w,d,h=6.0,4.8,2.9
         walls(m,w,d,h);parapet(m,w,d,h);awning(m,w,d)
         for x in (.35,4.95,5.44):crate(m,x,-.57)
         for x in (1.2,5.25):barrel(m,x,-.49)
+        m.box(w,3.66,.0,w+1.22,3.86,1.18,"sandstone_carved")
+        m.box(w+1.02,3.66,0,w+1.22,d+.48,1.18,"sandstone_carved")
+        for x,y in ((w+.25,4.02),(w+.71,4.1),(w+.34,4.53)):crate(m,x,y)
     elif slot==5:  # White marble shrine.
         w,d,h=5.8,4.8,3.8
         walls(m,w,d,h,"marble",rows=2);trim(m,w,d,2.2)
         parapet(m,w,d,h,"marble_light",False)
-        onion_dome(m,w/2,d*.51,h+.16,1.04,1.75,.38)
+        onion_dome(m,w*.43,d*.51,h+.16,1.04,1.75,.38)
+        low_wing(m,w,1.0,w+1.2,3.6,2.2,"marble",dome=True)
         for x in (1.02,w-1.02):onion_dome(m,x,d*.58,h+.12,.37,.57,.15)
     elif slot==6:  # Stepped terrace office.
         w,d,h=6.0,4.8,3.5
         walls(m,w,d,h,rows=2);trim(m,w,d,1.65);parapet(m,w,d,h,merlons=False)
-        m.box(1.49,.95,h-.02,4.51,3.82,h+.82,"sandstone_plain",top="terrace")
-        trim(m,4.5,3.82,h+.69)
-        parapet(m,4.51,3.82,h+.82,merlons=False)
+        px,py,pw,pd=.55,.95,2.75,2.87
+        m.box(px,py,h-.02,px+pw,py+pd,h+.82,"sandstone_plain",top="terrace")
+        offset_parapet(m,px,py,pw,pd,h+.82)
+        low_wing(m,w,.9,w+1.2,3.5,2.15)
     elif slot==7:  # Arched dock gatehouse.
         w,d,h=5.8,4.6,3.6
         walls(m,w,d,h);parapet(m,w,d,h)
@@ -276,19 +331,30 @@ def make_building(slot):
         for x in (.48,w-.48):chhatri(m,x,.55,h+.03,.39)
         for x in (.2,4.88):crate(m,x,-.5)
         barrel(m,5.1,-.9)
+        cylinder(m,w+.18,d-.18,0,4.2,.82)
+        onion_dome(m,w+.18,d-.18,4.14,.62,.68,.16)
+        crate(m,w+.62,d-.85);barrel(m,w+.98,d-.22)
     elif slot==8:  # Marble domed pavilion.
         w,d,h=5.6,4.6,3.4
         walls(m,w,d,h,"marble");parapet(m,w,d,h,"marble_light",False)
         for x in (.13,w-.13):
             for y in (.15,d-.15):column(m,x,y,0,h+.33,.16,"marble_dark")
         onion_dome(m,w/2,d*.5,h+.10,.94,1.19,.30)
+        low_wing(m,w,.8,w+1.2,3.4,2.1,"marble")
+        m.box(-.9,.55,0,0,.72,1.05,"marble_light")
+        m.box(-.9,.55,1.05,0,.72,1.15,"marble_dark")
+        for x in (-.8,-.38):column(m,x,.63,1.15,1.48,.07,"marble_light")
     elif slot==9:  # Courtyard house A.
         w,d,h=5.6,4.6,3.2
         walls(m,w,d,h);trim(m,w,d,h-.31);parapet(m,w,d,h,merlons=False)
         onion_dome(m,w*.52,d*.55,h+.10,.45,.70,.16)
+        cylinder(m,w+.3,3.2,0,3.8,.85)
+        onion_dome(m,w+.3,3.2,3.75,.66,.80,.17)
     elif slot==10:  # Merchant house B.
         w,d,h=5.6,4.6,3.1
-        walls(m,w,d,h);parapet(m,w,d,h);awning(m,w,d,2.15)
+        walls(m,w,d,h);parapet(m,w,d,h)
+        awning(m,w*.72,d,2.15)
+        low_wing(m,w,1.6,w+1.2,4.0,2.1)
         crate(m,.25,-.55);crate(m,4.85,-.61);barrel(m,5.12,-.99)
     else:raise ValueError(f"Unknown style 6 slot: {slot}")
     return m.faces
