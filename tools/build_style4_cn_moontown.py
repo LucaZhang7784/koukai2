@@ -207,6 +207,47 @@ def cloth_awning(m,w,d,z=2.15):
                "vermilion" if i%2 else "plaster")
 
 
+
+def shed_roof(m, x0, y0, x1, y1, z, rise=.45):
+    """A shallow single-plane jade roof for a compact attached wing."""
+    e=.12
+    m.quad([(x0-e,y0-e,z+rise),(x1+e,y0-e,z),
+            (x1+e,y1+e,z),(x0-e,y1+e,z+rise)],"jade_tile",True)
+    for a,b in (((x0-e,y0-e,z+rise),(x0-e,y1+e,z+rise)),
+                ((x1+e,y0-e,z),(x1+e,y1+e,z))):
+        m.beam(a,b,.055,"jade_dark")
+
+
+def side_wing(m, x0, y0, x1, y1, height, roof="shed"):
+    m.box(x0,y0,0,x1,y1,height,"plaster")
+    m.box(x0,y0,0,x1,y0+.08,height,"vermilion")
+    if roof=="hip":
+        chinese_hip_roof(m,x0,y0,x1,y1,height,.38,.12)
+    else:
+        shed_roof(m,x0,y0,x1,y1,height,.38)
+    lattice_window(m,x1,y0+.45,.55,min(.55,y1-y0-.6),.72,"right")
+
+
+def round_tower(m, x, y, radius, height, vermilion_base=False):
+    """Sixteen solid wall facets and independent conical color wedges."""
+    count=16
+    def point(angle,z,r=radius):
+        return (x+r*math.cos(angle),y+r*math.sin(angle),z)
+    for i in range(count):
+        a=2*math.pi*i/count;b=2*math.pi*(i+1)/count
+        wall="vermilion" if vermilion_base and i%4==0 else "plaster"
+        m.quad([point(a,0),point(b,0),point(b,height),point(a,height)],wall)
+        m.polygon([point(a,height),point(b,height),(x,y,height+.95)],
+                  "jade_light" if i%2==0 else "jade_dark")
+    m.box(x-.065,y-.065,height+.95,x+.065,y+.065,height+1.18,"brass")
+    m.box(x-.13,y-.13,height+1.12,x+.13,y+.13,height+1.24,"brass")
+
+
+def courtyard_wall(m,x0,y0,x1,y1,height=1.15):
+    m.box(x0,y0,0,x1,y1,height,"plaster")
+    m.box(x0-.04,y0-.04,height,x1+.04,y1+.04,height+.11,"jade_dark")
+    m.box(x0-.02,y0-.02,height+.11,x1+.02,y1+.02,height+.15,"jade_light")
+
 def make_building(slot):
     m=Mesh()
     if slot==0:  # Grand palace / yamen.
@@ -220,6 +261,8 @@ def make_building(slot):
         windows(m,w,d,1.04,1.05)
         steps(m,w,.34)
         m.beam((0,-.03,2.86),(w,-.03,2.86),.11,"wood_dark")
+        side_wing(m,w,.8,w+1.4,3.8,2.35,"hip")
+        courtyard_wall(m,-.95,-.05,0,.10)
     elif slot==1:  # Open shipyard, rib cage visible under roof.
         w,d,h=6.8,4.6,2.7
         stone_platform(m,0,0,w,d,.16)
@@ -237,6 +280,12 @@ def make_building(slot):
         m.beam((.85,.4,1.48),(5.95,.4,1.48),.1,"wood_dark")
         m.box(w-.13,d-.9,.16,w+.22,d-.48,1.35,"plaster_shade")
         lattice_window(m,w+.22,d-.85,.48,.29,.45,"right")
+        # A repeated clerestory monitor gives the dockyard its factory profile.
+        m.box(1.0,1.72,h+.58,w-1.0,2.88,h+1.28,"plaster")
+        chinese_hip_roof(m,1.0,1.72,w-1.0,2.88,h+1.28,.42,.12)
+        for x in (1.5,2.65,3.8,4.95):
+            lattice_window(m,x,1.72,h+.77,.48,.34)
+        side_wing(m,w,1.6,w+1.25,4.0,2.15)
     elif slot==2:  # Courtyard guildhall.
         w,d,h=6.,4.8,3.4
         stone_platform(m,0,0,w,d,.24)
@@ -246,19 +295,25 @@ def make_building(slot):
         vermilion_door(m,w/2-.55,0,.24,1.1,1.8)
         windows(m,w,d,.85,1.0)
         steps(m,w,.24)
+        round_tower(m,w+.3,3.3,.95,3.9)
     elif slot==3:  # Two-story chamber and projecting lower eave skirt.
         w,d,h=5.8,4.8,4.2
         stone_platform(m,0,0,w,d,.18)
-        m.box(0,0,.18,w,d,h,"plaster")
+        m.box(0,0,.18,w,d,2.36,"plaster")
+        m.box(-.24,.12,2.36,w-.24,d-.12,h,"plaster")
         m.box(-.22,-.25,2.03,w+.22,d+.2,2.14,"jade_dark")
         m.beam((-.22,-.25,2.16),(w+.22,-.25,2.16),.08,"jade_light")
         for x in np.linspace(.18,w-.18,10):
             m.box(x-.035,-.32,2.18,x+.035,-.25,2.75,"vermilion")
         m.beam((.15,-.3,2.75),(w-.15,-.3,2.75),.075,"vermilion")
-        chinese_hip_roof(m,0,0,w,d,h,1.38,.33)
+        chinese_hip_roof(m,-.24,.12,w-.24,d-.12,h,1.38,.33)
         vermilion_door(m,w/2-.48,0,.18,.96,1.62)
         windows(m,w,d,.52,.75)
-        windows(m,w,d,2.73,.85)
+        for x in (.42,w-1.0):
+            lattice_window(m,x,.12,2.73,.52,.85)
+        for y in (1.25,3.0):
+            lattice_window(m,w-.24,y,2.73,.55,.85,"right")
+        side_wing(m,w,.4,w+1.3,3.0,2.35)
     elif slot==4:  # Tea shop with front and side cloth.
         w,d,h=6.,4.8,2.9
         m.box(0,0,0,w,d,h,"plaster")
@@ -268,6 +323,11 @@ def make_building(slot):
         vermilion_door(m,w/2-.45,0,0,.9,1.63)
         windows(m,w,d,.72,.78)
         crate(m,.32,-.65);crate(m,.76,-.56);barrel(m,5.45,-.42)
+        courtyard_wall(m,w,3.15,w+1.3,3.25,.9)
+        courtyard_wall(m,w+1.2,3.15,w+1.3,d+.3,.9)
+        crate(m,w+.24,3.52);crate(m,w+.7,3.82)
+        m.quad([(w-.35,2.7,2.2),(w+.82,2.7,1.85),
+                (w+.82,3.45,1.85),(w-.35,3.45,2.2)],"vermilion")
     elif slot==5:  # Double-eave temple.
         w,d,h=6.,4.8,3.8
         stone_platform(m,0,0,w,d,.3)
@@ -277,6 +337,7 @@ def make_building(slot):
         vermilion_door(m,w/2-.55,0,.3,1.1,1.82)
         windows(m,w,d,.95,.9)
         steps(m,w,.3)
+        round_tower(m,-1.22,2.65,1.35,3.25,True)
         for x in (1.05,4.6):
             m.box(x,-.58,0,x+.34,-.25,.48,"brass")
     elif slot==6:  # Two-story wine tavern and wrap-around balcony.
@@ -290,7 +351,8 @@ def make_building(slot):
         m.beam((0,-.4,2.8),(w,-.4,2.8),.08,"vermilion")
         m.beam((w+.35,0,2.8),(w+.35,d,2.8),.08,"vermilion")
         chinese_hip_roof(m,0,0,w,d,h,1.42,.32)
-        vermilion_door(m,w/2-.47,0,0,.94,1.64)
+        vermilion_door(m,1.05,0,0,.94,1.64)
+        side_wing(m,w,1.8,w+1.2,4.2,2.2)
         windows(m,w,d,.67,.72)
         windows(m,w,d,2.93,.76)
         for x in (.7,w-.7):
@@ -312,6 +374,8 @@ def make_building(slot):
         lattice_window(m,w-1.4,0,2.43,.7,.66)
         windows(m,w,d,.84,.66,front=False)
         windows(m,w,d,2.48,.61,front=False)
+        round_tower(m,w+.28,3.55,.85,4.3)
+        side_wing(m,w,.35,w+1.15,2.15,2.0)
     elif slot==8:  # Courtyard house A, arched lattice surround.
         w,d,h=5.6,4.6,3.1
         m.box(0,0,0,w,d,h,"plaster")
@@ -323,6 +387,8 @@ def make_building(slot):
         for x in (.55,w-1.07):
             m.beam((x,0,.78),(x+.26,0,1.79),.035,"vermilion")
             m.beam((x+.26,0,1.79),(x+.52,0,.78),.035,"vermilion")
+        side_wing(m,w,.8,w+1.25,3.6,2.15)
+        courtyard_wall(m,-.9,-.05,0,.1)
     elif slot==9:  # Courtyard house B, timber veranda and gable roof.
         w,d,h=5.6,4.6,3.3
         m.box(0,0,0,w,d,h,"plaster")
@@ -339,12 +405,14 @@ def make_building(slot):
             m.beam((x,-.82,h),(x,-.82,h+.1),.05,"jade_light")
         vermilion_door(m,w/2-.42,0,0,.84,1.6)
         windows(m,w,d,.8,.88)
+        round_tower(m,w+.35,3.2,.95,3.5)
     elif slot==10:  # Corner merchant house, cloth and goods.
         w,d,h=5.6,4.6,3.1
         m.box(0,0,0,w,d,h,"plaster")
         corner_columns(m,w,d,0,h)
         chinese_hip_roof(m,0,0,w,d,h,1.16,.28)
-        cloth_awning(m,w,d,2.27)
+        cloth_awning(m,w-.55,d,2.27)
+        side_wing(m,w,1.6,w+1.2,4.0,2.05)
         vermilion_door(m,w/2-.42,0,0,.84,1.55)
         windows(m,w,d,.7,.85)
         for x,y in ((.25,-.59),(.66,-.6),(4.8,-.5)):
