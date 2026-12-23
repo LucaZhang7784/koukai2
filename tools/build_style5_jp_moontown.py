@@ -142,6 +142,37 @@ def body(m,w,d,h,lower=.8,upper="shikkui"):
     m.beam((0,-.055,lower),(w,-.055,lower),.07)
 
 
+
+def side_window(m, x, y, z, width=.72, height=.68):
+    m.quad([(x,y,z),(x,y+width,z),(x,y+width,z+height),(x,y,z+height)],"shoji_win")
+
+
+def shed(m, x0, x1, y0, y1, height, wall="yakisugi", rise=.42):
+    """A narrow attached room with an outward-sloping kawara roof."""
+    m.box(x0,y0,0,x1,y1,height,wall)
+    m.quad([(x0-.06,y0-.12,height+rise),(x1+.24,y0-.12,height-.08),
+            (x1+.24,y1+.12,height-.08),(x0-.06,y1+.12,height+rise)],"kawara",True)
+    m.beam((x1+.24,y0-.12,height-.08),(x1+.24,y1+.12,height-.08),.055,"kawara_dark")
+    side_window(m,x1+.012,y0+.32,.74,min(.72,y1-y0-.55))
+
+
+def drum(m, x, y, radius, height, bands=16):
+    """Faceted cylindrical plaster drum with dark timber base and striped cap."""
+    for i in range(bands):
+        a=2*math.pi*i/bands;b=2*math.pi*(i+1)/bands
+        point=lambda angle,z:(x+radius*math.cos(angle),y+radius*math.sin(angle),z)
+        m.quad([point(a,0),point(b,0),point(b,1.05),point(a,1.05)],"yakisugi",True)
+        m.quad([point(a,1.05),point(b,1.05),point(b,height),point(a,height)],"shikkui",True)
+        m.polygon([point(a,height),point(b,height),(x,y,height+.8)],
+                  "kawara_light" if i%2==0 else "kawara_dark")
+    # A slit window faces the exposed right-hand side.
+    side_window(m,x+radius+.012,y-.32,1.62,.54,.72)
+
+
+def courtyard_wall(m, x0, x1, y0, y1, height=1.15):
+    m.box(x0,y0,0,x1,y1,height,"shikkui")
+    m.box(x0-.06,y0-.07,height,x1+.06,y1+.07,height+.13,"kawara_dark")
+
 def make_building(slot):
     m=Mesh()
     if slot==0:  # Open boat shed, visible ribs and dock stones.
@@ -156,6 +187,13 @@ def make_building(slot):
             m.beam((2.2,y,.3),(4.6,y,.3),.07)
             m.beam((4.6,y,.3),(5.75,y,1.2),.07)
         gable(m,w,d,h,1.4)
+        # Raised ridge monitor turns the open shed into a factory hall.
+        m.box(2.35,.65,h+1.0,4.45,d-.65,h+1.7,"yakisugi")
+        for y in (1.05,2.55): side_window(m,4.462,y,h+1.12,.72,.4)
+        for left,right in ((2.18,3.4),(4.62,3.4)):
+            m.quad([(left,.48,h+1.7),(left,d-.48,h+1.7),
+                    (right,d-.48,h+2.08),(right,.48,h+2.08)],"kawara",True)
+        shed(m,w,w+1.25,1.5,4.0,2.1)
     elif slot==1:  # Thick white kura.
         w,d,h=6.,4.8,3.6;body(m,w,d,h,1.1)
         m.box(0,-.12,0,w,d+.08,.2,"stone")
@@ -163,21 +201,26 @@ def make_building(slot):
         m.box(2.34,-.07,.18,3.66,.01,2.25,"kawara_dark")
         for x in (.35,5.5):m.beam((x,-.1,.2),(x,-.1,h),.12,"kawara_dark")
         shoji(m,w,d,1.78)
+        drum(m,w+.3,3.3,.90,4.0)
     elif slot==2:  # Two-story inn with projecting balcony.
         w,d,h=6.,4.8,4.;body(m,w,d,h,1.55,"koshi")
         m.box(-.25,-.43,2.05,w+.25,.15,2.2,"cedar")
         for x in np.arange(.2,w,.55):m.beam((x,-.42,2.2),(x,-.42,2.83),.045)
         m.beam((0,-.42,2.83),(w,-.42,2.83),.06)
-        shoji(m,w,d,.65,2);door(m,w)
+        shoji(m,w,d,.65,2)
+        door(m,w-1.55)
+        shed(m,w,w+1.25,.5,3.0,2.2,"shikkui")
         hip(m,w,d,h,1.55)
     elif slot==3:  # Low shop with a long indigo cloth strip.
         w,d,h=6.,4.8,2.9;body(m,w,d,h,.65,"koshi")
-        shoji(m,w,d,.85);door(m,w)
+        shoji(m,w,d,.85);door(m,w-1.25)
         gable(m,w,d,h,1.38)
-        m.quad([(.18,-.55,1.75),(w-.18,-.55,1.75),(w-.18,-.55,2.2),(.18,-.55,2.2)],"indigo")
+        m.quad([(.5,-.55,1.75),(w-.38,-.55,1.75),(w-.38,-.55,2.2),(.5,-.55,2.2)],"indigo")
         for x in np.arange(.55,w-.2,.72):m.beam((x,-.57,1.75),(x,-.57,2.2),.012,"ink")
         for x in (.25,5.2):crate(m,x,-.7)
         barrel(m,4.85,-.45)
+        courtyard_wall(m,w,w+1.2,1.2,3.9)
+        barrel(m,w+.58,2.1);barrel(m,w+.58,2.65)
     elif slot==4:  # Raised lord's hall.
         w,d,h=6.,4.8,3.7
         m.box(-.2,-.2,-.24,w+.2,d+.2,.18,"stone")
@@ -186,31 +229,47 @@ def make_building(slot):
         shoji(m,w,d,1.05);door(m,w,.18,1.35,1.95)
         gable(m,w,d,h,1.75,.35)
         m.beam((w/2,-.35,h+1.75),(w/2,d+.35,h+1.75),.16,"kawara_dark")
+        shed(m,w,w+1.35,.8,3.8,2.3,"shikkui")
+        courtyard_wall(m,-.9,0,1.15,3.75)
     elif slot==5:  # Dark izakaya with lit lanterns.
         w,d,h=5.8,4.6,3.2;body(m,w,d,h,1.4)
         shoji(m,w,d,1.55);door(m,w)
         hip(m,w,d,h,1.48,.5)
-        for x in (1.6,4.2):
+        for x in (1.25,4.65):
             m.beam((x,-.55,2.5),(x,-.55,2.12),.025,"ink")
             m.box(x-.18,-.7,1.7,x+.18,-.42,2.12,"lantern")
         barrel(m,.4,-.46);barrel(m,5.3,-.46)
+        shed(m,w,w+1.15,1.8,4.0,2.05)
     elif slot==6:  # Compact harbor office.
         w,d,h=5.6,4.6,3.1;body(m,w,d,h,1.05)
         shoji(m,w,d,1.38);door(m,w)
         gable(m,w,d,h,1.68)
         for x,y in ((.2,-.45),(4.95,-.6)):crate(m,x,y)
         barrel(m,4.55,-.5)
+        drum(m,w+.18,3.75,.78,3.8)
+        crate(m,w+.55,1.15);crate(m,w+.82,1.55,.3)
     elif slot==7:  # Slatted machiya merchant house.
         w,d,h=5.6,4.6,3.1;body(m,w,d,h,.5,"koshi")
         for x in np.arange(.24,w,.29):m.beam((x,-.075,.55),(x,-.075,2.35),.027)
         shoji(m,w,d,1.18);door(m,w)
         gable(m,w,d,h,1.45)
+        shed(m,w,w+1.2,1.0,3.6,2.05,"shikkui")
+        courtyard_wall(m,-.85,0,1.25,3.65)
     elif slot==8:  # Two-tier townhouse and connected lower eave skirt.
         w,d,h=5.6,4.6,3.3;body(m,w,d,h,1.4)
         shoji(m,w,d,.62,2);door(m,w)
         m.quad([(-.28,-.38,1.62),(w+.28,-.38,1.62),(w+.28,.18,1.98),(-.28,.18,1.98)],"kawara",True)
         m.beam((-.28,-.38,1.62),(w+.28,-.38,1.62),.055,"kawara_dark")
         gable(m,w,d,h,1.55)
+        m.box(w-.05,2.0,0,w+1.3,4.2,3.05,"yakisugi")
+        side_window(m,w+1.312,2.65,1.0,.7,.78)
+        side_window(m,w+1.312,2.65,2.12,.7,.62)
+        # Steep cap reaches 3.8; its eaves stay below the main 3.3 eaves.
+        m.polygon([(w-.12,1.9,3.05),(w+1.42,1.9,3.05),
+                   (w+.65,1.9,3.8)],"shikkui",True,[(0,1),(1,1),(.5,0)])
+        for xa,xb in ((w-.18,w+.65),(w+1.48,w+.65)):
+            m.quad([(xa,1.88,3.05),(xa,4.32,3.05),
+                    (xb,4.32,3.8),(xb,1.88,3.8)],"kawara",True)
     else:raise ValueError(slot)
     return m.faces
 
