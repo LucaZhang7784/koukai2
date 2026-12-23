@@ -185,22 +185,51 @@ def windows(m,w,d,h,rows=2,front=3,side=3):
             mash_window(m,x,0,z,.48,.73)
         for i in range(side):mash_window(m,w,(i+.5)*d/side-.24,z,.48,.73,'side')
 
+def low_wall(m,x0,y0,x1,y1,z,merlons=False):
+    m.box(x0,y0,0,x1,y1,z,'sandstone')
+    if merlons:
+        length=max(x1-x0,y1-y0)
+        for i in range(max(1,int(length/.55))):
+            t=i/max(1,int(length/.55))
+            if x1-x0>y1-y0:
+                x=x0+(x1-x0)*t
+                m.box(x,y0,z,min(x+.24,x1),y1,z+.2,'sandstone')
+            else:
+                y=y0+(y1-y0)*t
+                m.box(x0,y,z,x1,min(y+.24,y1),z+.2,'sandstone')
+
+def terrace_railing(m,x0,y0,x1,y1,z):
+    for x in (x0,x1):
+        for y in (y0,y1):
+            m.beam((x,y,z),(x,y,z+.55),.07,'cedar')
+    for y in (y0,y1):
+        m.beam((x0,y,z+.55),(x1,y,z+.55),.065,'cedar')
+    m.beam((x1,y0,z+.55),(x1,y1,z+.55),.065,'cedar')
+
 def make_building(slot):
     m=Mesh()
     if slot==0:
         w,d,h=8.4,5.2,3.7
-        m.box(0,0,0,w,d,h,'sandstone',top='sand_terrace')
-        flat_parapet_roof(m,0,0,w,d,h)
-        dome_me(m,w/2,d/2,h,1.15,1.05,1.28,.48)
-        for x in (.55,w-.55):minaret(m,x,.56,h-.45,.24,2.48)
+        m.box(0,0,0,1.7,d,h+.55,'sandstone',top='sand_terrace')
+        m.box(1.7,.45,0,w-1.5,d,h,'sandstone',top='sand_terrace')
+        m.box(w-1.5,0,0,w,d,h-.30,'sandstone',top='sand_terrace')
+        flat_parapet_roof(m,0,0,1.7,d,h+.55)
+        flat_parapet_roof(m,1.7,.45,w-1.5,d,h)
+        flat_parapet_roof(m,w-1.5,0,w,d,h-.30)
+        dome_me(m,w/2,d/2,h-.08,1.15,1.05,1.28,.48)
+        minaret(m,.65,.7,h+.40,.24,2.48)
+        minaret(m,w-.65,.7,h-.45,.22,1.85)
         windows(m,w,d,h,2,7,4);horseshoe_door(m,w/2-.58,0,0,1.16,2.0)
     elif slot==1:
         w,d,h=5.6,4.8,3.6
         m.box(0,0,0,w,d,h,'sandstone',top='sand_terrace')
         flat_parapet_roof(m,0,0,w,d,h)
-        dome_me(m,w/2,d/2,h,1.15,1.05,1.27,.42)
-        for x in (1.0,w-1.0):dome_me(m,x,3.8,h,.43,.42,.48,.20)
-        minaret(m,w-.36,d-.37,h-.5,.25,2.65)
+        dome_me(m,w/2,d/2,h-.08,1.15,1.05,1.27,.42)
+        for x in (1.0,w-1.0):dome_me(m,x,3.8,h-.08,.43,.42,.48,.20)
+        minaret(m,.65,.65,h-.15,.25,2.65)
+        m.box(w,1.2,0,w+1.25,4.0,2.25,'sandstone',top='sand_terrace')
+        flat_parapet_roof(m,w,1.2,w+1.25,4.0,2.25,False)
+        dome_me(m,w+.62,2.7,2.17,.42,.42,.48,.18)
         windows(m,w,d,h,1,4,3);horseshoe_door(m,w/2-.55,0,0,1.1,1.95)
     elif slot==2:
         w,d,h=6.8,4.6,2.7
@@ -213,27 +242,41 @@ def make_building(slot):
             m.beam((.55,y,1.12),(1.5,y,.34),.09,'cedar')
             m.beam((1.5,y,.34),(4.3,y,.34),.09,'cedar')
             m.beam((4.3,y,.34),(5.35,y,1.12),.09,'cedar')
-        m.box(w-.05,2.35,0,w+1.5,d,2.3,'sandstone',top='sand_terrace')
-        flat_parapet_roof(m,w-.05,2.35,w+1.5,d,2.3,False)
-        dome_me(m,w+.72,3.45,2.3,.42,.42,.46,.16)
-        mash_window(m,w+1.5,3.1,.85,.45,.72,'side')
+        m.box(w-.05,2.35,0,w+1.35,d,2.3,'sandstone',top='sand_terrace')
+        flat_parapet_roof(m,w-.05,2.35,w+1.35,d,2.3,False)
+        dome_me(m,w+.65,3.45,2.22,.42,.42,.46,.16)
+        mash_window(m,w+1.35,3.1,.85,.45,.72,'side')
+        low_wall(m,w,1.0,w+1.35,1.15,1.1,True)
+        low_wall(m,w+1.2,1.0,w+1.35,2.35,1.1,True)
+        for y in (.5,1.0,1.5,2.0):
+            m.beam((-.35,y,.24),(-.35,y+1.25,.24),.13,'cedar')
     elif slot==3:
         w,d,h=6.,4.8,4.
         m.box(0,0,0,w,d,h,'sandstone',top='sand_terrace');flat_parapet_roof(m,0,0,w,d,h)
-        dome_me(m,.72,3.92,h,.46,.46,.55,.22)
+        dome_me(m,.72,3.92,h-.08,.46,.46,.55,.22)
         m.box(2.4,1.8,h,3.6,3.,h+.55,'sandstone')
+        m.box(w-.1,.5,0,w+1.3,3.1,2.35,'sandstone',top='sand_terrace')
+        flat_parapet_roof(m,w-.1,.5,w+1.3,3.1,2.35,True)
+        horseshoe_door(m,w+.12,.5,0,.9,1.7)
         windows(m,w,d,h,2,5,3);horseshoe_door(m,2.5,0,0,1.,1.75)
     elif slot==4:
         w,d,h=6.2,4.8,3.9
         m.box(0,0,0,w,d,h,'plaster',top='sand_terrace');flat_parapet_roof(m,0,0,w,d,h,False)
-        badgir_tower(m,4.75,3.5,h,1.15,1.05,2.05)
+        badgir_tower(m,1.15,3.95,h-.12,1.15,1.05,2.05)
+        m.box(w,1.6,0,w+1.2,4.4,2.2,'plaster',top='sand_terrace')
+        flat_parapet_roof(m,w,1.6,w+1.2,4.4,2.2,False)
+        terrace_railing(m,w+.12,1.75,w+1.08,4.22,2.52)
         m.box(.55,-.18,2.02,2.1,.02,2.13,'cedar')
         windows(m,w,d,h,2,5,3);horseshoe_door(m,2.55,0,0,1.1,1.78)
         barrel(m,.48,-.5);crate(m,5.45,-.5)
     elif slot==5:
         w,d,h=6.,4.8,2.9
         m.box(0,0,0,w,d,h,'sandstone',top='sand_terrace');flat_parapet_roof(m,0,0,w,d,h,False)
-        for x in (1.05,3.,4.95):dome_me(m,x,2.5,h,.45,.45,.56,.18)
+        for x,y,r in ((1.15,3.45,.59),(3.05,2.25,.39),(4.8,3.0,.43)):
+            dome_me(m,x,y,h-.08,r,r,.56,.18)
+        low_wall(m,w,3.5,w+1.2,3.65,1.25)
+        low_wall(m,w+1.05,3.5,w+1.2,d,1.25)
+        crate(m,w+.3,3.8,.35)
         striped_awning(m,.2,5.8,0,2.24,.76)
         for i in range(6):
             y=i*d/6
@@ -244,7 +287,9 @@ def make_building(slot):
     elif slot==6:
         w,d,h=5.8,4.8,3.6
         m.box(0,0,0,w,d,h,'sandstone',top='sand_terrace');flat_parapet_roof(m,0,0,w,d,h)
-        dome_me(m,w/2,d/2,h,.95,.9,1.03,.4)
+        dome_me(m,1.9,d/2,h-.08,.95,.9,1.03,.4)
+        m.box(w,.8,0,w+1.2,3.4,2.2,'sandstone',top='sand_terrace')
+        flat_parapet_roof(m,w,.8,w+1.2,3.4,2.2,False)
         windows(m,w,d,h,2,5,3);horseshoe_door(m,2.42,0,0,.96,1.7)
     elif slot==7:
         w,d,h=6.,4.8,3.2
@@ -253,7 +298,12 @@ def make_building(slot):
             m.beam((x,-.6,h),(x,-.6,h+.95),.11,'cedar')
             m.beam((x,-.6,h+1.0),(x,2.3,h+1.0),.09,'cedar')
         for y in (-.6,.15,.9,1.65,2.3):m.beam((.5,y,h+1.0),(3.4,y,h+1.0),.07,'cedar')
-        m.box(w,2.6,0,w+1.0,d,2.2,'sandstone',top='sand_terrace')
+        m.box(w-.25,2.6,0,w+1.25,d,2.2,'sandstone',top='sand_terrace')
+        flat_parapet_roof(m,w-.25,2.6,w+1.25,d,2.2,False)
+        low_wall(m,w,.4,w+1.25,.55,1.35)
+        low_wall(m,w+1.1,.4,w+1.25,3.6,1.35)
+        crate(m,w+.35,1.0,.36)
+        barrel(m,w+.6,2.0)
         windows(m,w,d,h,1,4,3);horseshoe_door(m,2.54,0,0,.92,1.6)
         for x in (.4,5.45):barrel(m,x,-.5)
     elif slot==8:
@@ -261,11 +311,13 @@ def make_building(slot):
         m.box(0,0,0,w,d,h,'sandstone',top='sand_terrace');flat_parapet_roof(m,0,0,w,d,h)
         for i in range(8):
             a=2*math.pi*i/8;b=2*math.pi*(i+1)/8
-            m.quad([(w-.52+.52*math.cos(a),3.9+.52*math.sin(a),h-.25),
-                    (w-.52+.52*math.cos(b),3.9+.52*math.sin(b),h-.25),
-                    (w-.52+.52*math.cos(b),3.9+.52*math.sin(b),h+.87),
-                    (w-.52+.52*math.cos(a),3.9+.52*math.sin(a),h+.87)],'sandstone',True)
-        dome_me(m,w-.52,3.9,h+.87,.55,.55,.52,.12)
+            m.quad([(.65+.52*math.cos(a),.65+.52*math.sin(a),h-.25),
+                    (.65+.52*math.cos(b),.65+.52*math.sin(b),h-.25),
+                    (.65+.52*math.cos(b),.65+.52*math.sin(b),h+.87),
+                    (.65+.52*math.cos(a),.65+.52*math.sin(a),h+.87)],'sandstone',True)
+        dome_me(m,.65,.65,h+.79,.55,.55,.52,.12)
+        m.box(w,.4,0,w+1.2,2.8,2.15,'sandstone',top='sand_terrace')
+        flat_parapet_roof(m,w,.4,w+1.2,2.8,2.15,False)
         for x in (.65,3.0):horseshoe_door(m,x,0,0,1.45,2.05)
         windows(m,w,d,h,1,2,3)
         for x,y in ((.15,-.5),(4.95,-.5),(4.35,-.85)):crate(m,x,y)
@@ -273,7 +325,9 @@ def make_building(slot):
     elif slot==9:
         w,d,h=5.6,4.6,3.5
         m.box(0,0,0,w,d,h,'plaster',top='sand_terrace');flat_parapet_roof(m,0,0,w,d,h)
-        dome_me(m,3.9,3.2,h,.58,.55,.65,.22)
+        dome_me(m,3.9,3.2,h-.08,.58,.55,.65,.22)
+        m.box(w,.8,0,w+1.3,3.8,2.15,'plaster',top='sand_terrace')
+        flat_parapet_roof(m,w,.8,w+1.3,3.8,2.15,False)
         windows(m,w,d,h,2,4,3);horseshoe_door(m,2.35,0,0,.9,1.6)
     elif slot==10:
         w,d,h=5.6,4.6,3.8
@@ -281,6 +335,9 @@ def make_building(slot):
         m.box(0,0,0,w,1.85,2.45,'sandstone',top='sand_terrace')
         flat_parapet_roof(m,0,0,w,1.85,2.45,False)
         flat_parapet_roof(m,0,1.85,w,d,h)
+        m.box(w*.2,2.75,h,w*.45,3.95,h+.72,'sandstone',top='sand_terrace')
+        flat_parapet_roof(m,w*.2,2.75,w*.45,3.95,h+.72,False)
+        low_wall(m,-.95,-.05,0,.10,1.15)
         windows(m,w,d,h,1,4,3)
         for x in (.75,2.2,3.75):mash_window(m,x,1.85,2.8,.48,.7)
         horseshoe_door(m,2.35,0,0,.9,1.6)
@@ -288,10 +345,12 @@ def make_building(slot):
         w,d,h=5.6,4.6,3.3
         m.box(0,0,0,w,d,h,'sandstone',top='sand_terrace');flat_parapet_roof(m,0,0,w,d,h,False)
         striped_awning(m,.35,4.4,0,2.45,.8)
-        for x in (3.7,5.2):
+        m.box(w,1.6,0,w+1.15,4.0,2.05,'sandstone',top='sand_terrace')
+        flat_parapet_roof(m,w,1.6,w+1.15,4.0,2.05,False)
+        for x in (.55,2.05):
             m.beam((x,.2,h),(x,.2,h+.8),.08,'cedar')
             m.beam((x,2.1,h),(x,2.1,h+.8),.08,'cedar')
-        for y in (.2,.8,1.4,2.1):m.beam((3.7,y,h+.8),(5.2,y,h+.8),.07,'cedar')
+        for y in (.2,.8,1.4,2.1):m.beam((.55,y,h+.8),(2.05,y,h+.8),.07,'cedar')
         windows(m,w,d,h,1,4,3);horseshoe_door(m,2.35,0,0,.9,1.6)
         barrel(m,5.3,-.55)
     else:raise ValueError(slot)
