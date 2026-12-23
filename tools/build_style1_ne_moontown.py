@@ -115,7 +115,7 @@ def crow_stepped_gable(m, x0, x1, y, z_base, rise, steps, tex="brick", cap_tex="
         level=min(i+1,2*steps-i)
         top=z_base+rise*level/steps+.28
         m.box(xa,y-.14,z_base,xb,y,top,tex)
-        m.box(xa-.02,y-.16,top,xb+.02,y+.02,top+.09,cap_tex)
+        m.box(xa-.02,y-.14,top,xb+.02,y,top+.09,cap_tex)
 
 
 def octagonal_spire(m, cx, cy, z_base, r, shaft_h, spire_h):
@@ -173,11 +173,11 @@ def barrel(m,x,y,z=0):
 def crate(m,x,y,z=0,s=.35):m.box(x,y,z,x+s,y+s,z+s,"oak_solid")
 
 
-def house(m,w,d,h,wall="brick",rise=1.65,roof=True,e_front=None):
+def house(m,w,d,h,wall="brick",rise=1.65,roof=True,e_front=None,e=.22):
     m.box(0,0,0,w,d,h,wall)
     if roof:
         gable_fill(m,0,w,0,h,rise,wall)
-        steep_gable_roof(m,0,0,w,d,h,rise,e_front=e_front)
+        steep_gable_roof(m,0,0,w,d,h,rise,e=e,e_front=e_front)
 
 
 def front_windows(m,w,h,rows=2,count=3):
@@ -196,126 +196,192 @@ def side_windows(m,w,d,h,rows=2):
             leaded_window(m,w,fraction*d-.2,z,.4,.67,"side")
 
 
+def side_shed(m, x0, x1, y0, y1, z_outer, z_inner, wall="brick"):
+    """A compact right wing: its roof ends at the shared wall, e_inner = 0."""
+    m.box(x0, y0, 0, x1, y1, z_outer, wall)
+    m.quad([(x0,y0,z_inner),(x1,y0,z_outer),
+            (x1,y1,z_outer),(x0,y1,z_inner)], "slate", True)
+
+
+def porch_roof(m, x0, x1, y0, y1, eave, rise):
+    """Perpendicular gable, with its rear edge exactly on the front wall."""
+    mid=(y0+y1)/2
+    for ya,yb in ((y0,mid),(y1,mid)):
+        m.quad([(x0,ya,eave),(x1,ya,eave),
+                (x1,yb,eave+rise),(x0,yb,eave+rise)],"slate",True)
+
+
 def make_building(slot):
     m=Mesh()
-    if slot==0:  # Guildhall: three flush front crowns and two corner towers.
+    if slot==0:  # Three staggered guildhall crowns.
         w,d,h=8.4,5.2,3.8
-        house(m,w,d,h,roof=False)
-        for i in range(3):
-            x0=i*w/3;x1=(i+1)*w/3
-            steep_gable_roof(m,x0,0,x1,d,h,1.45,e_front=0.0)
-            crow_stepped_gable(m,x0,x1,0,h,1.58,5)
-        for x in (.38,w-.38):octagonal_spire(m,x,.45,2.8,.32,2.05,1.6)
-        for z in (1.45,2.88):stone_course(m,w,d,z)
-        front_windows(m,w,h,2,7);side_windows(m,w,d,h);oak_door(m,w/2-.52,0,0,1.04,1.55)
-    elif slot==1:  # Church and square bell tower.
-        w,d,h=5.4,4.8,3.6;house(m,w,d,h,"brick",2.25)
-        tower_top=h+2.25+1.05
-        m.box(1.89,-.36,h-.5,3.51,1.35,tower_top,"brick")
-        octagonal_spire(m,2.7,.49,tower_top,.73,0,2.15)
-        m.beam((2.7,.49,tower_top+2.15),(2.7,.49,tower_top+2.54),.05,"brass")
-        m.beam((2.48,.49,tower_top+2.36),(2.92,.49,tower_top+2.36),.05,"brass")
-        oak_door(m,2.26,-.36,0,.88,1.55)
-        for fraction in (.06,.35,.65,.94):
-            y=fraction*d
-            m.box(w-.1,y-.12,0,w+.27,y+.15,2.95,"stone_trim")
-        for fraction in (.20,.50,.80):
-            leaded_window(m,w,fraction*d-.2,1.22,.4,1.32,"side")
-    elif slot==2:  # Open timber boat shed with a visible caravel rib cage.
+        for x0,x1,y0,hh in ((0,2.8,-.35,h+.55),(2.8,5.6,0,h),(5.6,w,0,h-.35)):
+            m.box(x0,y0,0,x1,d,hh,"brick")
+            steep_gable_roof(m,x0,y0,x1,d,hh,1.45,e=0,e_front=0)
+            crow_stepped_gable(m,x0,x1,y0,hh,1.58,5)
+            for z in (.8,2.3):
+                leaded_window(m,x0+.75,y0,z,.48,.7)
+        octagonal_spire(m,.45,d-.48,h+.55,.3,2.25,1.8)
+        side_windows(m,w,d,h-.35)
+        oak_door(m,3.2,0,0,1.0,1.55)
+    elif slot==1:  # Left-front bell tower and low sacristy.
+        w,d,h=5.4,4.8,3.6
+        house(m,w,d,h,"brick",2.25,e=0)
+        tower_top=h+2.2
+        m.box(0,-.35,0,1.75,1.45,tower_top,"brick")
+        octagonal_spire(m,.875,.55,tower_top,.62,0,2.1)
+        oak_door(m,.42,-.35,0,.9,1.55)
+        for z in (2.0,4.3):leaded_window(m,.52,-.35,z,.62,.85)
+        side_shed(m,w,w+1.15,1.4,3.8,1.7,2.15)
+        leaded_window(m,w+1.15,2.25,.72,.55,.72,"side")
+        leaded_window(m,w,.5,1.3,.45,1.1,"side")
+        leaded_window(m,w,4.1,1.3,.45,1.1,"side")
+    elif slot==2:  # Boat shed with offset workshop lookout.
         w,d,h=7.,4.6,2.7
         for x in (.15,w-.15):
             for y in (0,d-.18):m.box(x-.16,y,0,x+.16,y+.2,h,"oak_solid")
         for y in (0,d-.18):m.beam((0,y,h),(w,y,h),.18)
-        steep_gable_roof(m,0,0,w,d,h,1.65)
-        for y in (.65,d-.65):
-            m.beam((.15,y,h-.08),(w-.15,y,h-.08),.12)
+        steep_gable_roof(m,0,0,w,d,h,1.65,e=0)
+        for y in (.65,d-.65):m.beam((.15,y,h-.08),(w-.15,y,h-.08),.12)
         for i in range(7):
             y=.45+i*.52
             m.beam((1.1,y,1.3),(2.2,y,.38),.075)
             m.beam((2.2,y,.38),(4.65,y,.38),.075)
             m.beam((4.65,y,.38),(5.8,y,1.3),.075)
         m.beam((.8,.35,1.4),(6.1,.35,1.4),.12)
-        m.box(w-.25,2.65,0,w+2.0,d,2.15,"brick")
-        steep_gable_roof(m,w-.25,2.65,w+2.,d,2.15,1.1)
-        hoist_beam(m,w+1.7,d-.1,2.15)
-    elif slot==3:  # Two parallel merchant-house crowns.
-        w,d,h=6.,4.8,4.2;house(m,w,d,h,roof=False)
-        for x0,x1 in ((0,3),(3,6)):
-            steep_gable_roof(m,x0,0,x1,d,h,1.7,e_front=0.0)
-            crow_stepped_gable(m,x0,x1,0,h,1.82,5)
-        for z in (1.85,3.48):stone_course(m,w,d,z)
-        front_windows(m,w,h,2,5);side_windows(m,w,d,h);oak_door(m,2.54,0,0,.92,1.64)
-    elif slot==4:  # Jettied Tudor coaching inn.
+        m.box(w,2.65,0,w+1.6,d,2.15,"brick")
+        steep_gable_roof(m,w,2.65,w+1.6,d,2.15,.9,e=0)
+        m.box(w+.15,3.1,2.15,w+.95,4.15,3.0,"brick")
+        steep_gable_roof(m,w+.15,3.1,w+.95,4.15,3.0,.55,e=0)
+        leaded_window(m,w+.95,3.4,2.35,.35,.5,"side")
+        leaded_window(m,w+1.6,3.25,.7,.4,.7,"side")
+        hoist_beam(m,w+1.2,d-.1,2.45)
+        for y in (.25,.85,1.45):m.beam((-.5,y,.55),(0,y,.55),.06)
+        for y in (.3,1.4):m.box(-.47,y,0,-.39,y+.1,.83,"oak_solid")
+        for z in (.1,.24,.38):m.box(-.45,2.1,z,0,2.28,z+.09,"oak_solid")
+    elif slot==3:  # Unequal Dutch merchant fronts.
+        w,d,h=6.,4.8,4.2
+        for x0,x1,hh in ((0,2.7,h+.5),(2.7,w,h-.25)):
+            m.box(x0,0,0,x1,d,hh,"brick")
+            steep_gable_roof(m,x0,0,x1,d,hh,1.7,e=0,e_front=0)
+            crow_stepped_gable(m,x0,x1,0,hh,1.82,5)
+        for x,z in ((.55,.8),(.55,2.55),(3.15,2.4),(4.85,2.4)):
+            leaded_window(m,x,0,z,.45,.73)
+        side_windows(m,w,d,h-.25)
+        oak_door(m,4.0,0,0,.94,1.65)
+        m.beam((3.98,-.08,1.62),(4.94,-.08,1.62),.1,"stone_trim")
+    elif slot==4:  # Jettied inn with left stair bay.
         w,d,h=6.4,4.8,3.9
         m.box(0,0,0,w,d,1.72,"brick")
         m.box(-.25,-.22,1.72,w+.25,d+.12,h,"timber")
         steep_gable_roof(m,-.25,-.22,w+.25,d+.12,h,1.8)
         gable_fill(m,-.25,w+.25,-.22,h,1.8,"timber")
-        steep_gable_roof(m,2.43,-.7,3.97,.65,h+.45,.9)
-        gable_fill(m,2.43,3.97,-.7,h+.45,.9,"timber")
+        steep_gable_roof(m,3.55,-.7,5.05,.65,h+.45,.9)
+        gable_fill(m,3.55,5.05,-.7,h+.45,.9,"timber")
+        m.box(-.1,-.75,0,1.5,0,1.75,"brick")
+        m.quad([(-.1,-.75,1.75),(1.5,-.75,1.75),
+                (1.5,0,2.2),(-.1,0,2.2)],"slate",True)
+        leaded_window(m,.22,-.75,.55,.48,.65)
         brick_chimney(m,w-.4,d-.6,h,1.2)
-        oak_door(m,2.7,0,0,.95,1.55);front_windows(m,w,h,2,5)
+        oak_door(m,2.7,0,0,.95,1.55)
+        front_windows(m,w,h,2,5)
+        side_windows(m,w,d,h)
         barrel(m,.4,-.48);crate(m,5.6,-.35)
-    elif slot==5:  # Low market shop with striped awning geometry.
-        w,d,h=5.8,4.8,2.9;house(m,w,d,h,"brick",1.48)
+    elif slot==5:  # Market shop with right storage shed.
+        w,d,h=5.8,4.8,2.9
+        house(m,w,d,h,"brick",1.48,e=0)
         for i in range(8):
             xa=i*w/8;xb=(i+1)*w/8
-            m.quad([(xa,-.76,1.55),(xb,-.76,1.55),(xb,0,2.2),(xa,0,2.2)],
+            m.quad([(xa,-.76,1.55),(xb,-.76,1.55),
+                    (xb,0,2.2),(xa,0,2.2)],
                    "slate" if i%2 else "plaster_plain")
-        for i in range(5):
-            ya=i*d/5;yb=(i+1)*d/5
-            m.quad([(w,ya,2.1),(w,yb,2.1),(w+.6,yb,1.55),(w+.6,ya,1.55)],
-                   "slate" if i%2 else "plaster_plain")
-        m.box(2.6,2.05,h+1.22,3.2,2.65,h+1.8,"brick")
+        side_shed(m,w,w+1.1,2.0,4.5,1.65,2.05)
+        leaded_window(m,w+1.1,2.9,.62,.45,.65,"side")
+        brick_chimney(m,.8,3.95,h+.7,1.05)
         oak_door(m,2.46,0,0,.9,1.52)
-        for x in (.35,5.1):crate(m,x,-.56)
-        barrel(m,4.7,-.4);side_windows(m,w,d,h,1)
-    elif slot==6:  # Symmetric counting house.
-        w,d,h=5.8,4.8,3.5;house(m,w,d,h,"brick",1.55)
-        crow_stepped_gable(m,2.05,3.75,-.23,h+.52,.82,4)
+        for x,y in ((5.85,-.48),(6.28,-.36),(6.1,-.55)):
+            crate(m,x,y)
+        barrel(m,4.7,-.4)
+        leaded_window(m,w,.65,.75,.45,.7,"side")
+    elif slot==6:  # Counting house with left dormer and walled yard.
+        w,d,h=5.8,4.8,3.5
+        house(m,w,d,h,"brick",1.55)
+        crow_stepped_gable(m,.8,2.6,0,h+.52,.82,4)
         oak_door(m,2.47,0,0,.86,1.55)
         m.beam((2.32,-.13,1.63),(3.48,-.13,1.63),.13,"stone_trim")
-        front_windows(m,w,h,2,5);side_windows(m,w,d,h);brick_chimney(m,5.05,3.3,h,1.06)
-    elif slot==7:  # Half-timber tavern and large side chimney.
-        w,d,h=6.,4.8,3.2;house(m,w,d,h,"timber",1.95)
+        front_windows(m,w,h,2,5)
+        side_windows(m,w,d,h)
+        m.box(w,.6,0,w+1.25,3.8,1.15,"brick")
+        m.box(w-.02,.58,1.15,w+1.27,3.82,1.27,"stone_trim")
+        barrel(m,w+.43,1.1);crate(m,w+.65,2.4)
+        brick_chimney(m,5.05,3.3,h,1.06)
+    elif slot==7:  # L-shaped half-timber tavern.
+        w,d,h=6.,4.8,3.2
+        house(m,w,d,h,"timber",1.95)
         for x in (.5,2.,4.,5.5):m.beam((x,-.06,0),(x,-.06,h),.065)
         for x in (.65,2.65,4.65):m.beam((x,-.07,.65),(x+1.1,-.07,2.6),.055)
+        m.box(w-1.8,-.85,0,w,0,2.25,"timber")
+        porch_roof(m,w-1.8,w,-.85,0,2.25,.6)
+        oak_door(m,w-1.35,-.85,0,.85,1.55)
+        leaded_window(m,w,-.6,.9,.32,.7,"side")
         brick_chimney(m,w+.12,2.9,1.25,3.65)
-        oak_door(m,2.57,0,0,.87,1.55);front_windows(m,w,h,2,4)
-        m.beam((4.7,-.08,2.45),(4.7,-.8,2.45),.07)
-        m.box(4.42,-.84,1.86,4.98,-.69,2.35,"oak_solid")
-        for x in (.4,5.5):barrel(m,x,-.43)
-    elif slot==8:  # Hanseatic hoist warehouse.
-        w,d,h=5.4,4.8,4.1;house(m,w,d,h,"brick",1.85,e_front=0.0)
+        front_windows(m,w,h,2,4)
+        side_windows(m,w,d,h)
+        m.beam((3.7,-.08,2.45),(3.7,-.8,2.45),.07)
+        m.box(3.42,-.84,1.86,3.98,-.69,2.35,"oak_solid")
+        barrel(m,.4,-.43)
+    elif slot==8:  # Hanseatic warehouse and right scale house.
+        w,d,h=5.4,4.8,4.1
+        house(m,w,d,h,"brick",1.85,e_front=0,e=0)
         crow_stepped_gable(m,0,w,0,h,2.0,7)
-        hoist_beam(m,w/2,0,h+1.6)
+        hoist_beam(m,1.9,0,h+1.6)
+        side_shed(m,w,w+1.25,.4,2.8,1.7,2.15)
+        leaded_window(m,w+1.25,1.1,.7,.45,.7,"side")
         for x in (.82,3.42):oak_door(m,x,0,0,1.15,1.88)
-        front_windows(m,w,h,2,4);side_windows(m,w,d,h)
+        front_windows(m,w,h,2,4)
+        leaded_window(m,w,3.55,1.0,.45,.7,"side")
         for x,y in ((.1,-.5),(4.85,-.48),(4.4,-.9)):crate(m,x,y)
         barrel(m,.6,-.7)
-    elif slot==9:  # Single Dutch canal crown.
-        w,d,h=5.6,4.6,3.8;house(m,w,d,h,"brick",1.75,e_front=0.0)
+    elif slot==9:  # Narrow canal house with lower stepped neighbour.
+        w,d,h=4.65,4.6,4.1
+        house(m,w,d,h,"brick",1.75,e_front=0,e=0)
         crow_stepped_gable(m,0,w,0,h,1.9,6)
-        brick_chimney(m,4.85,3.35,h,.95)
-        front_windows(m,w,h,2,4);side_windows(m,w,d,h);oak_door(m,2.37,0,0,.86,1.53)
-    elif slot==10:  # Twin-gabled brick townhouse.
-        w,d,h=5.6,4.6,3.7;house(m,w,d,h,roof=False)
-        for x0,x1 in ((0,2.8),(2.8,5.6)):
-            steep_gable_roof(m,x0,0,x1,d,h,1.55,e_front=0.0)
-            crow_stepped_gable(m,x0,x1,0,h,1.64,5)
-        for x in (0,w-.12):m.box(x,-.03,0,x+.12,.12,h,"stone_trim")
-        front_windows(m,w,h,2,4);side_windows(m,w,d,h);oak_door(m,2.36,0,0,.88,1.52)
-    else:  # 11: brick base and timber cottage above.
+        x0,x1=w,w+1.55
+        m.box(x0,.5,0,x1,4.1,2.65,"brick")
+        steep_gable_roof(m,x0,.5,x1,4.1,2.65,.9,e=0,e_front=0)
+        crow_stepped_gable(m,x0,x1,.5,2.65,1.0,4)
+        leaded_window(m,x1,1.55,.8,.4,.68,"side")
+        leaded_window(m,w,4.35,.85,.32,.68,"side")
+        brick_chimney(m,3.95,3.35,h,.95)
+        front_windows(m,w,h,2,3)
+        oak_door(m,1.88,0,0,.86,1.53)
+    elif slot==10:  # Staggered townhouse fronts.
+        w,d,h=5.6,4.6,3.7
+        for x0,x1,y0,hh in ((0,2.8,0,h+.45),(2.8,w,.35,h-.3)):
+            m.box(x0,y0,0,x1,d,hh,"brick")
+            steep_gable_roof(m,x0,y0,x1,d,hh,1.55,e=0,e_front=0)
+            crow_stepped_gable(m,x0,x1,y0,hh,1.64,5)
+            leaded_window(m,x0+.52,y0,.8,.42,.68)
+            leaded_window(m,x0+.52,y0,2.45,.42,.68)
+        side_windows(m,w,d,h-.3)
+        oak_door(m,3.64,.35,0,.88,1.52)
+        m.beam((3.6,.25,1.55),(4.57,.25,1.55),.1,"stone_trim")
+    else:  # 11: cottage with timber garden shed and low garden wall.
         w,d,h=5.6,4.6,3.4
         m.box(0,0,0,w,d,1.58,"brick")
         m.box(-.12,-.12,1.58,w+.12,d,h,"timber")
         gable_fill(m,-.12,w+.12,-.12,h,1.62,"timber")
-        steep_gable_roof(m,-.12,-.12,w+.12,d,h,1.62)
+        steep_gable_roof(m,-.12,-.12,w+.12,d,h,1.62,e=0)
+        side_shed(m,w+.12,w+1.32,1.6,4.0,1.55,2.0,"timber")
+        leaded_window(m,w+1.32,2.45,.6,.42,.65,"side")
+        m.box(-.95,-.05,0,0,.10,1.05,"brick")
+        m.box(-.97,-.07,1.05,.02,.12,1.17,"stone_trim")
         brick_chimney(m,4.9,3.35,h,.98)
-        front_windows(m,w,h,2,4);oak_door(m,2.35,0,0,.9,1.5)
+        front_windows(m,w,h,2,4)
+        oak_door(m,2.35,0,0,.9,1.5)
+        leaded_window(m,w+.12,4.15,.7,.34,.6,"side")
         barrel(m,.42,-.45)
     return m.faces
-
 
 def render_ne(faces, tex, final):
     """Depth-tested 2× orthographic rendering with world-space planar UVs."""
