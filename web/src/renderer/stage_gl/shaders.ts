@@ -268,7 +268,7 @@ vec3 shadeOceanSurface(
     float shoreLine = smoothstep(0.14, 0.22, isWater) * (1.0 - smoothstep(0.27, 0.37, isWater));
     surfFoam = shoreLine * (0.64 + 0.12 * wJitter);
     float shelfTint = smoothstep(0.04, 0.35, isWater) * (1.0 - smoothstep(0.35, 0.78, isWater));
-    vec3 shelfCol = mix(vec3(0.09, 0.43, 0.49), vec3(0.11, 0.51, 0.54), tropicMix);
+    vec3 shelfCol = mix(vec3(0.28, 0.45, 0.49), vec3(0.32, 0.50, 0.52), tropicMix);
     oceanAlbedo = mix(oceanAlbedo, shelfCol, shelfTint * 0.45);
   }
 
@@ -671,9 +671,9 @@ highp float hash21(highp vec2 p) {
 
 void evalProcHarborWater(highp vec2 tc, out vec3 alb, out vec3 nrm) {
   vec2 facet = planarFacet(tc * uTilePx, 56.0);
-  alb = mix(vec3(0.031, 0.188, 0.267), vec3(0.067, 0.310, 0.404), facet.x);
+  alb = mix(vec3(0.185, 0.310, 0.375), vec3(0.285, 0.430, 0.495), facet.x);
   alb += vec3(0.004, 0.010, 0.012) * facet.y;
-  if (uSnowFactor > 0.01) alb = mix(alb, vec3(0.12, 0.28, 0.36), uSnowFactor * 0.55);
+  if (uSnowFactor > 0.01) alb = mix(alb, vec3(0.26, 0.38, 0.44), uSnowFactor * 0.55);
   nrm = vec3(0.5, 0.5, 1.0);
 }
 
@@ -929,7 +929,7 @@ void main() {
       float shoreLine = smoothstep(0.14, 0.22, isWater) * (1.0 - smoothstep(0.27, 0.37, isWater));
       float surfFoam = shoreLine * (0.64 + 0.12 * wJitter);
       float shelfTint = smoothstep(0.04, 0.36, isWater) * (1.0 - smoothstep(0.38, 0.82, isWater));
-      oceanAlbedo = mix(oceanAlbedo, vec3(0.09, 0.43, 0.49), shelfTint * 0.58);
+      oceanAlbedo = mix(oceanAlbedo, vec3(0.28, 0.45, 0.49), shelfTint * 0.58);
       oceanAlbedo = mix(oceanAlbedo, vec3(0.80, 0.91, 0.91), max(surfFoam, facet.y * step(0.82, facet.x) * 0.055 * deepMask) * (1.0 - uNightMix * 0.45));
     }
 
