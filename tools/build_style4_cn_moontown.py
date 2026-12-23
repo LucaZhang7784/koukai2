@@ -35,9 +35,9 @@ def textures():
     bay_full = a[516:1012, 10:506].copy()
     door_full = a[516:1012, 516:1012].copy()
     result = dict(
-        jade_tile=jade_tile[12:430, 10:486].copy(),
+        jade_tile=jade_tile[10:425, 10:486].copy(),
         wall_full=wall_full,
-        plaster=wall_full[16:410, 16:480].copy(),
+        plaster=wall_full[16:400, 16:480].copy(),
         bay_full=bay_full,
         lattice_win=bay_full[185:395, 130:355].copy(),
         door_full=door_full,
@@ -47,8 +47,8 @@ def textures():
         key = "bay_shade" if name == "bay_full" else "plaster_shade"
         result[key] = np.clip(result[name].astype(np.float32) * SHADOW, 0, 255).astype(np.uint8)
     for name, color in (
-        ("vermilion", (164, 72, 58)), ("jade_light", (84, 134, 112)),
-        ("jade_dark", (58, 98, 82)), ("wood_dark", (108, 72, 52)),
+        ("vermilion", (164, 72, 58)), ("jade_light", (206, 162, 78)),
+        ("jade_dark", (168, 126, 56)), ("wood_dark", (108, 72, 52)),
         ("brass", (186, 146, 72)), ("stone_base", (212, 202, 182)),
         ("ink", (59, 46, 37)),
     ):
