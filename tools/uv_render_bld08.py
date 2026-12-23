@@ -11,7 +11,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "tools/tex_bld08_moontown_2x2.png"
@@ -21,9 +21,9 @@ NORMAL_ATLAS = ROOT / "web/assets/art/buildings/bld_style_0_nrm.png"
 BOX = (3144, 871, 3748, 1351)
 FINAL = (604, 480)
 SIZE = (1208, 960)
-W, D, H = 6.2, 5.4, 2.65
-EAVE, RIDGE = 2.60, 4.35
-E = .28
+W, D, H = 5.6, 4.9, 3.25
+EAVE, RIDGE = 3.20, 4.95
+E = .26
 CX, CY = W / 2, D / 2
 INK = (59, 50, 44)
 PAPER = (239, 227, 202)
@@ -48,6 +48,34 @@ def project(v: np.ndarray) -> np.ndarray:
                      (v[..., 0] - v[..., 1]) * P1 - v[..., 2]), axis=-1)
 
 
+def clean_gouache_tex(img_arr: np.ndarray, is_dark_wall: bool = False,
+                      is_roof: bool = False) -> np.ndarray:
+    # Preserve source ink pixels exactly through the smoothing and palette pass.
+    original = img_arr.astype(np.float32)
+    luminance = original @ np.array((.2126, .7152, .0722), np.float32)
+    ink = luminance < 85
+    clean = cv2.bilateralFilter(img_arr, d=7, sigmaColor=36, sigmaSpace=22)
+    clean = cv2.bilateralFilter(clean, d=7, sigmaColor=36, sigmaSpace=22)
+    color = clean.astype(np.float32)
+    if is_roof:
+        hsv = cv2.cvtColor(clean, cv2.COLOR_RGB2HSV).astype(np.float32)
+        hsv[..., 1] = np.clip(hsv[..., 1] * 1.08, 0, 255)
+        color = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB).astype(np.float32)
+        color = np.clip((color - 128) * 1.04 + 132, 0, 255)
+    elif is_dark_wall:
+        # Shift discolored plaster toward slate blue while retaining blue glass.
+        blue = (color[..., 2] > color[..., 0] * 1.04) & (color[..., 1] > color[..., 0])
+        plaster = (~blue & ~ink & (luminance < 210))[..., None]
+        color = np.where(plaster, color * .72 + np.array((125, 153, 173)) * .28, color)
+    else:
+        cream = np.array((247, 241, 227), np.float32)
+        lift = np.clip((luminance - 85) / 100, 0, 1)[..., None]
+        color = color * (1 - .16 * lift) + cream * (.16 * lift)
+        color = np.where((~ink)[..., None], np.maximum(color, clean.astype(np.float32) + 3), color)
+    color[ink] = original[ink] * .84
+    return np.clip(color, 0, 255).astype(np.uint8)
+
+
 def textures() -> dict[str, np.ndarray]:
     with Image.open(SOURCE) as im:
         if im.size != (1254, 1254):
@@ -59,6 +87,10 @@ def textures() -> dict[str, np.ndarray]:
     front = a[:half - 4, half + 4:].copy()
     side = a[half + 4:, :half - 4].copy()
     clock = a[half + 4:, half + 4:].copy()
+    roof = clean_gouache_tex(roof, is_roof=True)
+    front = clean_gouache_tex(front)
+    side = clean_gouache_tex(side, is_dark_wall=True)
+    clock = clean_gouache_tex(clock)
     # Plain plaster from above the side windows, away from quoins and edges.
     plaster = side[int(side.shape[0] * .10):int(side.shape[0] * .27),
                    int(side.shape[1] * .28):int(side.shape[1] * .72)].copy()
@@ -115,7 +147,7 @@ def mesh() -> list[Face]:
 
     a=(-E,-E,EAVE); b=(W+E,-E,EAVE)
     c=(W+E,D+E,EAVE); d=(-E,D+E,EAVE)
-    r0=(1.65,D/2,RIDGE); r1=(W-1.65,D/2,RIDGE)
+    r0=(1.45,D/2,RIDGE); r1=(W-1.45,D/2,RIDGE)
     # The flat source roof has horizontal courses: U follows the eave, V
     # follows the slope. Triangular hips collapse the far UV edge at the tip.
     quad([a,b,r1,r0], "roof", 1.9, .85, True)
@@ -127,12 +159,12 @@ def mesh() -> list[Face]:
 
     x0,x1=CX-.72,CX+.72
     y0,y1=CY-.72,CY+.72
-    quad([(x0,y0,3.55),(x1,y0,3.55),(x1,y0,4.26),(x0,y0,4.26)], "plaster")
-    quad([(x0,y0,4.26),(x1,y0,4.26),(x1,y0,5.12),(x0,y0,5.12)], "clock")
-    quad([(x0,y0,5.12),(x1,y0,5.12),(x1,y0,5.18),(x0,y0,5.18)], "plaster")
-    quad([(x1,y0,3.55),(x1,y1,3.55),(x1,y1,5.18),(x1,y0,5.18)], "plaster",
+    quad([(x0,y0,4.10),(x1,y0,4.10),(x1,y0,4.85),(x0,y0,4.85)], "plaster")
+    quad([(x0,y0,4.85),(x1,y0,4.85),(x1,y0,5.68),(x0,y0,5.68)], "clock")
+    quad([(x0,y0,5.68),(x1,y0,5.68),(x1,y0,5.75),(x0,y0,5.75)], "plaster")
+    quad([(x1,y0,4.10),(x1,y1,4.10),(x1,y1,5.75),(x1,y0,5.75)], "plaster",
          shade=(.90,.93,.98))
-    ce=.18; ze=5.14; peak=(CX,CY,5.82)
+    ce=.18; ze=5.72; peak=(CX,CY,6.45)
     ca=(x0-ce,y0-ce,ze); cb=(x1+ce,y0-ce,ze)
     cc=(x1+ce,y1+ce,ze); cd=(x0-ce,y1+ce,ze)
     for edge, shade in (((ca,cb), (1.,1.,1.)),
@@ -152,7 +184,7 @@ def mesh() -> list[Face]:
             def sphere_point(t, ang):
                 return (CX+radius*math.cos(t)*math.cos(ang),
                         CY+radius*math.cos(t)*math.sin(ang),
-                        5.82+radius+radius*math.sin(t))
+                        6.45+radius+radius*math.sin(t))
             quad([sphere_point(t0,a0),sphere_point(t0,a1),
                   sphere_point(t1,a1),sphere_point(t1,a0)], "brass")
 
@@ -255,13 +287,12 @@ def render(faces: list[Face], tex: dict[str,np.ndarray]):
         if f.effect:
             world_z=aa*f.xyz[0,2]+bb*f.xyz[1,2]+cc*f.xyz[2,2]
             if f.effect=="front":
-                top=np.clip((H-world_z)/(H*.14),0,1)
+                top=np.clip((H-world_z)/(H*.10),0,1)
                 bottom=np.clip(world_z/(H*.08),0,1)
-                multiplier=(.78+.22*top)*(.90+.10*bottom)
+                multiplier=(.90+.10*top)*(.95+.05*bottom)
             else:
-                top=np.clip((H-world_z)/(H*.15),0,1)
-                multiplier=(.76+.24*top)*(.94+.06*world_z/H)
-                sampled*=np.array((.97,.98,1.01),np.float32)
+                top=np.clip((H-world_z)/(H*.10),0,1)
+                multiplier=.88+.12*top
             sampled*=multiplier[...,None]
         rgb[y0:y1,x0:x1][valid]=np.clip(sampled,0,255).astype(np.uint8)[valid]
         n=np.cross(f.xyz[1]-f.xyz[0],f.xyz[2]-f.xyz[0])
@@ -280,6 +311,9 @@ def render(faces: list[Face], tex: dict[str,np.ndarray]):
     rgb[alpha==0]=0
     rgba=Image.fromarray(np.dstack((rgb,alpha)),"RGBA").resize(
         FINAL,Image.Resampling.LANCZOS)
+    sharp = rgba.convert("RGB").filter(ImageFilter.UnsharpMask(
+        radius=1.0, percent=85, threshold=2))
+    rgba = Image.merge("RGBA", (*sharp.split(), rgba.getchannel("A")))
     encoded=np.clip((normals*.5+.5)*255*.45+
                     np.array((128,128,255),np.float32)*.55,0,255).astype(np.uint8)
     encoded[alpha==0]=0
