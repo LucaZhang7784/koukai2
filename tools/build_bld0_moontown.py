@@ -114,21 +114,23 @@ def cupola(m,cx,cy,z,w=.85):
     hip_roof(m,cx-w/2,cy-w/2,cx+w/2,cy+w/2,z+.75,.42,.09)
 
 
-def window_3d(m,x,y,z,w=.38,h=.62,wall="front",arched=False):
+def window_3d(m,x,y,z,w=.62,h=.80,wall="front",arched=False):
     if wall=="front":
         yy=y-.018
         p=[(x-w/2,yy,z),(x+w/2,yy,z),(x+w/2,yy,z+h),(x-w/2,yy,z+h)]
         m.face(p,"window_single")
         for a,b in ((p[0],p[3]),(p[1],p[2]),(p[3],p[2])):
-            m.beam(a,b,.045,"stone")
-        m.beam((x,yy-.006,z),(x,yy-.006,z+h),.025,"stone")
+            m.beam(a,b,.075,"stone")
+        m.beam((x,yy-.006,z),(x,yy-.006,z+h),.035,"stone")
+        m.beam((x-w/2-.08,yy-.03,z-.045),(x+w/2+.08,yy-.03,z-.045),.085,"stone")
     else:
         xx=x+.018
         p=[(xx,y-w/2,z),(xx,y+w/2,z),(xx,y+w/2,z+h),(xx,y-w/2,z+h)]
         m.face(p,"window_single")
         for a,b in ((p[0],p[3]),(p[1],p[2]),(p[3],p[2])):
-            m.beam(a,b,.045,"stone")
-        m.beam((xx+.006,y,z),(xx+.006,y,z+h),.025,"stone")
+            m.beam(a,b,.075,"stone")
+        m.beam((xx+.006,y,z),(xx+.006,y,z+h),.035,"stone")
+        m.beam((xx+.03,y-w/2-.08,z-.045),(xx+.03,y+w/2+.08,z-.045),.085,"stone")
     if arched:
         # Faceted raised masonry arch stays in the wall plane.
         for i in range(6):
@@ -142,10 +144,16 @@ def window_3d(m,x,y,z,w=.38,h=.62,wall="front",arched=False):
             m.beam(a,b,.035,"stone")
 
 
-def door_arch_3d(m,x,y=0,z=0,w=.8,h=1.25,wall="front"):
+def door_arch_3d(m,x,y=0,z=.22,w=1.20,h=1.72,wall="front"):
     if wall=="front":
         m.face([(x-w/2,y-.035,z),(x+w/2,y-.035,z),
                 (x+w/2,y-.035,z+h),(x-w/2,y-.035,z+h)],"door_single")
+        for edge in (x-w/2,x+w/2):
+            m.beam((edge,y-.055,z),(edge,y-.055,z+h-.16),.095,"stone")
+        for i in range(7):
+            a=math.pi*i/7; b=math.pi*(i+1)/7
+            m.beam((x+w/2*math.cos(a),y-.055,z+h-.16+.16*math.sin(a)),
+                   (x+w/2*math.cos(b),y-.055,z+h-.16+.16*math.sin(b)),.09,"stone")
     else:
         m.face([(x+.035,y-w/2,z),(x+.035,y+w/2,z),
                 (x+.035,y+w/2,z+h),(x+.035,y-w/2,z+h)],"door_single")
@@ -155,7 +163,7 @@ def awning_3d(m,x0,x1,y,z,depth=.62):
     bands=8
     for i in range(bands):
         xa=x0+(x1-x0)*i/bands; xb=x0+(x1-x0)*(i+1)/bands
-        tex="cap_light" if i%2 else "plaster"
+        tex="roof" if i%2 else "ivory_plain"
         m.face([(xa,y,z),(xb,y,z),(xb,y-depth,z-.35),(xa,y-depth,z-.35)],tex)
     m.beam((x0,y-depth,z-.35),(x1,y-depth,z-.35),.04,"wood")
 
@@ -163,7 +171,7 @@ def awning_3d(m,x0,x1,y,z,depth=.62):
 def side_awning_3d(m,x,y0,y1,z,depth=.48):
     for i in range(8):
         ya=y0+(y1-y0)*i/8; yb=y0+(y1-y0)*(i+1)/8
-        tex="cap_light" if i%2 else "ivory_plain"
+        tex="roof" if i%2 else "ivory_plain"
         m.face([(x,ya,z),(x,yb,z),(x+depth,yb,z-.35),
                 (x+depth,ya,z-.35)],tex)
     m.beam((x+depth,y0,z-.35),(x+depth,y1,z-.35),.04,"wood")
@@ -235,29 +243,31 @@ def timber_frame_3d(m,x0,y0,x1,y1,z):
         for y in (y0,y1):
             box_uv(m,x-.10,y-.10,0,x+.10,y+.10,z,"wood","wood","wood")
     for y in (y0,y1):
-        m.beam((x0,y,z),(x1,y,z),.13,"wood")
-        m.beam((x0,y,z),(x0+(x1-x0)/2,y,z+1.0),.12,"wood")
-        m.beam((x1,y,z),(x0+(x1-x0)/2,y,z+1.0),.12,"wood")
+        m.beam((x0,y,z),(x1,y,z),.20,"wood")
+        m.beam((x0,y,z),(x0+(x1-x0)/2,y,z+1.0),.19,"wood")
+        m.beam((x1,y,z),(x0+(x1-x0)/2,y,z+1.0),.19,"wood")
     for x in (x0,x1):
-        m.beam((x,y0,z),(x,y1,z),.11,"wood")
+        m.beam((x,y0,z),(x,y1,z),.18,"wood")
 
 
 def ship_hull_frame_3d(m,cx,cy,z,length=3.15):
-    # Longitudinal keel, seven open curved ribs, and the two gunwale rails.
+    # Heavy open caravel hull: nine curved frames and two planking ribbons.
     y0=cy-length/2; y1=cy+length/2
-    m.beam((cx,y0,z),(cx,y1,z),.13,"cap_dark")
-    for y in np.linspace(y0+.15,y1-.15,7):
+    m.beam((cx,y0,z),(cx,y1,z),.22,"cap_dark")
+    for y in np.linspace(y0+.15,y1-.15,9):
         for side in (-1,1):
             p0=(cx,y,z)
             p1=(cx+side*.48,y,z+.27)
             p2=(cx+side*.82,y,z+.83)
-            m.beam(p0,p1,.085,"wood")
-            m.beam(p1,p2,.075,"wood")
+            m.beam(p0,p1,.16,"wood")
+            m.beam(p1,p2,.15,"wood")
     for side in (-1,1):
-        m.beam((cx+side*.82,y0+.15,z+.83),
-               (cx+side*.82,y1-.15,z+.83),.07,"wood")
-    for y in (y0+.45,y1-.45):
-        crate_3d(m,cx-.18,y,z-.23,.30)
+        for x,zz in ((.48,.27),(.68,.58),(.82,.83)):
+            m.beam((cx+side*x,y0+.15,z+zz),
+                   (cx+side*x,y1-.15,z+zz),.13,"wood")
+    for y in (y0+.35,cy,y1-.35):
+        box_uv(m,cx-.24,y-.20,z-.32,cx+.24,y+.20,z-.02,
+               "cap_dark","cap_dark","cap_dark")
 
 
 def standard(m,w,d,h,style,roof="hip"):
@@ -265,29 +275,41 @@ def standard(m,w,d,h,style,roof="hip"):
     stone_plinth(m,0,0,w,d)
     if roof=="hip": hip_roof(m,0,0,w,d,h)
     else: gable_roof(m,0,0,w,d,h,1.1)
-    door_arch_3d(m,w*.50,0,.22,.88,1.35)
+    door_x=w*.37 if style in ("residence_a","residence_c") else w*.50
+    door_w=1.30 if style=="church" else 1.17 if style.startswith("residence") else 1.20
+    door_h=1.80 if style=="church" else 1.68 if style.startswith("residence") else 1.72
+    door_arch_3d(m,door_x,0,.22,door_w,door_h)
     if style=="church":
-        side_windows(m,w,d,.78,1.32)
+        front_windows(m,w,.70,1.12,(.18,.82),.58)
+        window_3d(m,w/2,0,h+.12,.58,.64,arched=True)
+        side_windows(m,w,d,.72,1.18,(.22,.50,.78),.68)
     elif style in ("bank","inn","office","residence_a","residence_b","residence_c"):
         if style in ("bank","inn","office"):
-            front_windows(m,w,.56,.92,(.18,.82))
-            side_windows(m,w,d,.56,.92)
-        front_windows(m,w,2.50 if style=="inn" else 2.48,.82,
-                      (.25,.75) if style.startswith("residence") or style=="inn" else (.18,.50,.82))
-        side_windows(m,w,d,2.50 if style=="inn" else 2.48,.82,
-                     (.29,.71) if style.startswith("residence") else (.22,.5,.78))
+            front_windows(m,w,.48,.88,(.18,.82),.68)
+            side_windows(m,w,d,.48,.88,(.20,.50,.80),.68)
+        else:
+            front_windows(m,w,.48,.88,(.78,) if style!="residence_b" else (.17,.83),.68)
+            side_windows(m,w,d,.48,.88,(.30,.70),.68)
+        upper=2.55 if style=="inn" else 2.40 if style=="bank" else 2.35
+        front_windows(m,w,upper,.80,
+                      (.25,.75) if style.startswith("residence") else (.18,.50,.82),.60)
+        side_windows(m,w,d,upper,.80,
+                     (.30,.70) if style.startswith("residence") else (.20,.50,.80),.60)
     else:
-        front_windows(m,w,.62,.88,(.20,.80))
-        side_windows(m,w,d,.62,.88)
+        front_windows(m,w,.64,.92,(.19,.81),.72)
+        side_windows(m,w,d,.64,.92,(.20,.50,.80),.70)
+        if style=="tavern":
+            front_windows(m,w,2.40,.82,(.18,.50,.82),.62)
+            side_windows(m,w,d,2.40,.82,(.20,.50,.80),.62)
 
 
 def build(idx):
     m=Mesh()
     dims={
-        0:(8.6,5.2,2.95),1:(5.6,4.8,3.05),2:(6.9,4.6,3.1),
-        3:(5.6,4.8,4.05),4:(5.8,4.9,3.95),5:(5.8,4.9,3.10),
-        6:(5.6,4.8,3.30),7:(5.7,4.9,3.30),
-        9:(4.8,4.2,3.65),10:(4.8,4.2,3.75),11:(4.8,4.2,3.65)}
+        0:(8.6,5.2,3.35),1:(5.6,4.8,3.20),2:(6.9,4.6,3.1),
+        3:(5.6,4.8,4.15),4:(5.8,4.9,4.15),5:(5.8,4.9,3.35),
+        6:(5.6,4.8,3.85),7:(5.7,4.9,3.95),
+        9:(4.8,4.2,3.75),10:(4.8,4.2,3.85),11:(4.8,4.2,3.75)}
     w,d,h=dims[idx]
     if idx==0:
         box_uv(m,0,0,0,w,d,h)
@@ -296,16 +318,21 @@ def build(idx):
         hip_roof(m,w-2.25,0,w,d,h,.85)
         box_uv(m,2.25,.35,0,w-2.25,d-.35,h)
         hip_roof(m,2.25,.35,w-2.25,d-.35,h,.72)
-        door_arch_3d(m,w*.5,-.045,.22,1.15,1.70)
-        door_pediment(m,w*.5,-.04,1.55,2.19,.48)
+        door_arch_3d(m,w*.5,-.045,.22,1.4,1.95)
+        door_pediment(m,w*.5,-.04,1.62,2.20,.48)
+        for x in (3.18,5.42):
+            m.face([(x-.17,-.12,1.10),(x+.17,-.12,1.10),
+                    (x+.17,-.12,2.60),(x-.17,-.12,2.60)],"banner_crimson")
+            for edge in (x-.17,x+.17):
+                m.beam((edge,-.14,1.10),(edge,-.14,2.60),.025,"brass")
         dome_uv(m,w/2,d/2,h+.68,1.06,.95,1.28)
         for x in (1.28,w-1.28):
             cupola(m,x,d*.60,h+.50,.83)
-        for z in (.52,2.05):
-            for x in (1.05,2.03,w-2.03,w-1.05):
-                window_3d(m,x,0,z,.43,.67)
-            side_windows(m,w,d,z,.67,(.20,.45,.70))
-        string_course(m,w,d,1.53)
+        front_windows(m,w,.55,.85,(.12,.25,.75,.88),.66)
+        front_windows(m,w,2.64,.70,(.12,.31,.50,.69,.88),.60)
+        side_windows(m,w,d,.55,.85,(.20,.50,.80),.66)
+        side_windows(m,w,d,2.14,.78,(.20,.50,.80),.60)
+        string_course(m,w,d,1.75)
     elif idx==1:
         standard(m,w,d,h,"church","gable")
         # Cross at the exact front ridge apex, made from intersecting stone bars.
@@ -320,13 +347,20 @@ def build(idx):
         box_uv(m,4.38,-.10,0,6.90,2.90,.28,
                "stone_strip","stone_strip","stone_strip")
         timber_frame_3d(m,0,.15,4.4,4.6,2.48)
-        ship_hull_frame_3d(m,2.15,2.34,.42)
+        ship_hull_frame_3d(m,2.15,2.34,.60)
+        for x in (.35,.78,1.21):
+            box_uv(m,x,.50,.30,x+.84,.69,.43,"wood","wood","wood")
+        for x,y in ((.35,3.35),(3.55,3.45)):
+            crate_3d(m,x,y,.30,.40)
+        for x,y in ((.55,4.10),(3.80,.55)):
+            barrel_3d(m,x,y,.30,.20,.50)
         gable_roof(m,0,.15,4.4,4.6,2.48,1.0)
         box_uv(m,4.48,0,0,6.78,2.8,2.65)
         hip_roof(m,4.48,0,6.78,2.8,2.65,.70)
-        door_arch_3d(m,5.66,0,.28,.65,1.18)
-        side_windows(m,6.78,2.8,.91,.72,(.33,.70),.39)
-        crate_3d(m,5.05,-.38); barrel_3d(m,6.45,-.38)
+        door_arch_3d(m,5.66,0,.28,.95,1.45)
+        side_windows(m,6.78,2.8,.76,.88,(.33,.70),.64)
+        crate_3d(m,5.05,-.38); crate_3d(m,4.60,-.38)
+        barrel_3d(m,6.45,-.38)
     else:
         names={3:"bank",4:"inn",5:"shop",6:"office",7:"tavern",
                9:"residence_a",10:"residence_b",11:"residence_c"}
@@ -334,23 +368,28 @@ def build(idx):
         if idx==3:
             string_course(m,w,d,2.05)
         elif idx==4:
-            balcony_3d(m,-.12,-.42,w+.12,.10,1.95)
+            balcony_3d(m,-.12,-.42,w+.12,.10,1.90)
         elif idx==5:
-            awning_3d(m,w*.35,w*.65,-.04,1.98)
-            side_awning_3d(m,w+.02,d*.39,d*.61,1.98)
-            crate_3d(m,.40,-.40); barrel_3d(m,w-.3,-.43)
+            awning_3d(m,.08,w-.08,-.04,2.58,.82)
+            side_awning_3d(m,w+.02,.08,d-.08,2.58,.68)
+            for x in (.40,.85,w-.90):
+                crate_3d(m,x,-.48)
+            barrel_3d(m,1.50,-.48); barrel_3d(m,w-.35,-.48)
         elif idx==6:
-            door_pediment(m,w*.5,0,1.18,1.82)
-            gable_roof(m,w*.39,-.08,w*.61,.65,h+.43,.46,.08)
+            door_pediment(m,w*.5,0,1.40,2.15)
             box_uv(m,w*.39,-.08,h+.43,w*.61,.65,h+.95)
             window_3d(m,w*.50,-.10,h+.51,.31,.38)
+            gable_roof(m,w*.39,-.08,w*.61,.65,h+.95,.46,.08)
         elif idx==7:
             for x in (0,w*.34,w*.66,w):
                 m.beam((x,-.025,0),(x,-.025,h),.10,"wood")
-            for z in (1.83,):
+            for y in (0,d*.34,d*.66,d):
+                m.beam((w+.04,y,0),(w+.04,y,h),.10,"wood")
+            for z in (1.95,):
                 m.beam((0,-.025,z),(w,-.025,z),.10,"wood")
                 m.beam((w,0,z),(w,d,z),.10,"wood")
-            barrel_3d(m,.62,-.42); barrel_3d(m,w-.48,-.42)
+            barrel_3d(m,.62,-.42); barrel_3d(m,1.12,-.42)
+            barrel_3d(m,w-.48,-.42); crate_3d(m,w-.95,-.42)
         elif idx==9:
             for xa,xb in ((0,w*.39),(w*.61,w)):
                 m.face([(xa,-.045,.26),(xb,-.045,.26),
@@ -358,10 +397,11 @@ def build(idx):
             m.face([(w+.045,0,.26),(w+.045,d,.26),
                     (w+.045,d,.48),(w+.045,0,.48)],"cap_light")
         elif idx==10:
-            string_course(m,w,d,2.02)
+            string_course(m,w,d,1.92)
         elif idx==11:
-            awning_3d(m,w*.32,w*.68,-.04,1.95)
+            awning_3d(m,.08,w-.08,-.04,2.32)
             crate_3d(m,.30,-.40); crate_3d(m,.70,-.38,.02,.25)
+            barrel_3d(m,w-.35,-.44)
     return m.faces,w,d,h
 
 
@@ -385,6 +425,7 @@ def main():
         door_single=front[75:555,130:495].copy(),
         window_single=side[180:385,220:395].copy(),
         stone_strip=front[550:620,40:580].copy(),
+        banner_crimson=np.full((32,16,3),(168,56,40),dtype=np.uint8),
     )
     with Image.open(COLOR) as im:
         colors=im.convert("RGBA")
