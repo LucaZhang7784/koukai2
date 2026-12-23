@@ -20,7 +20,6 @@ ATLAS = ROOT / "web/assets/art/buildings/bld_style_0.png"
 NORMAL_ATLAS = ROOT / "web/assets/art/buildings/bld_style_0_nrm.png"
 PAPER = ROOT / "web/assets/art/ui/title_paper_tex.png"
 PREVIEW = ROOT / "tools/out_bld08_3d_moontown.png"
-WHITE_PREVIEW = ROOT / "tools/out_bld08_3d_white.png"
 BOX = (3144, 871, 3748, 1351)
 FINAL = (604, 480)
 SS = 2
@@ -95,18 +94,19 @@ class Model:
                 a,b = 2*math.pi*i/n,2*math.pi*(i+1)/n
                 p=lambda t,u:(x+r*math.cos(u)*math.cos(t),
                               y+r*math.cos(u)*math.sin(t),z+r*math.sin(u))
-                self.add((p(a,t0),p(b,t0),p(b,t1),p(a,t1)),color,"foliage")
+                self.add((p(a,t0),p(b,t0),p(b,t1),p(a,t1)),color,"metal")
 
 
 def hip_roof(m, x0,y0,x1,y1,eave,peak, courses=7):
-    """Four exact planar facets, including triangular hips and projected courses."""
+    """Four planar slopes with individually shaded, world-space barrel tiles."""
     inset = min(x1-x0,y1-y0)/2
     a=np.array((x0,y0,eave)); b=np.array((x1,y0,eave))
     c=np.array((x1,y1,eave)); d=np.array((x0,y1,eave))
     r0=np.array((x0+inset,(y0+y1)/2,peak))
     r1=np.array((x1-inset,(y0+y1)/2,peak))
     facets=[(a,b,r1,r0),(d,c,r1,r0),(a,d,r0),(b,c,r1)]
-    colors=((209,107,79),(168,62,40),(196,81,56),(184,69,45))
+    colors=((196,81,56),(182,71,47),(196,81,56),(182,71,47))
+    palette=((196,81,56),(182,70,47),(207,98,70),(172,63,42))
     def roof_line(u,v,width,color,normal):
         axis=np.asarray(v)-u
         side=np.cross(normal,axis)
@@ -118,26 +118,29 @@ def hip_roof(m, x0,y0,x1,y1,eave,peak, courses=7):
         normal=np.cross(poly[1]-poly[0],poly[2]-poly[0])
         normal/=np.linalg.norm(normal)
         if normal[2]<0: normal=-normal
-        # Affine interpolation ensures every course vertex is on this roof plane.
-        if len(poly)==4:
-            low0,low1,high1,high0=map(np.asarray,poly)
-            for j in range(1,courses+1):
-                t=j/(courses+1)
-                u=high0*(1-t)+low0*t
-                v=high1*(1-t)+low1*t
-                roof_line(u,v,.018,(146,66,48),normal)
-                for i in range(1,11):
-                    s=i/11
-                    w=u*(1-s)+v*s
-                    roof_line(w,w+(low0-high0)*.055,.012,
-                              (219,117,82) if (i+j+k)%3 else (182,71,50),normal)
-        else:
-            low0,low1,tip=map(np.asarray,poly)
-            for j in range(1,courses+1):
-                t=j/(courses+1)
-                u=tip*(1-t)+low0*t
-                v=tip*(1-t)+low1*t
-                roof_line(u,v,.014,(143,60,45),normal)
+        # Bilinear coordinates also cover triangular hips by collapsing their
+        # high edge to the tip. Every tile remains on its supporting plane.
+        low0,low1=poly[:2]
+        high0,high1=(poly[3],poly[2]) if len(poly)==4 else (poly[2],poly[2])
+        columns=max(5,round(np.linalg.norm(low1-low0)*1.7))
+        def point(s,t):
+            return ((1-t)*((1-s)*low0+s*low1)
+                    +t*((1-s)*high0+s*high1)+normal*.022)
+        for j in range(courses):
+            t0=j/courses; t1=(j+1)/courses
+            for i in range(columns):
+                s0=i/columns; s1=(i+1)/columns
+                seed=(i*37+j*71+k*113) % 4
+                tile=np.array(palette[seed],float)
+                tile=np.clip(tile*(.91+.035*((i*17+j*13+k)%5)),0,255)
+                p00,p10,p11,p01=(point(s0,t0),point(s1,t0),
+                                  point(s1,t1),point(s0,t1))
+                m.add((p00,p10,p11,p01),tuple(tile.astype(int)),"tile_fill")
+                rib=point(s0+(s1-s0)*.18,t0),point(s0+(s1-s0)*.18,t1)
+                roof_line(*rib,.013,tuple(np.clip(tile*1.20,0,255).astype(int)),normal)
+                rib=point(s1-(s1-s0)*.12,t0),point(s1-(s1-s0)*.12,t1)
+                roof_line(*rib,.012,tuple(np.clip(tile*.70,0,255).astype(int)),normal)
+                roof_line(point(s0,t0),point(s1,t0),.016,(126,55,43),normal)
     for u,v in ((a,r0),(d,r0),(r0,r1),(r1,b),(r1,c)):
         m.strip(u+np.array((0,0,.026)),v+np.array((0,0,.026)),.072,
                 (225,128,93),"ridge")
@@ -224,46 +227,46 @@ def build_model():
         side_window(m,y,1.03)
     hip_roof(m,-.23,-.20,6.43,5.60,2.72,4.35)
     # Cupola rises through the roof and has its own true hip roof.
-    cupola_x0, cupola_yc, cupola_roof_peak = 2.55, 2.36, 5.55
+    cupola_x0, cupola_y0, cupola_roof_peak = 2.55, 1.77, 5.55
+    cupola_yc = 2.36
     m.box(cupola_x0,1.77,3.55,3.73,2.95,4.75,IVORY,BLUE,STONE,"plaster")
     m.box(2.48,1.70,4.69,3.80,3.02,4.81,STONE,STONE,STONE,"stone")
     hip_roof(m,2.40,1.63,3.88,3.09,4.81,cupola_roof_peak,4)
-    m.cylinder(3.14,cupola_yc,cupola_roof_peak,cupola_roof_peak+.055,
+    assert cupola_roof_peak > 4.35
+    assert abs(3.14-(2.40+3.88)/2)<1e-9
+    assert abs(cupola_yc-(1.63+3.09)/2)<1e-9
+    # Collar touches the peak; there is no stem through the roof.
+    m.cylinder(3.14,cupola_yc,cupola_roof_peak,cupola_roof_peak+.045,
                .075,(171,126,57),12,"metal")
-    m.sphere(3.14,cupola_yc,cupola_roof_peak+.105,.09,(202,160,70),10,4)
-    # The dial is parallel to the visible -X wall, above the main ridge.
-    dial_x, cy, cz, rr = cupola_x0-.012, cupola_yc, 4.40, .25
+    m.sphere(3.14,cupola_yc,cupola_roof_peak+.105,.07,(202,160,70),16,8)
+    # The dial lies flat on the visible y-min cupola face.
+    dial_y, cx, cz, rr = cupola_y0-.012, 3.14, 4.40, .25
     def clock_line(a,b,width,color):
-        dy,dz=b[1]-a[1],b[2]-a[2]
-        length=math.hypot(dy,dz)
-        sy,sz=-dz*width/(2*length),dy*width/(2*length)
-        m.add(((a[0],a[1]-sy,a[2]-sz),(b[0],b[1]-sy,b[2]-sz),
-               (b[0],b[1]+sy,b[2]+sz),(a[0],a[1]+sy,a[2]+sz)),
+        dx,dz=b[0]-a[0],b[2]-a[2]
+        length=math.hypot(dx,dz)
+        sx,sz=-dz*width/(2*length),dx*width/(2*length)
+        m.add(((a[0]-sx,a[1],a[2]-sz),(b[0]-sx,b[1],b[2]-sz),
+               (b[0]+sx,b[1],b[2]+sz),(a[0]+sx,a[1],a[2]+sz)),
               color,"clockmark")
     n=32
     for i in range(n):
         a,b=2*math.pi*i/n,2*math.pi*(i+1)/n
-        p=lambda t,r,x=dial_x:(x,cy+r*math.sin(t),cz+r*math.cos(t))
+        p=lambda t,r,y=dial_y:(cx+r*math.sin(t),y,cz+r*math.cos(t))
         m.add((p(a,0),p(a,rr),p(b,rr)),(239,224,190),"clock")
-        m.add((p(a,rr+.012,dial_x-.008),p(b,rr+.012,dial_x-.008),
-               p(b,rr-.008,dial_x-.008),p(a,rr-.008,dial_x-.008)),
+        m.add((p(a,rr+.012,dial_y-.008),p(b,rr+.012,dial_y-.008),
+               p(b,rr-.008,dial_y-.008),p(a,rr-.008,dial_y-.008)),
               (82,66,51),"clockmark")
     for i in range(12):
         t=2*math.pi*i/12
-        p=lambda r:(dial_x-.015,cy+r*math.sin(t),cz+r*math.cos(t))
+        p=lambda r:(cx+r*math.sin(t),dial_y-.015,cz+r*math.cos(t))
         clock_line(p(.18),p(.215),.016,(66,54,46))
-    hand_x=dial_x-.03
-    clock_line((hand_x,cy,cz),(hand_x,cy+.13,cz+.08),.019,(61,49,41))
-    clock_line((hand_x,cy,cz),(hand_x,cy-.04,cz+.17),.018,(61,49,41))
+    hand_y=cupola_y0-.025
+    clock_line((cx,hand_y,cz),(cx+.13,hand_y,cz+.08),.019,(61,49,41))
+    clock_line((cx,hand_y,cz),(cx-.04,hand_y,cz+.17),.018,(61,49,41))
     for x,y,z in ((.55,-.63,.10),(1.10,-.45,.10),(1.47,-.57,.10)):
         crate(m,x,y,z)
     for x,y in ((5.73,-.47),(6.42,.33)):
         barrel(m,x,y,.08)
-    for x,y,z,r,c in ((6.37,4.95,.37,.33,(91,117,80)),
-                       (6.55,5.10,.47,.28,(115,143,101)),
-                       (6.21,5.16,.51,.27,(91,117,80)),
-                       (6.43,5.32,.59,.26,(115,143,101))):
-        m.sphere(x,y,z,r,c)
     return m
 
 
@@ -272,6 +275,23 @@ def projection(vertices):
     v=np.asarray(vertices,float)
     return np.stack((v[...,0]+v[...,1],
                      .5*(v[...,0]-v[...,1])-v[...,2]),axis=-1)
+
+
+def verify_eaves(scale, offset):
+    """Check the four equal-height eaves in final screen coordinates."""
+    eave_z=2.72
+    corners=np.array(((-.23,-.20,eave_z),(6.43,-.20,eave_z),
+                      (6.43,5.60,eave_z),(-.23,5.60,eave_z)))
+    assert np.all(corners[:,2]==eave_z)
+    projected=projection(corners)*scale+offset
+    left,front,right,back=projected
+    front_slope=(front[1]-left[1])/(front[0]-left[0])
+    right_slope=(front[1]-right[1])/(right[0]-front[0])
+    assert abs(front_slope-.5)<.01 and abs(right_slope-.5)<.01
+    for label,xy in zip(("left","front","right","back"),projected):
+        print(f"eave {label}: ({xy[0]:.6f}, {xy[1]:.6f})")
+    print(f"eave slopes: front={front_slope:.9f}, right={right_slope:.9f}; "
+          f"angular error={max(abs(math.atan(front_slope)-math.atan(.5)),abs(math.atan(right_slope)-math.atan(.5)))*180/math.pi:.8f} degrees")
 
 
 def camera(faces):
@@ -301,6 +321,11 @@ def render(model):
     normals=np.zeros((h,w,3),np.float32)
     color=np.zeros((h,w,3),np.float32)
     grain=paper_field()
+    rng=np.random.default_rng(80408)
+    coarse=cv2.resize(rng.uniform(-1,1,(29,37)).astype(np.float32),(w,h),
+                      interpolation=cv2.INTER_CUBIC)
+    fine=cv2.resize(rng.uniform(-1,1,(97,121)).astype(np.float32),(w,h),
+                    interpolation=cv2.INTER_CUBIC)
     yy,xx=np.indices((h,w),dtype=np.float32)
     # A single 3D viewing direction determines both depth and surface normals.
     view=np.array((.5,-.5,1.0),np.float64)
@@ -325,33 +350,78 @@ def render(model):
         n=np.cross(v[1]-v[0],v[2]-v[0]); n/=max(np.linalg.norm(n),1e-10)
         if n@view<0: n=-n
         g=grain[y0:y1,x0:x1]-.5
-        wash=.025*np.sin((py/scale)*2.6)+.016*np.sin((py/scale)*6.1)
+        wash=(coarse[y0:y1,x0:x1]*3.8+fine[y0:y1,x0:x1]*1.7
+              +g*8.0)
         base=np.asarray(f.color,np.float32)
         if f.material=="plaster":
-            varied=base[None,None,:]+g[...,None]*14+wash[...,None]*255
+            varied=base[None,None,:]+wash[...,None]
             if base[2]>base[0]:
-                varied += np.clip((py/h-.58)*16,0,7)[...,None]*np.array((1,.55,.1))
-        elif f.material=="roof":
-            varied=base[None,None,:]+g[...,None]*9
+                # Slate wall: vertical wash, sun bounce at the foundation.
+                varied += (2.2*np.sin(px/scale*8.1)+1.4*np.sin(px/scale*17.3))[...,None]
+                varied += np.clip((py/h-.57)*24,0,9)[...,None]*np.array((1,.68,.24))
+            else:
+                # Antique ivory: ochre weathering and a narrow eave AO band.
+                world_z=a*v[0,2]+b*v[1,2]+c*v[2,2]
+                varied += np.clip((.80-world_z)*4.5,0,5)[...,None]*np.array((1,.68,.15))
+                varied -= np.clip((world_z-2.30)*23,0,8)[...,None]
+        elif f.material in ("roof","tile_fill","tile"):
+            varied=base[None,None,:]+g[...,None]*7+fine[y0:y1,x0:x1][...,None]*2
         else:
             varied=base[None,None,:]+g[...,None]*5
         color[y0:y1,x0:x1][mask]=np.clip(varied,0,255)[mask]
         normals[y0:y1,x0:x1][mask]=n
         ids[y0:y1,x0:x1][mask]=f.group
         old[mask]=dz[mask]
+    # Matte foliage is built from overlapping smooth 3D-centered discs. A
+    # single group gives only its organic outer silhouette an ink contour.
+    foliage=np.zeros((h,w),np.uint8)
+    for i in range(27):
+        t=2.399963229728653*i
+        radius=math.sqrt((i+.5)/27)
+        wx=6.39+.39*radius*math.cos(t)
+        wy=5.13+.31*radius*math.sin(t)
+        wz=.51+.28*(1-radius)+.065*math.sin(i*1.9)
+        xy=projection(np.array((wx,wy,wz)))*scale+offset
+        rr=round(scale*(.10+.105*(1-radius)))
+        cx,cy=map(lambda q:int(round(q)),xy)
+        cv2.circle(foliage,(cx,cy),max(2,rr),i%3+1,-1,cv2.LINE_AA)
+    foliage_colors=np.array(((58,76,54),(88,112,75),(119,143,99)),np.float32)
+    fm=foliage>0
+    color[fm]=foliage_colors[foliage[fm]-1]
+    normals[fm]=np.array((.42,-.42,.80),np.float32)
+    ids[fm]=model.group+1
     alpha=(ids>0).astype(np.uint8)*255
     # Face-ID and depth discontinuities make the ink follow the rasterized solid.
     outside=cv2.morphologyEx(alpha,cv2.MORPH_GRADIENT,np.ones((5,5),np.uint8))>0
     inner=np.zeros((h,w),bool)
-    for step in (1,):
-        a=ids[:,step:]; b=ids[:,:-step]
-        d=np.abs(np.nan_to_num(depth[:,step:],nan=0)-np.nan_to_num(depth[:,:-step],nan=0))
-        inner[:,step:] |= (a>0)&(b>0)&(a!=b)&((d>.018)|(a!=b))
-        a=ids[step:,:]; b=ids[:-step,:]
-        d=np.abs(np.nan_to_num(depth[step:,:],nan=0)-np.nan_to_num(depth[:-step,:],nan=0))
-        inner[step:,:] |= (a>0)&(b>0)&(a!=b)&((d>.018)|(a!=b))
-    major=cv2.dilate(inner.astype(np.uint8),np.ones((3,3),np.uint8))>0
-    color[major]=color[major]*.26+INK*.74
+    tile_ids=np.zeros(model.group+2,bool)
+    for face in model.faces:
+        if face.material in ("tile","tile_fill","quoin"):
+            tile_ids[face.group]=True
+    fine_ink=np.zeros((h,w),bool)
+    for axis in (0,1):
+        if axis==0:
+            first,second=ids[1:,:],ids[:-1,:]
+            da,db=depth[1:,:],depth[:-1,:]
+            target=inner[1:,:]
+            fine_target=fine_ink[1:,:]
+        else:
+            first,second=ids[:,1:],ids[:,:-1]
+            da,db=depth[:,1:],depth[:,:-1]
+            target=inner[:,1:]
+            fine_target=fine_ink[:,1:]
+        valid=(first>0)&(second>0)&(first!=second)
+        delta=np.zeros_like(da)
+        np.subtract(da,db,out=delta,where=valid & np.isfinite(da) & np.isfinite(db))
+        edge=valid & (np.abs(delta)>.018)
+        fine_target |= edge & (tile_ids[first] | tile_ids[second])
+        target |= edge
+    major=cv2.dilate((inner & ~fine_ink).astype(np.uint8),
+                     np.ones((3,3),np.uint8))>0
+    minor=(cv2.dilate(fine_ink.astype(np.uint8),
+                      np.ones((2,2),np.uint8))>0) & ~major
+    color[major]=color[major]*.28+INK*.72
+    color[minor]=color[minor]*.35+SEPIA*.65
     color[outside & (alpha>0)]=INK
     # Normal map: positive XYZ world normal, softly biased 55% toward neutral.
     encoded=(normals*.5+.5)*255
@@ -377,7 +447,9 @@ def paste_exact(path,patch):
 
 def main():
     started=time.perf_counter()
-    color,normal=render(build_model())
+    model=build_model()
+    verify_eaves(*camera(model.faces))
+    color,normal=render(model)
     if color.size!=FINAL or normal.size!=FINAL:
         raise AssertionError("Unexpected patch size")
     # Finish all rendering before either source atlas is touched.
@@ -385,10 +457,7 @@ def main():
     paste_exact(NORMAL_ATLAS,normal)
     background=Image.new('RGBA',FINAL,(239,227,202,255))
     background.alpha_composite(color)
-    background.convert('RGB').save(PREVIEW)
-    white=Image.new('RGBA',FINAL,(255,255,255,255))
-    white.alpha_composite(color)
-    white.convert('RGB').save(WHITE_PREVIEW)
+    background.save(PREVIEW)
     opaque=int(np.count_nonzero(np.asarray(color.getchannel('A'))==255))
     print(f"bld_08: {time.perf_counter()-started:.3f}s; opaque pixels={opaque}; preview={PREVIEW}")
 
