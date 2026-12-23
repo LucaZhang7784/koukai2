@@ -618,7 +618,9 @@ input[type="range"]:disabled {
   color: var(--uw2-gold-bright);
   font-size: 12px;
   letter-spacing: 2px;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: inherit;
 }
 
 /* 对话框 / 菜单 / 数字输入面板 */

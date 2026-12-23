@@ -32,7 +32,7 @@ export class Shell {
   readonly runtime: GameRuntime;
   readonly saveModal: SaveModal;
   readonly overlay: HTMLElement;
-  private pauseBadge: HTMLElement;
+  private pauseBadge: HTMLButtonElement;
   private expeditionBtn: HTMLButtonElement | null = null;
   private titleBtn: HTMLButtonElement | null = null;
   private expeditionEnabled = false;
@@ -57,9 +57,17 @@ export class Shell {
       onToast: msg => this.showToast(msg),
     });
 
-    this.pauseBadge = document.createElement("div");
+    this.pauseBadge = document.createElement("button");
+    this.pauseBadge.type = "button";
     this.pauseBadge.className = "uw2-pause-badge";
-    this.pauseBadge.textContent = "已暂停";
+    this.pauseBadge.textContent = "已暂停 · 点击继续";
+    this.pauseBadge.title = "点击恢复运行 (Alt+P)";
+    this.pauseBadge.setAttribute("aria-label", "已暂停，点击恢复运行");
+    this.pauseBadge.addEventListener("click", e => {
+      e.stopPropagation();
+      this.runtime.togglePause();
+      (e.currentTarget as HTMLElement | null)?.blur?.();
+    });
     this.pauseBadge.style.display = "none";
     document.getElementById("uw2-stage")?.appendChild(this.pauseBadge);
 

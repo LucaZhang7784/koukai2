@@ -24,6 +24,8 @@ const MOVE_CODE_TO_KEY: Record<string, number> = {
 };
 
 export function bindInput(canvas: HTMLCanvasElement, sys: Sys, scr: Screen | null = null): void {
+  if (canvas.tabIndex < 0) canvas.tabIndex = 0;
+  canvas.style.outline = "none";
   const uiBusy = () => document.body?.dataset.uw2Modal === "open" || document.body?.dataset.uw2DialogChoice === "open";
   const promptCommandKeys = new Set<string>();
   addEventListener("keydown", (e: KeyboardEvent) => {
@@ -108,6 +110,10 @@ export function bindInput(canvas: HTMLCanvasElement, sys: Sys, scr: Screen | nul
     if (e.button === 0 && !isWorldInputLocked()) {
       sys.mouse.dragActive = true;
       sys.mouse.lastClick = { vx: sys.mouse.vx ?? 0, vy: sys.mouse.vy ?? 0, t: performance.now() };
+    }
+    if (!isWorldInputLocked() && document.activeElement !== canvas) {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      canvas.focus?.({ preventScroll: true });
     }
     e.preventDefault();
   });
