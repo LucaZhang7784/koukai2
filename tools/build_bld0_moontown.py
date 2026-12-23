@@ -61,9 +61,11 @@ def box_uv(m,x0,y0,z0,x1,y1,z1,front="ivory_plain",side="slate_plain",top="stone
     m.face([(x0,y0,z1),(x1,y0,z1),(x1,y1,z1),(x0,y1,z1)],top)
 
 
-def hip_roof(m,x0,y0,x1,y1,z,rise=.95,e=.20):
-    a=(x0-e,y0-e,z); b=(x1+e,y0-e,z)
-    c=(x1+e,y1+e,z); d=(x0-e,y1+e,z)
+def hip_roof(m,x0,y0,x1,y1,z,rise=.95,e=.20,e_left=None,e_right=None):
+    left=x0-e if e_left is None else x0-e_left
+    right=x1+e if e_right is None else x1+e_right
+    a=(left,y0-e,z); b=(right,y0-e,z)
+    c=(right,y1+e,z); d=(left,y1+e,z)
     inset=min((x1-x0)*.24,(y1-y0)*.38)
     r0=(x0+inset,(y0+y1)/2,z+rise)
     r1=(x1-inset,(y0+y1)/2,z+rise)
@@ -84,9 +86,10 @@ def gable_roof(m,x0,y0,x1,y1,z,rise=1.,e=.20):
     r=((x0+x1)/2,y1+e,z+rise)
     m.face([a,d,r,f],"roof",repeat=True)
     m.face([f,r,c,b],"roof",repeat=True,shade=(.86,.88,.92))
-    m.face([a,b,f],"stone")
+    m.face([(x0,y0,z),(x1,y0,z),((x0+x1)/2,y0,z+rise)],"ivory_plain")
+    m.face([a,b,(b[0],b[1],z-.07),(a[0],a[1],z-.07)],"cap_dark")
     for u,v in ((a,f),(f,b),(f,r),(d,r),(r,c)):
-        m.beam(u,v,.045,"cap_light")
+        m.beam((u[0],u[1],u[2]+.025),(v[0],v[1],v[2]+.025),.065,"cap_light")
 
 
 def gable_roof_x(m,x0,y0,x1,y1,z,rise=1.,e=.20):
@@ -97,9 +100,10 @@ def gable_roof_x(m,x0,y0,x1,y1,z,rise=1.,e=.20):
     r=(x1+e,(y0+y1)/2,z+rise)
     m.face([a,b,r,f],"roof",repeat=True)
     m.face([f,r,c,d],"roof",repeat=True,shade=(.86,.88,.92))
-    m.face([b,c,r],"stone")
+    m.face([(x1,y0,z),(x1,y1,z),(x1,(y0+y1)/2,z+rise)],"slate_plain")
+    m.face([b,c,(c[0],c[1],z-.07),(b[0],b[1],z-.07)],"cap_dark")
     for u,v in ((a,f),(f,d),(f,r),(b,r),(r,c)):
-        m.beam(u,v,.045,"cap_light")
+        m.beam((u[0],u[1],u[2]+.025),(v[0],v[1],v[2]+.025),.065,"cap_light")
 
 
 def dome_uv(m,cx,cy,z,rx,ry,height=1.3):
@@ -114,7 +118,7 @@ def dome_uv(m,cx,cy,z,rx,ry,height=1.3):
                         cy+ry*math.cos(t)*math.sin(a),
                         z+height*math.sin(t))
             m.face([pt(t0,a0),pt(t0,a1),pt(t1,a1),pt(t1,a0)],
-                   "roof",repeat=True,shade=(.93,.91,.90) if i%2 else (1,1,1))
+                   "cap_dark" if i%2 else "cap_light")
     for i in range(n):
         a=2*math.pi*i/n
         m.beam((cx+rx*math.cos(a),cy+ry*math.sin(a),z),
@@ -122,9 +126,9 @@ def dome_uv(m,cx,cy,z,rx,ry,height=1.3):
     box_uv(m,cx-.055,cy-.055,z+height,cx+.055,cy+.055,z+height+.24,"brass","brass","brass")
 
 
-def cupola(m,cx,cy,z,w=.85):
-    box_uv(m,cx-w/2,cy-w/2,z,cx+w/2,cy+w/2,z+.75)
-    hip_roof(m,cx-w/2,cy-w/2,cx+w/2,cy+w/2,z+.75,.42,.09)
+def cupola(m,cx,cy,z,w=.85,height=.75):
+    box_uv(m,cx-w/2,cy-w/2,z,cx+w/2,cy+w/2,z+height)
+    hip_roof(m,cx-w/2,cy-w/2,cx+w/2,cy+w/2,z+height,.42,.09)
 
 
 def window_3d(m,x,y,z,w=.62,h=.80,wall="front",arched=False):
@@ -313,7 +317,7 @@ def bank_masonry(m,w,d,h):
     string_course(m,w,d,2.04,.09)
 
 
-def inn_balcony(m,w,d,z=1.92,depth=.55):
+def inn_balcony(m,w,d,z=1.92,depth=.42):
     # Two connected decks wrap the front and the entire visible right wall.
     box_uv(m,-depth,-depth,z,w+depth,.02,z+.10,"wood","wood","wood")
     box_uv(m,w-.02,0,z,w+depth,d+depth,z+.10,"wood","wood","wood")
@@ -327,6 +331,8 @@ def inn_balcony(m,w,d,z=1.92,depth=.55):
         m.beam((w+depth,y,z-.02),(w,y+.18,z-.43),.10,"wood")
     m.beam((-depth,-depth,z+.68),(w+depth,-depth,z+.68),.09,"wood")
     m.beam((w+depth,-depth,z+.68),(w+depth,d+depth,z+.68),.09,"wood")
+    for x,y in ((-depth,-depth),(w+depth,-depth),(w+depth,d+depth)):
+        box_uv(m,x-.045,y-.045,.22,x+.045,y+.045,z+.10,"wood","wood","wood")
 
 
 def tavern_frame(m,w,d,h):
@@ -337,6 +343,8 @@ def tavern_frame(m,w,d,h):
     for z in (1.88,h-.10):
         m.beam((0,-.08,z),(w,-.08,z),.16,"wood")
         m.beam((w+.08,0,z),(w+.08,d,z),.16,"wood")
+    m.beam((w+.06,0,h),(w+.06,d,h),.16,"wood")
+    m.beam((w+.06,d/2,h),(w+.06,d/2,h+1.0),.14,"wood")
     # Diagonals stay in the narrow corner bays beside the glazed bays.
     for x0,x1 in ((0,.65),(w-.65,w)):
         m.beam((x0,-.09,.30),(x1,-.09,1.68),.16,"wood")
@@ -374,7 +382,7 @@ def standard(m,w,d,h,style,roof="hip"):
     door_arch_3d(m,door_x,0,.22,door_w,door_h)
     if style=="church":
         front_windows(m,w,.70,1.12,(.18,.82),.58)
-        window_3d(m,w/2,-.025,h+.15,.48,.48,arched=True)
+        window_3d(m,w/2,0,h+.12,.52,.52,arched=True)
         side_windows(m,w,d,.72,1.18,(.22,.50,.78),.68)
     elif style in ("bank","inn"):
         front_windows(m,w,.48,.88,(.18,.82),.68)
@@ -403,15 +411,16 @@ def build(idx):
         0:(8.6,5.2,3.35),1:(5.6,4.8,3.20),2:(6.9,4.6,3.1),
         3:(5.5,4.7,4.25),4:(6.2,4.6,3.75),5:(6.0,5.0,2.65),
         6:(5.6,4.8,3.15),7:(6.0,5.0,2.95),
-        9:(4.6,4.0,3.55),10:(4.4,4.0,3.95),11:(4.7,4.1,3.35)}
+        9:(5.6,4.8,3.65),10:(5.5,4.8,3.95),11:(5.7,4.9,3.50)}
     w,d,h=dims[idx]
     if idx==0:
-        box_uv(m,0,0,0,w,d,h)
-        stone_plinth(m,0,0,w,d)
-        hip_roof(m,0,0,2.25,d,h,.85)
-        hip_roof(m,w-2.25,0,w,d,h,.85)
+        box_uv(m,0,0,0,2.25,d,h)
+        box_uv(m,w-2.25,0,0,w,d,h)
         box_uv(m,2.25,.35,0,w-2.25,d-.35,h)
-        hip_roof(m,2.25,.35,w-2.25,d-.35,h,.72)
+        stone_plinth(m,0,0,w,d)
+        hip_roof(m,0,0,2.25,d,h,.85,.18,e_right=0)
+        hip_roof(m,w-2.25,0,w,d,h,.85,.18,e_left=0)
+        hip_roof(m,2.25,.35,w-2.25,d-.35,h,.82,0)
         door_arch_3d(m,w*.5,-.045,.22,1.4,1.95)
         door_pediment(m,w*.5,-.04,1.62,2.20,.48)
         for x in (3.18,5.42):
@@ -419,9 +428,11 @@ def build(idx):
                     (x+.17,-.12,2.60),(x-.17,-.12,2.60)],"banner_crimson")
             for edge in (x-.17,x+.17):
                 m.beam((edge,-.14,1.10),(edge,-.14,2.60),.025,"brass")
-        dome_uv(m,w/2,d/2,h+.68,1.06,.95,1.28)
-        for x in (1.28,w-1.28):
-            cupola(m,x,d*.60,h+.50,.83)
+        box_uv(m,w/2-.86,d/2-.76,h+.15,w/2+.86,d/2+.76,h+1.05,
+               "stone","stone","stone")
+        dome_uv(m,w/2,d/2,h+1.02,1.06,.95,1.28)
+        for x in (1.125,w-1.125):
+            cupola(m,x,d/2,h+.25,.83,1.13)
         front_windows(m,w,.55,.85,(.12,.25,.75,.88),.66)
         front_windows(m,w,2.64,.70,(.12,.31,.50,.69,.88),.60)
         side_windows(m,w,d,.55,.85,(.20,.50,.80),.66)
@@ -430,11 +441,13 @@ def build(idx):
     elif idx==1:
         standard(m,w,d,h,"church","gable")
         # Cross at the exact front ridge apex, made from intersecting stone bars.
-        box_uv(m,w/2-.065,-.27,h+1.05,w/2+.065,-.12,h+1.70,
+        box_uv(m,w/2-.09,-.11,h+1.05,w/2+.09,.04,h+1.78,
+               "cap_dark","cap_dark","cap_dark")
+        box_uv(m,w/2-.065,-.125,h+1.05,w/2+.065,.02,h+1.78,
                "stone","stone","stone")
-        box_uv(m,w/2-.33,-.28,h+1.38,w/2+.33,-.11,h+1.51,
+        box_uv(m,w/2-.33,-.13,h+1.40,w/2+.33,.02,h+1.54,
                "stone","stone","stone")
-        cupola(m,w/2,d*.68,h+1.0,.68)
+        cupola(m,w/2,d*.68,h+.55,.68,1.20)
     elif idx==2:
         box_uv(m,-.12,.03,0,4.50,4.72,.28,
                "stone_strip","stone_strip","stone_strip")
@@ -506,9 +519,9 @@ def build(idx):
         elif idx==10:
             string_course(m,w,d,1.92)
             # Lower front-right wing projects beyond the main wall and footprint.
-            box_uv(m,w-.22,-1.35,0,w+1.58,.65,2.15)
-            hip_roof(m,w-.22,-1.35,w+1.58,.65,2.15,.57,.14)
-            window_3d(m,w+1.58,-.10,.73,.48,.68,"side")
+            box_uv(m,w-.25,-.65,0,w+.95,1.35,2.15)
+            hip_roof(m,w-.25,-.65,w+.95,1.35,2.15,.57,.14)
+            window_3d(m,w+.95,.35,.73,.48,.68,"side")
         elif idx==11:
             awning_3d(m,.06,w*.83,-.04,2.19,.65)
             chimney(m,w-.39,d*.67,h+.45,.79,.39)
