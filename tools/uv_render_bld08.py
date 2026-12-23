@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -25,8 +26,9 @@ W, D, H = 5.6, 4.9, 3.25
 EAVE, RIDGE = 3.20, 4.95
 E = .26
 CX, CY = W / 2, D / 2
-INK = (59, 50, 44)
+INK = (59, 46, 37)
 PAPER = (239, 227, 202)
+PAPER_TEX = ROOT / "web/assets/art/ui/title_paper_tex.png"
 P2 = .8944271909999159
 P1 = .4472135954999579
 VIEW = np.array((.5, -.5, 1.), np.float64)
@@ -48,31 +50,46 @@ def project(v: np.ndarray) -> np.ndarray:
                      (v[..., 0] - v[..., 1]) * P1 - v[..., 2]), axis=-1)
 
 
+@lru_cache(maxsize=8)
+def _paper_grain(h: int, w: int) -> np.ndarray:
+    with Image.open(PAPER_TEX) as im:
+        gray = np.asarray(im.convert("L"), dtype=np.float32)
+    tiled = np.tile(gray, (math.ceil(h / gray.shape[0]),
+                           math.ceil(w / gray.shape[1])))[:h, :w]
+    return np.clip(tiled / max(float(gray.mean()), 1e-6), .85, 1.15)
+
+
 def clean_gouache_tex(img_arr: np.ndarray, is_dark_wall: bool = False,
                       is_roof: bool = False) -> np.ndarray:
-    # Preserve source ink pixels exactly through the smoothing and palette pass.
+    # Identify source pen strokes before smoothing and palette adjustment.
     original = img_arr.astype(np.float32)
     luminance = original @ np.array((.2126, .7152, .0722), np.float32)
     ink = luminance < 85
-    clean = cv2.bilateralFilter(img_arr, d=7, sigmaColor=36, sigmaSpace=22)
-    clean = cv2.bilateralFilter(clean, d=7, sigmaColor=36, sigmaSpace=22)
+    clean = cv2.bilateralFilter(img_arr, d=7, sigmaColor=46, sigmaSpace=26)
+    clean = cv2.bilateralFilter(clean, d=7, sigmaColor=46, sigmaSpace=26)
     color = clean.astype(np.float32)
     if is_roof:
         hsv = cv2.cvtColor(clean, cv2.COLOR_RGB2HSV).astype(np.float32)
-        hsv[..., 1] = np.clip(hsv[..., 1] * 1.08, 0, 255)
+        hsv[..., 1] = np.clip(hsv[..., 1] * .68, 0, 255)
         color = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB).astype(np.float32)
-        color = np.clip((color - 128) * 1.04 + 132, 0, 255)
+        color = np.clip((color - 128) * .96 + 128, 0, 255)
+        color = np.where((~ink)[..., None],
+                         color * .84 + np.array((182, 102, 74), np.float32) * .16,
+                         color)
     elif is_dark_wall:
-        # Shift discolored plaster toward slate blue while retaining blue glass.
-        blue = (color[..., 2] > color[..., 0] * 1.04) & (color[..., 1] > color[..., 0])
-        plaster = (~blue & ~ink & (luminance < 210))[..., None]
-        color = np.where(plaster, color * .72 + np.array((125, 153, 173)) * .28, color)
+        glass = ((color[..., 2] > color[..., 0] * 1.06) &
+                 (color[..., 1] > color[..., 0] * 1.02) & (luminance < 118))
+        plaster = (~glass & ~ink)[..., None]
+        clean_lum = (color @ np.array((.2126, .7152, .0722), np.float32))[..., None]
+        warm_stone = np.clip((clean_lum / 165.0) * 0.24 + 0.76, 0.72, 1.12) * np.array((206, 193, 169), np.float32)
+        color = np.where(plaster, color * .14 + warm_stone * .86, color)
+        color = np.where((glass & ~ink)[..., None],
+                         color * .65 + np.array((76, 94, 102), np.float32) * .35,
+                         color)
     else:
-        cream = np.array((247, 241, 227), np.float32)
-        lift = np.clip((luminance - 85) / 100, 0, 1)[..., None]
-        color = color * (1 - .16 * lift) + cream * (.16 * lift)
-        color = np.where((~ink)[..., None], np.maximum(color, clean.astype(np.float32) + 3), color)
-    color[ink] = original[ink] * .84
+        cream = np.array((240, 229, 206), np.float32)
+        color = np.where((~ink)[..., None], color * .62 + cream * .38, color)
+    color[ink] = np.asarray(INK, np.float32) * .65 + original[ink] * .35
     return np.clip(color, 0, 255).astype(np.uint8)
 
 
@@ -97,13 +114,19 @@ def textures() -> dict[str, np.ndarray]:
     # The entrance is central in the front atlas; keep the crop within the door.
     wood = front[int(front.shape[0] * .51):int(front.shape[0] * .86),
                  int(front.shape[1] * .43):int(front.shape[1] * .57)].copy()
+    wood_color = wood.astype(np.float32)
+    wood_lum = wood_color @ np.array((.2126, .7152, .0722), np.float32)
+    wood_color = wood_color * .82 + wood_lum[..., None] * .18
+    wood = np.clip(wood_color * .88 +
+                   np.array((156, 112, 74), np.float32) * .12,
+                   0, 255).astype(np.uint8)
     stone = front[int(front.shape[0] * .91):int(front.shape[0] * .98),
                   int(front.shape[1] * .25):int(front.shape[1] * .75)].copy()
     solid = lambda rgb: np.array([[rgb]], np.uint8)
     return dict(roof=roof, front=front, side=side, clock=clock,
                 plaster=plaster, wood=wood, stone=stone,
-                ink=solid(INK), cap_light=solid((201, 91, 63)),
-                cap_dark=solid((174, 64, 43)), brass=solid((188, 143, 66)))
+                ink=solid(INK), cap_light=solid((178, 96, 68)),
+                cap_dark=solid((144, 70, 48)), brass=solid((176, 134, 68)))
 
 
 def mesh() -> list[Face]:
@@ -301,8 +324,25 @@ def render(faces: list[Face], tex: dict[str,np.ndarray]):
         normals[y0:y1,x0:x1][valid]=n
         old[valid]=zz[valid]
     alpha=(np.isfinite(depth).astype(np.uint8)*255)
-    # Only the exterior gets a contour. Drawing at supersampled resolution
-    # yields approximately 1.2 final pixels after Lanczos reduction.
+    inside = cv2.erode(alpha, np.ones((3, 3), np.uint8)) > 0
+    normal_crease = np.zeros((h, w), dtype=bool)
+    depth_crease = np.zeros((h, w), dtype=bool)
+    for current, neighbor, current_depth, neighbor_depth, edge_norm, edge_depth in (
+            (normals[:, :-1], normals[:, 1:], depth[:, :-1], depth[:, 1:],
+             normal_crease[:, :-1], depth_crease[:, :-1]),
+            (normals[:-1, :], normals[1:, :], depth[:-1, :], depth[1:, :],
+             normal_crease[:-1, :], depth_crease[:-1, :])):
+        # Both samples must belong to visible geometry before comparing them.
+        finite = np.isfinite(current_depth) & np.isfinite(neighbor_depth)
+        delta = np.zeros_like(current_depth)
+        np.subtract(current_depth, neighbor_depth, out=delta, where=finite)
+        edge_norm |= finite & (np.sum(current * neighbor, axis=-1) < .72)
+        edge_depth |= finite & (np.abs(delta) > .18)
+    crease = (normal_crease | depth_crease) & inside
+    rgb[crease] = np.clip(rgb[crease].astype(np.float32) * .24 +
+                          np.asarray(INK, np.float32) * .76,
+                          0, 255).astype(np.uint8)
+    # Exterior contour at supersampled resolution.
     exterior=cv2.dilate(alpha,np.ones((3,3),np.uint8))
     outline=cv2.dilate(alpha,np.ones((3,3),np.uint8))>0
     outline &= cv2.erode(alpha,np.ones((3,3),np.uint8))==0
@@ -312,8 +352,18 @@ def render(faces: list[Face], tex: dict[str,np.ndarray]):
     rgba=Image.fromarray(np.dstack((rgb,alpha)),"RGBA").resize(
         FINAL,Image.Resampling.LANCZOS)
     sharp = rgba.convert("RGB").filter(ImageFilter.UnsharpMask(
-        radius=1.0, percent=85, threshold=2))
-    rgba = Image.merge("RGBA", (*sharp.split(), rgba.getchannel("A")))
+        radius=.8, percent=65, threshold=2))
+    final_alpha = rgba.getchannel("A")
+    final_rgb = np.asarray(sharp, dtype=np.float32).copy()
+    opaque = np.asarray(final_alpha) > 0
+    final_rgb[opaque] = (final_rgb[opaque] * .94 +
+                         np.asarray(PAPER, np.float32) * .06)
+    paper_mult = 1.0 + (_paper_grain(FINAL[1], FINAL[0]) - 1.0) * .42
+    final_rgb[opaque] *= paper_mult[opaque, None]
+    final_rgb[~opaque] = 0
+    final_rgb = np.clip(final_rgb, 0, 255).astype(np.uint8)
+    rgba = Image.merge("RGBA", (*Image.fromarray(final_rgb, "RGB").split(),
+                                final_alpha))
     encoded=np.clip((normals*.5+.5)*255*.45+
                     np.array((128,128,255),np.float32)*.55,0,255).astype(np.uint8)
     encoded[alpha==0]=0
