@@ -234,11 +234,11 @@ vec3 shadeOceanSurface(
   float tropicMix = 1.0 - smoothstep(1800.0, 6400.0, absLat);
   float polarMix = smoothstep(10500.0, 16500.0, absLat);
   vec2 facet = planarFacet(worldPx + uOceanDrift * 0.12, 56.0);
-  vec3 pureOcean = mix(vec3(0.031, 0.188, 0.267), vec3(0.067, 0.310, 0.404), facet.x);
+  vec3 pureOcean = mix(vec3(0.185, 0.310, 0.375), vec3(0.285, 0.430, 0.495), facet.x);
   pureOcean += vec3(0.004, 0.010, 0.012) * facet.y;
-  pureOcean = mix(pureOcean, vec3(0.050, 0.31, 0.57), tropicMix * 0.24);
-  pureOcean = mix(pureOcean, vec3(0.035, 0.16, 0.36), polarMix * 0.28);
-  pureOcean = mix(pureOcean, vec3(0.028, 0.11, 0.26), uStormMix * 0.72);
+  pureOcean = mix(pureOcean, vec3(0.220, 0.405, 0.475), tropicMix * 0.24);
+  pureOcean = mix(pureOcean, vec3(0.205, 0.285, 0.340), polarMix * 0.28);
+  pureOcean = mix(pureOcean, vec3(0.160, 0.225, 0.275), uStormMix * 0.72);
   vec3 oceanAlbedo = mix(albedo, pureOcean, deepMask * 0.85);
   oceanAlbedo = mix(oceanAlbedo, pureOcean, deepMask * 0.92);
   oceanAlbedo *= 1.0 + clamp((wN.x + wN.y) * 0.36, -0.16, 0.28) * deepMask;
@@ -255,7 +255,7 @@ vec3 shadeOceanSurface(
     float ribbon = smoothstep(0.66, 0.84, st.r * 0.72 + st.g * 0.28);
     float segments = smoothstep(0.18, 0.65, sin(flowPhase + st.g * 6.28318));
     float streak = ribbon * segments * smoothstep(0.16, 0.75, curMag);
-    oceanAlbedo = mix(oceanAlbedo, vec3(0.18, 0.56, 0.63), streak * deepMask * 0.34 * (1.0 - uNightMix * 0.50));
+    oceanAlbedo = mix(oceanAlbedo, vec3(0.450, 0.580, 0.615), streak * deepMask * 0.34 * (1.0 - uNightMix * 0.50));
   }
 
   float surfFoam = 0.0;
