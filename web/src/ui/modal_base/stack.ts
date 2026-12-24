@@ -17,6 +17,7 @@ const COMPOSITE_PORTRAIT_SEEDS = new Set<number>([
   61094, 61472, 61534, 62127, 63102, 63756, 63923, 64091,
   64293, 64739, 64876, 65160, 65431, 65526
 ]);
+const COMPOSITE_PORTRAIT_SEED_LIST = Array.from(COMPOSITE_PORTRAIT_SEEDS);
 const composedCache = new Map<string, string>();
 
 const SCROLL_SELECTORS = [
@@ -132,73 +133,24 @@ export function createScrollMemory(initialRoot: HTMLElement | null = null): Scro
 
 const COMPOSED_CACHE_MAX = 64;
 
-/** 渲染 5 层拼合随机头像 (part_a..e.png)，缓存命中时同步返回 dataURL */
+/** 返回已缓存的拼合头像图片地址 */
 export function getComposedPortraitCached(type: number, parts: number): string | null {
-  const s = Math.max(0, Math.min(6, type));
-  return composedCache.get(`${s}_${parts}`) ?? null;
+  return composedCache.get(`${type}_${parts}`) ?? null;
 }
 
 export async function getComposedPortraitSrc(art: any, type: number, parts: number): Promise<string | null> {
   if (!art) return null;
-  const s = Math.max(0, Math.min(6, type));
-  const p = parts;
-  const key = `${s}_${p}`;
-  if (composedCache.has(key)) return composedCache.get(key)!;
-
-  const layers: [string, number, number][] = [
-    ["a", p & 7, 0],
-    ["b", (p >> 3) & 7, 33],
-    ["c", (p >> 8) & 7, 21],
-    ["d", (p >> 6) & 3, 29],
-    ["e", (p >> 11) & 7, 45],
-  ];
-  const imgs = await Promise.all(
-    layers.map(async ([k]) => {
-      const meta = art.kaoPartSheet?.(k);
-      if (!meta) return null;
-      const url = `${art.baseUrl}/${meta.path}`;
-      return art.getImage?.(url) || (await art.loadImage?.(url).catch(() => null));
-    }),
-  );
-  const metaA = art.kaoPartSheet?.("a");
-  const imgA = imgs[0];
-  const scale = metaA && imgA ? Math.max(1, Math.min(4, Math.round((imgA.naturalWidth || metaA.w) / metaA.w))) : 1;
-  const cw = 64 * scale;
-  const ch = 80 * scale;
-  const cv = document.createElement("canvas");
-  cv.width = cw;
-  cv.height = ch;
-  const ctx = cv.getContext("2d");
-  if (!ctx) return null;
-  ctx.fillStyle = "#141c2b";
-  ctx.fillRect(0, 0, cw, ch);
-  ctx.imageSmoothingEnabled = scale > 1;
-  for (let i = 0; i < layers.length; i++) {
-    const [k, idx, yOff] = layers[i];
-    const meta = art.kaoPartSheet?.(k);
-    const img = imgs[i];
-    if (!meta || !img) continue;
-    const scaleX = (img.naturalWidth || meta.w) / meta.w;
-    const scaleY = (img.naturalHeight || meta.h) / meta.h;
-    ctx.drawImage(
-      img,
-      idx * meta.tileW * scaleX,
-      s * meta.tileH * scaleY,
-      meta.tileW * scaleX,
-      meta.tileH * scaleY,
-      0,
-      yOff * scale,
-      meta.tileW * scale,
-      meta.tileH * scale,
-    );
-  }
-  const dataUrl = scale > 1 ? cv.toDataURL("image/jpeg", 0.92) : cv.toDataURL("image/png");
+  if (!art.baseUrl) return null;
+  const idx = ((parts * 2654435761) ^ (type * 40503)) >>> 0;
+  const seed = COMPOSITE_PORTRAIT_SEED_LIST[idx % COMPOSITE_PORTRAIT_SEED_LIST.length];
+  const url = `${art.baseUrl}/portraits/composite/${seed}.png`;
+  const key = `${type}_${parts}`;
   if (composedCache.size >= COMPOSED_CACHE_MAX) {
     const oldest = composedCache.keys().next().value;
     if (oldest !== undefined) composedCache.delete(oldest);
   }
-  composedCache.set(key, dataUrl);
-  return dataUrl;
+  composedCache.set(key, url);
+  return url;
 }
 
 export interface PersonPortraitOptions {
