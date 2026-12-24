@@ -1,0 +1,222 @@
+{
+  "ref_stage10_disc_01.png": [
+    "disc_000.png",
+    "disc_001.png",
+    "disc_002.png",
+    "disc_003.png",
+    "disc_004.png",
+    "disc_005.png",
+    "disc_006.png",
+    "disc_007.png",
+    "disc_008.png"
+  ],
+  "ref_stage10_disc_02.png": [
+    "disc_009.png",
+    "disc_010.png",
+    "disc_011.png",
+    "disc_012.png",
+    "disc_013.png",
+    "disc_014.png",
+    "disc_015.png",
+    "disc_016.png",
+    "disc_017.png"
+  ],
+  "ref_stage10_disc_03.png": [
+    "disc_018.png",
+    "disc_019.png",
+    "disc_020.png",
+    "disc_021.png",
+    "disc_022.png",
+    "disc_023.png",
+    "disc_024.png",
+    "disc_025.png",
+    "disc_026.png"
+  ],
+  "ref_stage10_disc_04.png": [
+    "disc_027.png",
+    "disc_028.png",
+    "disc_029.png",
+    "disc_030.png",
+    "disc_031.png",
+    "disc_032.png",
+    "disc_033.png",
+    "disc_034.png",
+    "disc_035.png"
+  ],
+  "ref_stage10_disc_05.png": [
+    "disc_036.png",
+    "disc_037.png",
+    "disc_038.png",
+    "disc_039.png",
+    "disc_040.png",
+    "disc_041.png",
+    "disc_042.png",
+    "disc_043.png",
+    "disc_044.png"
+  ],
+  "ref_stage10_disc_06.png": [
+    "disc_045.png",
+    "disc_046.png",
+    "disc_047.png",
+    "disc_048.png",
+    "disc_049.png",
+    "disc_050.png",
+    "disc_051.png",
+    "disc_052.png",
+    "disc_053.png"
+  ],
+  "ref_stage10_disc_07.png": [
+    "disc_054.png",
+    "disc_055.png",
+    "disc_056.png",
+    "disc_057.png",
+    "disc_058.png",
+    "disc_059.png",
+    "disc_060.png",
+    "disc_061.png",
+    "disc_062.png"
+  ],
+  "ref_stage10_disc_08.png": [
+    "disc_063.png",
+    "disc_064.png",
+    "disc_065.png",
+    "disc_066.png",
+    "disc_067.png",
+    "disc_068.png",
+    "disc_069.png",
+    "disc_070.png",
+    "disc_071.png"
+  ],
+  "ref_stage10_disc_09.png": [
+    "disc_072.png",
+    "disc_073.png",
+    "disc_074.png",
+    "disc_075.png",
+    "disc_076.png",
+    "disc_077.png",
+    "disc_078.png",
+    "disc_079.png",
+    "disc_080.png"
+  ],
+  "ref_stage10_disc_10.png": [
+    "disc_081.png",
+    "disc_082.png",
+    "disc_083.png",
+    "disc_084.png",
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "ref_stage10_gdisc_01.png": [
+    "disc_003.png",
+    "disc_012.png",
+    "disc_013.png",
+    "disc_014.png",
+    "disc_015.png",
+    "disc_016.png",
+    "disc_018.png",
+    "disc_058.png",
+    "disc_076.png"
+  ],
+  "ref_stage10_gdisc_02.png": [
+    "disc_077.png",
+    "disc_085.png",
+    "disc_086.png",
+    "disc_087.png",
+    "disc_088.png",
+    "disc_089.png",
+    "disc_090.png",
+    "disc_091.png",
+    "disc_092.png"
+  ],
+  "ref_stage10_gdisc_03.png": [
+    "disc_093.png",
+    "disc_094.png",
+    "disc_095.png",
+    "disc_096.png",
+    "disc_097.png",
+    "disc_098.png",
+    "disc_099.png",
+    "disc_100.png",
+    "disc_101.png"
+  ],
+  "ref_stage10_gdisc_04.png": [
+    "disc_102.png",
+    "disc_103.png",
+    "disc_104.png",
+    "disc_105.png",
+    "disc_106.png",
+    "disc_107.png",
+    "disc_108.png",
+    "disc_109.png",
+    "disc_110.png"
+  ],
+  "ref_stage10_gdisc_05.png": [
+    "disc_111.png",
+    "disc_112.png",
+    "disc_113.png",
+    "disc_114.png",
+    "disc_115.png",
+    "disc_116.png",
+    "disc_117.png",
+    "disc_118.png",
+    "disc_119.png"
+  ],
+  "ref_stage10_gdisc_06.png": [
+    "disc_120.png",
+    "disc_121.png",
+    "disc_122.png",
+    "disc_123.png",
+    "disc_124.png",
+    "disc_125.png",
+    "disc_126.png",
+    "disc_127.png",
+    "disc_128.png"
+  ],
+  "ref_stage10_gdisc_07.png": [
+    "disc_129.png",
+    "disc_130.png",
+    "disc_131.png",
+    "disc_132.png",
+    "disc_133.png",
+    "disc_134.png",
+    "disc_135.png",
+    "disc_136.png",
+    "disc_137.png"
+  ],
+  "ref_stage10_gdisc_08.png": [
+    "disc_138.png",
+    "disc_139.png",
+    "disc_140.png",
+    "disc_141.png",
+    "disc_142.png",
+    "disc_143.png",
+    "disc_144.png",
+    "disc_145.png",
+    "disc_146.png"
+  ],
+  "ref_stage10_gdisc_09.png": [
+    "disc_147.png",
+    "disc_148.png",
+    "disc_149.png",
+    "disc_150.png",
+    "disc_151.png",
+    "disc_152.png",
+    "disc_153.png",
+    "disc_154.png",
+    "disc_155.png"
+  ],
+  "ref_stage10_gdisc_10.png": [
+    "disc_156.png",
+    "disc_157.png",
+    "disc_158.png",
+    "disc_159.png",
+    "disc_160.png",
+    "disc_161.png",
+    "disc_162.png",
+    "disc_163.png",
+    "disc_164.png"
+  ]
+}
