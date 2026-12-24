@@ -356,3 +356,21 @@ html.uw2-topbar-collapsed #uw2-topbar,
 .uw2-world-hud.at-sea .uw2-hud-tr-wrap > .uw2-hud-card {
   top: calc(var(--uw2-topbar-offset) + 68px + var(--uw2-safe-top)) !important;
 }
+
+.uw2-world-hud .uw2-card.uw2-hud-compass {
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  box-shadow: 0 6px 16px rgba(58, 40, 24, .28), 0 2px 5px rgba(58, 40, 24, .18);
+}
+.uw2-world-hud .uw2-hud-compass-inner {
+  color: #3b2e25;
+  font-family: var(--uw2-font-serif);
+  font-size: 9px;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 250, 238, .85);
+}
+.uw2-world-hud .uw2-hud-compass-n { color: #9e3e28; top: 8px; }
+.uw2-world-hud .uw2-hud-compass-s { bottom: 8px; }
+.uw2-world-hud .uw2-hud-compass-w { left: 9px; }
+.uw2-world-hud .uw2-hud-compass-e { right: 9px; }
