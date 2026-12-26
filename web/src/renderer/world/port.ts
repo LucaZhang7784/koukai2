@@ -147,16 +147,20 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
         const bottom = project(bx + bw, by + bh);
         const isoW = right.x - left.x;
         const isoH = isoW * (bh / Math.max(1, bw));
-        const xPx = left.x;
-        const yPx = bottom.y - isoH - spriteYShift;
-        if (xPx + isoW < -128 || xPx > vw + 128 || bottom.y < -128 || yPx > vh + 128) continue;
-        visibleBuildings.push({ xPx, yPx, sortY: project(bx + bw * 0.5, by + bh * 0.5).y, w: isoW, h: isoH, isoX0: bx, isoY0: by, isoX1: bx + bw, isoY1: by + bh, uvRect: b.uvRect });
+        const w = isoW * 1.25;
+        const h = isoH * 1.25;
+        const xPx = left.x + (isoW - w) * 0.5;
+        const yPx = bottom.y - spriteYShift - h;
+        if (xPx + w < -128 || xPx > vw + 128 || yPx + h < -128 || yPx > vh + 128) continue;
+        visibleBuildings.push({ xPx, yPx, sortY: project(bx + bw * 0.5, by + bh * 0.5).y, w, h, isoX0: bx, isoY0: by, isoX1: bx + bw, isoY1: by + bh, uvRect: b.uvRect });
       } else {
         if (!onScreen(project(bx + bw * 0.5, by + bh).x, project(bx + bw * 0.5, by + bh).y, Math.max(128, bw, bh))) continue;
+        const w = bw * 1.25;
+        const h = bh * 1.25;
         visibleBuildings.push({
-          ...upright(bx + bw * 0.5, by + bh - spriteYShift, bw, bh),
-          w: bw,
-          h: bh,
+          ...upright(bx + bw * 0.5, by + bh - spriteYShift, w, h),
+          w,
+          h,
           uvRect: b.uvRect,
         });
       }
@@ -172,7 +176,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
     const spPadU = 0.5 / Math.max(1, scols * 128);
     const spPadV = 0.5 / Math.max(1, srows * 128);
     for (const sh of portLayout.ships) {
-      const sw = Math.round(sh.size * TILE);
+      const sw = Math.round(sh.size * TILE * 1.20);
       const shPx = sw;
       const bob = Math.sin(tNow * 0.0022 + sh.x * 0.7 + sh.y * 0.5) * 1.4;
       if (!onScreen(project(sh.x * TILE - camPxX, sh.y * TILE - camPxY).x, project(sh.x * TILE - camPxX, sh.y * TILE - camPxY).y, Math.max(128, sw))) continue;

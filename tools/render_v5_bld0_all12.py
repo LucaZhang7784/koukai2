@@ -443,12 +443,21 @@ def warehouse():
     for x in (-2.3,-1.18,0,1.18,2.3):
         m.beam((x,-1.03,.12),(x,-1.03,1.91),.12)
         m.beam((x,1.02,.12),(x,1.02,1.91),.10)
-    for x0,x1 in ((-2.22,-1.2),(-1.16,-.03),(.03,1.15),(1.2,2.26)):
-        m.beam((x0,-1.05,.32),(x1,-1.05,1.65),.075)
-        m.beam((x1,-1.05,.32),(x0,-1.05,1.65),.075)
+    # Corner braces ONLY on the outer bays so center bays stay open for doors & windows!
+    for x0,x1 in ((-2.22,-1.2),(1.2,2.26)):
+        m.beam((x0,-1.05,.24),(x1,-1.05,0.92),.065)
+        m.beam((x0,1.04,.24),(x1,1.04,0.92),.065)
+    # Clear arched windows on BOTH long walls (upper bays, completely unobstructed!)
+    for x in (-1.72, -0.58, 0.58, 1.72):
+        m.arch(x, -1.01, 1.15, .36, .52)
+        m.arch(x, 1.01, 1.15, .36, .52)
+    # Clear arched windows on the right & left gable walls
+    for y in (-0.42, 0.42):
+        m.arch(2.35, y, 0.85, .34, .52)
+        m.arch(-2.38, y, 0.85, .34, .52)
     for x in (-.73,.73):
-        m.box(x-.48,-1.06,.12,x+.48,-1.015,1.23,"wood")
-        m.beam((x,-1.085,.14),(x,-1.085,1.2),.055,"copper")
+        m.box(x-.48,-1.06,.12,x+.48,-1.015,1.02,"wood")
+        m.beam((x,-1.085,.14),(x,-1.085,1.00),.055,"copper")
     m.beam((0,-1.08,2.51),(0,-1.76,2.51),.12)
     m.beam((0,-1.72,2.5),(0,-1.72,1.88),.025,"copper")
     m.cylinder(0,-1.72,1.84,1.96,.10,"wood",8)
