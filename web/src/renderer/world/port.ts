@@ -81,17 +81,31 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const sx = Math.round(nx * TILE) - camPxX;
       const sy = Math.round(ny * TILE) - camPxY;
       if (!onScreen(project(sx + TILE, sy + TILE * 2).x, project(sx + TILE, sy + TILE * 2).y, 128)) continue;
-      const anim = i >= 4 ? (portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1)) : (((n.x + n.y) & 1) === 0 ? 1 : 0);
+      const npcMoving = nTw.elapsed < nTw.dur || Math.hypot(nx - n.x, ny - n.y) > 0.02;
+      const anim = i >= 4
+        ? (portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1))
+        : (npcMoving ? (Math.floor((tNow + i * 70) / 140) & 1) : (((n.x + n.y) & 1) === 0 ? 1 : 0));
+      const npcCycle = (tNow + i * 190) * 0.0135;
+      const npcBob = npcMoving ? Math.abs(Math.sin(npcCycle)) * 3.4 : Math.sin((tNow + i * 430) * 0.0024) * 0.6;
+      const npcSquash = npcMoving ? Math.cos(npcCycle * 2) * 0.035 : 0;
+      const npcW = TILE * 2 * (1 + npcSquash);
+      const npcH = TILE * 2 * (1 - npcSquash);
       const localIdx = i >= 4 ? (n.d + 12) * 2 + anim : ((i & 1) * 4 + n.d + 4) * 2 + anim;
       const globalIdx = 48 + Math.max(0, Math.min(23, localIdx - 8));
-      visibleSprites.push({ spriteIdx: globalIdx, ...upright(sx + TILE, sy + TILE * 2, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
+      visibleSprites.push({ spriteIdx: globalIdx, ...upright(sx + TILE, sy + TILE * 2 - npcBob, npcW, npcH), w: npcW, h: npcH });
     }
   } else {
     portSmoothBox.v.npcs.fill(undefined);
   }
 
   const hDir = portScene._lastDir ?? 2;
-  const hPhase = portScene.phase ? 1 : 0;
+  const heroMoving = heroTw.elapsed < heroTw.dur || Math.hypot(visHeroX - heroWX, visHeroY - heroWY) > 0.02;
+  const heroCycle = tNow * 0.015;
+  const hPhase = heroMoving ? (Math.floor(tNow / 135) & 1) : (portScene.phase ? 1 : 0);
+  const heroBob = heroMoving ? Math.abs(Math.sin(heroCycle)) * 4.2 : 0;
+  const heroSquash = heroMoving ? Math.cos(heroCycle * 2) * 0.048 : 0;
+  const heroW = TILE * 2 * (1 + heroSquash);
+  const heroH = TILE * 2 * (1 - heroSquash);
   const isMirandaDisguised = isMirandaOttomanDisguised(portScene.m);
   const heroSpriteRow =
     typeof portScene._overrideHeroSpriteRow === "number"
@@ -103,7 +117,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   const hxPx = Math.round(visHeroX * TILE) - camPxX;
   const hyPx = Math.round(visHeroY * TILE) - camPxY;
   if (!portScene._hideHeroSprite) {
-    visibleSprites.push({ spriteIdx: heroSpriteIdx, ...upright(hxPx + TILE, hyPx + TILE * 2, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
+    visibleSprites.push({ spriteIdx: heroSpriteIdx, ...upright(hxPx + TILE, hyPx + TILE * 2 - heroBob, heroW, heroH), w: heroW, h: heroH });
   }
   if (Array.isArray(portScene._extraCutsceneSprites)) {
     for (const ex of portScene._extraCutsceneSprites) {

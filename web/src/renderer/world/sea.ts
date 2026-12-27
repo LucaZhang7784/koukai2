@@ -503,6 +503,38 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
   let heroScreenX = vw * 0.5;
   let heroScreenY = vh * 0.5;
 
+  // 平滑船体转向状态（消除离散 4 向精灵切换时的“纸片瞬间翻转”）
+  const turnMap = ((seaScene as any)._shipTurnMap ??= new Map<number, { ang: number; lastMs: number; turnVel: number }>()) as Map<number, { ang: number; lastMs: number; turnVel: number }>;
+  const wrapAngle = (a: number): number => {
+    let r = a;
+    while (r > Math.PI) r -= Math.PI * 2;
+    while (r < -Math.PI) r += Math.PI * 2;
+    return r;
+  };
+  const smoothShipHeading = (ref: number, targetDir8: number, now: number): { visDir8: number; scaleX: number; turnDip: number } => {
+    const targetAng = (targetDir8 & 7) * (Math.PI / 4);
+    const prev = turnMap.get(ref);
+    if (!prev || now - prev.lastMs > 400) {
+      turnMap.set(ref, { ang: targetAng, lastMs: now, turnVel: 0 });
+      return { visDir8: targetDir8 & 7, scaleX: 1, turnDip: 0 };
+    }
+    const dtSec = Math.min(0.05, Math.max(0.001, (now - prev.lastMs) / 1000));
+    const diff = wrapAngle(targetAng - prev.ang);
+    const maxStep = 4.2 * dtSec; // ~0.38s for 90° turn, ~0.75s for 180° turn passing through bow-on frames
+    const step = Math.abs(diff) <= maxStep ? diff : Math.sign(diff) * maxStep;
+    const nextAng = prev.ang + step;
+    const absDiff = Math.abs(diff);
+    const turning = absDiff > 0.04;
+    turnMap.set(ref, { ang: nextAng, lastMs: now, turnVel: step / dtSec });
+    // 将连续角度量化为 0..7 航向，自然经过中间船头/船尾过渡帧（如 E→S→W 或 E→N→W）
+    const visDir8 = (Math.round(nextAng / (Math.PI / 4)) % 8 + 8) % 8;
+    // 在左右象限切换的中点施加柔和的船体透视收窄（绝不压成 0 纸片）
+    const turnEase = turning ? Math.sin(Math.min(Math.PI, (absDiff / Math.PI) * Math.PI)) : 0;
+    const scaleX = 1.0 - Math.min(0.32, turnEase * 0.32);
+    const turnDip = Math.min(2.5, turnEase * 2.5);
+    return { visDir8, scaleX, turnDip };
+  };
+
   const pushFleetSprite = (fl: FleetView, k: number, isHero: boolean) => {
     let pos: { wx: number; wy: number };
     if (isHero) {
@@ -531,7 +563,8 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
       const shipId = fleetShipSlot(fl, 0).ship;
       spriteOffset = ((m.ship(shipId).flags & ShipFlag.LARGE) << 8) + 0x2000;
     }
-    const d = Tdir[fl.dir & 7].spriteDirection + 16;
+    const { visDir8, scaleX, turnDip } = smoothShipHeading(fl.ref, fl.dir & 7, tNow);
+    const d = Tdir[visDir8].spriteDirection + 16;
     const sailPhase = Math.floor(tNow / 240);
     const animBit = isHero
       ? (heroStopped ? 0 : (sailPhase & 1))
@@ -540,13 +573,15 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
       ? spriteOffset + ((d * 2 + animBit) << 9)
       : spriteOffset + (d << 10) + (animBit << 9);
     const idx = (spriteOffset - 0x4000) >> 9;
-    const sw = Math.round(TILE * 2);
-    const sh = Math.round(TILE * 2);
+    const baseSz = Math.round(TILE * 2);
+    const sw = Math.round(baseSz * scaleX);
+    const sh = baseSz;
+    const bob = Math.sin(tNow * 0.003 + k * 1.1) * 1.0 + turnDip;
     const dx = anchor.x - sw * 0.5;
-    const dy = anchor.y - sh;
+    const dy = anchor.y - sh + bob;
     let wakeDir: [number, number] | undefined;
     if (!isHero && !paused && fl.dir < 8) {
-      const ang = ((fl.dir & 7) * Math.PI) / 4;
+      const ang = (visDir8 * Math.PI) / 4;
       const logicalDir = [Math.sin(ang), -Math.cos(ang)];
       if (ISO_ENABLED) {
         const dx = (logicalDir[0] - logicalDir[1]) * Math.SQRT1_2;
