@@ -99,9 +99,16 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
 
   const hDir = portScene._lastDir ?? 2;
   const heroMoving = heroTw.elapsed < heroTw.dur || Math.hypot(visHeroX - heroWX, visHeroY - heroWY) > 0.02;
-  const heroCycle = tNow * 0.011;
-  const hPhase = heroMoving ? (Math.floor(tNow / 160) & 1) : 0;
-  const heroBob = heroMoving ? Math.abs(Math.sin(heroCycle)) * 1.2 : 0;
+  // 1993 港内步行节奏感：将左右脚交替与步态起伏严格锁定到实际格步进度，而非脱节的墙钟时间
+  const pState = portScene as any;
+  const tileKey = `${heroWX},${heroWY}`;
+  if (pState._heroLastTileKey !== tileKey) {
+    pState._heroLastTileKey = tileKey;
+    pState._heroStepCount = ((pState._heroStepCount ?? 0) + 1) | 0;
+  }
+  const stepProg = heroTw.dur > 0 ? Math.min(1, Math.max(0, heroTw.elapsed / heroTw.dur)) : 0;
+  const hPhase = heroMoving ? ((pState._heroStepCount ?? 0) & 1) : 0;
+  const heroBob = heroMoving ? Math.sin(stepProg * Math.PI) * 1.8 : 0;
   const heroW = TILE * 2;
   const heroH = TILE * 2;
   const isMirandaDisguised = isMirandaOttomanDisguised(portScene.m);

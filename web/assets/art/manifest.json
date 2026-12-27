@@ -643,7 +643,11 @@
     }
   },
   "discoveries": {
-    "132": { "path": "discoveries/disc_132.png", "w": 48, "h": 48 },
+    "132": {
+      "path": "discoveries/disc_132.png",
+      "w": 48,
+      "h": 48
+    },
     "0": {
       "path": "discoveries/disc_000.png",
       "w": 48,
@@ -1757,13 +1761,13 @@
     },
     "sea_ships": {
       "path": "sheets/sea_ships.png",
-      "w": 256,
+      "w": 512,
       "h": 128,
       "tileW": 32,
       "tileH": 32,
-      "cols": 8,
+      "cols": 16,
       "rows": 4,
-      "count": 32
+      "count": 64
     },
     "naval_battle": {
       "path": "sheets/naval_battle.png",

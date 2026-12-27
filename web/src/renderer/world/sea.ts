@@ -1,5 +1,4 @@
 // renderer/world/sea.ts — 海上宽屏渲染与舰队平滑插值
-import { NAVIGATION_STEPS } from "../../data/sea_rules.ts";
 import { FleetFlag, GameConst, SeaFlag2, Weather, PortRegion, DiscoveryFlag, ShipFlag } from "../../model/flags.ts";
 import { WorldConst, fleetByRef, fleetShipSlot, getSeaEnv } from "../../model/world_helpers.ts";
 import { ISO_ENABLED, ISO_Y_SCALE, logicalToIso, isoToLogical } from "../../platform/iso.ts";
@@ -496,43 +495,42 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
   };
 
   const w = m.globals.weather & Weather.KIND_MASK;
-  const Tdir = NAVIGATION_STEPS;
   const heroId = m.globals.hero;
 
   const visibleSprites: StageSprite[] = [];
   let heroScreenX = vw * 0.5;
   let heroScreenY = vh * 0.5;
 
-  // 平滑船体转向状态（消除离散 4 向精灵切换时的“纸片瞬间翻转”）
-  const turnMap = ((seaScene as any)._shipTurnMap ??= new Map<number, { ang: number; lastMs: number; turnVel: number }>()) as Map<number, { ang: number; lastMs: number; turnVel: number }>;
+  // 平滑船体转向状态：直接驱动 sea_ships.png 全 16 角度 3D 等距转盘（col 0=N, 2=NE, 4=E, 6=SE, 8=S, 10=SW, 12=W, 14=NW）
+  // 严格对齐 web/src/platform/iso.ts logicalToIso 屏幕移动矢量，零纸片压扁，带沉稳木船舵感与浪涌节奏
+  const turnMap = ((seaScene as any)._shipTurnMap ??= new Map<number, { ang: number; lastMs: number }>()) as Map<number, { ang: number; lastMs: number }>;
   const wrapAngle = (a: number): number => {
     let r = a;
     while (r > Math.PI) r -= Math.PI * 2;
     while (r < -Math.PI) r += Math.PI * 2;
     return r;
   };
-  const smoothShipHeading = (ref: number, targetDir8: number, now: number): { visDir8: number; scaleX: number; turnDip: number } => {
+  const smoothShipHeading = (ref: number, targetDir8: number, now: number): { visAng: number; turnCol: number } => {
     const targetAng = (targetDir8 & 7) * (Math.PI / 4);
     const prev = turnMap.get(ref);
-    if (!prev || now - prev.lastMs > 400) {
-      turnMap.set(ref, { ang: targetAng, lastMs: now, turnVel: 0 });
-      return { visDir8: targetDir8 & 7, scaleX: 1, turnDip: 0 };
+    if (!prev || now - prev.lastMs > 500) {
+      turnMap.set(ref, { ang: targetAng, lastMs: now });
+      const turnCol = (Math.round(targetAng / (Math.PI / 8)) % 16 + 16) % 16;
+      return { visAng: targetAng, turnCol };
     }
     const dtSec = Math.min(0.05, Math.max(0.001, (now - prev.lastMs) / 1000));
     const diff = wrapAngle(targetAng - prev.ang);
-    const maxStep = 4.2 * dtSec; // ~0.38s for 90° turn, ~0.75s for 180° turn passing through bow-on frames
+    // 沉稳木船舵感：按当前偏角成比例回正（有启动重量与入位落定），且限制峰值角速度避免瞬间跳帧
+    const maxRate = 3.8;
+    const minRate = 1.6;
+    const rate = Math.min(maxRate, Math.max(minRate, Math.abs(diff) * 4.2));
+    const maxStep = rate * dtSec;
     const step = Math.abs(diff) <= maxStep ? diff : Math.sign(diff) * maxStep;
     const nextAng = prev.ang + step;
-    const absDiff = Math.abs(diff);
-    const turning = absDiff > 0.04;
-    turnMap.set(ref, { ang: nextAng, lastMs: now, turnVel: step / dtSec });
-    // 将连续角度量化为 0..7 航向，自然经过中间船头/船尾过渡帧（如 E→S→W 或 E→N→W）
-    const visDir8 = (Math.round(nextAng / (Math.PI / 4)) % 8 + 8) % 8;
-    // 在左右象限切换的中点施加柔和的船体透视收窄（绝不压成 0 纸片）
-    const turnEase = turning ? Math.sin(Math.min(Math.PI, (absDiff / Math.PI) * Math.PI)) : 0;
-    const scaleX = 1.0 - Math.min(0.32, turnEase * 0.32);
-    const turnDip = Math.min(2.5, turnEase * 2.5);
-    return { visDir8, scaleX, turnDip };
+    turnMap.set(ref, { ang: nextAng, lastMs: now });
+    // 16 向等距转盘严格一一对应 logical yaw：col 0=N, 2=NE, 4=E, 6=SE, 8=S, 10=SW, 12=W, 14=NW
+    const turnCol = (Math.round(nextAng / (Math.PI / 8)) % 16 + 16) % 16;
+    return { visAng: nextAng, turnCol };
   };
 
   const pushFleetSprite = (fl: FleetView, k: number, isHero: boolean) => {
@@ -550,44 +548,41 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
     const sy = fy * TILE - offPxYF;
     const anchor = ISO_ENABLED ? logicalToIso(sx + TILE, sy + TILE * 2, vw, vh) : { x: sx + TILE, y: sy + TILE * 2 };
     if (anchor.x < -128 || anchor.x > vw + 128 || anchor.y < -128 || anchor.y > vh + 128) return;
-    let spriteOffset: number;
+    let isLarge = false;
     if (isHero) {
       let i = 0;
       while (i < GameConst.FLEET_SHIPS && m.crewSlot(i).captain !== heroId) i++;
       const shipId = fleetShipSlot(fl, i).ship;
-      spriteOffset = (m.ship(shipId).flags & ShipFlag.LARGE) << 8;
+      isLarge = (m.ship(shipId).flags & ShipFlag.LARGE) !== 0;
       const heroPoint = ISO_ENABLED ? logicalToIso(sx + TILE, sy + TILE * 1.3, vw, vh) : { x: sx + TILE, y: sy + TILE * 1.3 };
       heroScreenX = heroPoint.x;
       heroScreenY = heroPoint.y;
     } else {
       const shipId = fleetShipSlot(fl, 0).ship;
-      spriteOffset = ((m.ship(shipId).flags & ShipFlag.LARGE) << 8) + 0x2000;
+      isLarge = (m.ship(shipId).flags & ShipFlag.LARGE) !== 0;
     }
-    const { visDir8, scaleX, turnDip } = smoothShipHeading(fl.ref, fl.dir & 7, tNow);
-    const d = Tdir[visDir8].spriteDirection + 16;
-    const sailPhase = Math.floor(tNow / 240);
-    const animBit = isHero
-      ? (heroStopped ? 0 : (sailPhase & 1))
-      : (paused ? 0 : ((sailPhase + k) & 1));
-    spriteOffset = isHero
-      ? spriteOffset + ((d * 2 + animBit) << 9)
-      : spriteOffset + (d << 10) + (animBit << 9);
-    const idx = (spriteOffset - 0x4000) >> 9;
+    const { visAng, turnCol } = smoothShipHeading(fl.ref, fl.dir & 7, tNow);
+    const shipRow = (isHero ? 0 : 2) + (isLarge ? 1 : 0);
+    const idx = shipRow * 16 + turnCol;
     const baseSz = Math.round(TILE * 2);
-    const sw = Math.round(baseSz * scaleX);
+    const sw = baseSz;
     const sh = baseSz;
-    const bob = Math.sin(tNow * 0.003 + k * 1.1) * 1.0 + turnDip;
+    // 1993 航海浪涌节奏感：航行时呈轻快的推进起伏，停泊时转为柔和波浪摇曳
+    const isMoving = isHero ? !heroStopped : !paused && fl.dir < 8;
+    const surgeBeat = isMoving
+      ? Math.sin(tNow * 0.0062 + k * 1.1) * 1.8 + Math.sin(tNow * 0.0124 + k * 0.7) * 0.45
+      : Math.sin(tNow * 0.0024 + k * 1.1) * 0.9;
     const dx = anchor.x - sw * 0.5;
-    const dy = anchor.y - sh + bob;
+    const dy = anchor.y - sh + surgeBeat;
     let wakeDir: [number, number] | undefined;
-    if (!isHero && !paused && fl.dir < 8) {
-      const ang = (visDir8 * Math.PI) / 4;
-      const logicalDir = [Math.sin(ang), -Math.cos(ang)];
+    // 补全主角舰队尾迹！所有移动中的船只都按实际等距航向绘制尾流
+    if (isMoving && fl.dir < 8) {
+      const logicalDir = [Math.sin(visAng), -Math.cos(visAng)];
       if (ISO_ENABLED) {
-        const dx = (logicalDir[0] - logicalDir[1]) * Math.SQRT1_2;
-        const dy = (logicalDir[0] + logicalDir[1]) * Math.SQRT1_2 * ISO_Y_SCALE;
-        const length = Math.hypot(dx, dy);
-        wakeDir = [dx / length, dy / length];
+        const wdx = (logicalDir[0] - logicalDir[1]) * Math.SQRT1_2;
+        const wdy = (logicalDir[0] + logicalDir[1]) * Math.SQRT1_2 * ISO_Y_SCALE;
+        const length = Math.hypot(wdx, wdy);
+        wakeDir = [wdx / length, wdy / length];
       } else wakeDir = [logicalDir[0], logicalDir[1]];
     }
     visibleSprites.push({ spriteIdx: idx, xPx: dx, yPx: dy, w: sw, h: sh, sortY: anchor.y, wakeDir });
