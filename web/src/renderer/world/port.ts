@@ -108,10 +108,9 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   }
   const stepProg = heroTw.dur > 0 ? Math.min(1, Math.max(0, heroTw.elapsed / heroTw.dur)) : 0;
   const hPhase = heroMoving ? ((pState._heroStepCount ?? 0) & 1) : 0;
-  // 1993 轻快踏步节奏：落脚干脆 + 轻微左右重心摇摆（无夸张单脚跳）
-  const stepCurve = Math.sin(stepProg * Math.PI);
-  const heroBob = heroMoving ? (stepCurve * 2.4 + (hPhase ? 0.5 : 0)) : 0;
-  const heroSwayX = heroMoving ? ((hPhase ? 1 : -1) * stepCurve * 0.85) : 0;
+  // 严格贴地步行：零垂直跳动、零横向晃动（避免与帧内姿态叠加成“单脚跳”）
+  const heroBob = 0;
+  void stepProg;
   const heroW = TILE * 2;
   const heroH = TILE * 2;
   const isMirandaDisguised = isMirandaOttomanDisguised(portScene.m);
@@ -122,7 +121,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
         ? 6
         : portScene.m.globals.hero;
   const heroSpriteIdx = heroSpriteRow * 8 + hDir * 2 + hPhase;
-  const hxPx = Math.round(visHeroX * TILE + heroSwayX) - camPxX;
+  const hxPx = Math.round(visHeroX * TILE) - camPxX;
   const hyPx = Math.round(visHeroY * TILE) - camPxY;
   if (!portScene._hideHeroSprite) {
     visibleSprites.push({ spriteIdx: heroSpriteIdx, ...upright(hxPx + TILE, hyPx + TILE * 2 - heroBob, heroW, heroH), w: heroW, h: heroH });
