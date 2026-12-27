@@ -85,11 +85,10 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const anim = i >= 4
         ? (portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1))
         : (npcMoving ? (Math.floor((tNow + i * 70) / 140) & 1) : (((n.x + n.y) & 1) === 0 ? 1 : 0));
-      const npcCycle = (tNow + i * 190) * 0.0135;
-      const npcBob = npcMoving ? Math.abs(Math.sin(npcCycle)) * 3.4 : Math.sin((tNow + i * 430) * 0.0024) * 0.6;
-      const npcSquash = npcMoving ? Math.cos(npcCycle * 2) * 0.035 : 0;
-      const npcW = TILE * 2 * (1 + npcSquash);
-      const npcH = TILE * 2 * (1 - npcSquash);
+      const npcCycle = (tNow + i * 190) * 0.011;
+      const npcBob = npcMoving ? Math.abs(Math.sin(npcCycle)) * 1.1 : 0;
+      const npcW = TILE * 2;
+      const npcH = TILE * 2;
       const localIdx = i >= 4 ? (n.d + 12) * 2 + anim : ((i & 1) * 4 + n.d + 4) * 2 + anim;
       const globalIdx = 48 + Math.max(0, Math.min(23, localIdx - 8));
       visibleSprites.push({ spriteIdx: globalIdx, ...upright(sx + TILE, sy + TILE * 2 - npcBob, npcW, npcH), w: npcW, h: npcH });
@@ -100,12 +99,11 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
 
   const hDir = portScene._lastDir ?? 2;
   const heroMoving = heroTw.elapsed < heroTw.dur || Math.hypot(visHeroX - heroWX, visHeroY - heroWY) > 0.02;
-  const heroCycle = tNow * 0.015;
-  const hPhase = heroMoving ? (Math.floor(tNow / 135) & 1) : (portScene.phase ? 1 : 0);
-  const heroBob = heroMoving ? Math.abs(Math.sin(heroCycle)) * 4.2 : 0;
-  const heroSquash = heroMoving ? Math.cos(heroCycle * 2) * 0.048 : 0;
-  const heroW = TILE * 2 * (1 + heroSquash);
-  const heroH = TILE * 2 * (1 - heroSquash);
+  const heroCycle = tNow * 0.011;
+  const hPhase = heroMoving ? (Math.floor(tNow / 160) & 1) : 0;
+  const heroBob = heroMoving ? Math.abs(Math.sin(heroCycle)) * 1.2 : 0;
+  const heroW = TILE * 2;
+  const heroH = TILE * 2;
   const isMirandaDisguised = isMirandaOttomanDisguised(portScene.m);
   const heroSpriteRow =
     typeof portScene._overrideHeroSpriteRow === "number"
