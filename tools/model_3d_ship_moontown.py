@@ -51,6 +51,50 @@ LANTERN_GOLD = np.array([216, 178, 96], dtype=np.float32)
 FOAM_CREAM = np.array([220, 224, 218], dtype=np.float32)
 
 
+# Cached real MOONTOWN texture maps (loaded lazily once)
+_TEX_CACHE: dict[str, np.ndarray] = {}
+
+
+def _get_textures() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Load real oak plank atlas quadrant, woven sail linen, and matte paper grain."""
+    if "oak" not in _TEX_CACHE:
+        atlas_path = ROOT / "tools/tex_v5_bld0_moontown_2x2.png"
+        atlas = np.array(Image.open(atlas_path).convert("RGB"), dtype=np.float32)
+        ah, aw, _ = atlas.shape
+        # Bottom-left quadrant = oak wood planks (matches render_v5_bld0_pilot.py!)
+        oak_raw = atlas[ah // 2 :, : aw // 2]
+        # Warm oak tint & resize for fast world-UV sampling
+        oak_tex = cv2.resize(oak_raw, (256, 256), interpolation=cv2.INTER_AREA)
+        # Add subtle horizontal plank seam darkening
+        for py in range(0, 256, 32):
+            oak_tex[py : py + 2, :, :] *= 0.80
+        _TEX_CACHE["oak"] = np.clip(oak_tex, 0, 255)
+
+        # Build crisp woven sail-linen gouache texture (256x256)
+        yy, xx = np.mgrid[0:256, 0:256].astype(np.float32)
+        rng = np.random.default_rng(7)
+        noise = cv2.GaussianBlur(rng.normal(0.0, 5.5, (256, 256)).astype(np.float32), (5, 5), 1.0)
+        weave = (np.sin(xx * 1.1) * 2.2 + np.sin(yy * 1.35) * 2.8)
+        sail_tex = np.empty((256, 256, 3), dtype=np.float32)
+        sail_tex[..., 0] = 232.0 + weave + noise
+        sail_tex[..., 1] = 219.0 + weave + noise * 0.9
+        sail_tex[..., 2] = 190.0 + weave * 0.8 + noise * 0.7
+        # Vertical stitched sailcloth seams
+        for sx in (42, 85, 128, 171, 214):
+            sail_tex[:, sx - 1 : sx + 1, :] *= 0.90
+        # Soft sun-bleached vertical gradient (brighter top, warmer bottom)
+        grad = np.linspace(1.04, 0.92, 256, dtype=np.float32)[:, None, None]
+        _TEX_CACHE["sail"] = np.clip(sail_tex * grad, 0, 255)
+
+        # Real title_paper_tex.png fiber overlay
+        paper_path = ROOT / "web/assets/art/ui/title_paper_tex.png"
+        paper = np.array(Image.open(paper_path).convert("RGB"), dtype=np.float32)
+        paper_256 = cv2.resize(paper, (256, 256), interpolation=cv2.INTER_AREA)
+        paper_mean = max(1.0, float(paper_256.mean()))
+        _TEX_CACHE["paper"] = np.clip(paper_256 / paper_mean, 0.86, 1.12)
+    return _TEX_CACHE["oak"], _TEX_CACHE["sail"], _TEX_CACHE["paper"]
+
+
 @dataclass
 class Tri:
     v: np.ndarray        # (3, 3) world coords
@@ -60,6 +104,7 @@ class Tri:
     double_sided: bool = False
     is_sail: bool = False
     sail_uv: np.ndarray | None = None  # optional (3, 2) for red cross decal
+    mat: str = "wood"                  # "wood" | "sail" | "flat"
 
 
 class Mesh3D:
@@ -149,11 +194,12 @@ def build_ship_mesh(is_large: bool = False, is_hero: bool = True) -> Mesh3D:
         if v == 1.0:
             y_f = 0.96
         y = side * B * beam_f * y_f
-        # Sheer curve (higher at stern castle and forecastle)
+        # Sheer curve (higher at stern castle and forecastle) + natural slight aft trim (stern settles deeper)
+        aft_trim = -0.025 * (1.0 - u) * 0.5
         sheer = H + 0.14 * (u ** 2) + (0.20 * ((-u - 0.35) / 0.65) ** 1.1 if u < -0.35 else 0.0)
         if is_large and u > 0.48:
             sheer += 0.12 * ((u - 0.48) / 0.52)
-        z = -0.06 + (sheer + 0.06) * v
+        z = -0.11 + (sheer + 0.11) * v + aft_trim
         return np.array([x, y, z], dtype=np.float64)
 
     g_hull_p = m.next_group()
@@ -218,17 +264,7 @@ def build_ship_mesh(is_large: bool = False, is_hero: bool = True) -> Mesh3D:
     bow_tip = np.array([L * 1.48, 0.0, H + 0.42])
     m.add_cylinder(bow_base, bow_tip, 0.036, 0.018, MAST_WOOD, sides=6, ink=True)
 
-    # --- 2. WATERLINE FOAM COLLAR (subtle flat ring at z = 0.01) ---
-    g_foam = m.next_group()
-    for i in range(len(us) - 1):
-        u0, u1 = us[i], us[i + 1]
-        for side in (-1, 1):
-            a0 = hull_pt(u0, 0.25, side); a1 = hull_pt(u1, 0.25, side)
-            b0 = np.array([a0[0] * 1.06, a0[1] * 1.24, 0.01])
-            b1 = np.array([a1[0] * 1.06, a1[1] * 1.24, 0.01])
-            c0 = np.array([a0[0] * 0.99, a0[1] * 1.02, 0.01])
-            c1 = np.array([a1[0] * 0.99, a1[1] * 1.02, 0.01])
-            m.add_quad(c0, c1, b1, b0, FOAM_CREAM, group=g_foam, ink=False, double_sided=True)
+    # --- 2. REMOVE HARD POLYGON FOAM COLLAR (we paint soft organic meniscus in rasterizer!) ---
 
     # --- 3. HELPER: BILLOWED 3D SQUARE SAIL (angled slightly so broadside views look full!) ---
     def add_square_sail(mx: float, z_bot: float, z_top: float, half_w: float, billow: float,
@@ -383,24 +419,49 @@ def rasterize_ship(mesh: Mesh3D, yaw_rad: float, out_sz: int = 256, ss: int = 2)
         if not inside.any():
             continue
 
+        z_world = w0 * t.v[0, 2] + w1 * t.v[1, 2] + w2 * t.v[2, 2]
+        # True waterline clipping: hull submerged below z=0.0 is naturally hidden under the ocean!
         z = w0 * z_vals[0] + w1 * z_vals[1] + w2 * z_vals[2]
         sub_d = depth_buf[y0:y1+1, x0:x1+1]
-        upd = inside & (z > sub_d)
+        upd = inside & (z_world >= 0.0) & (z > sub_d)
         if not upd.any():
             continue
 
-        # Compute base color (with optional Portuguese red cross decal on main sail)
-        base_c = np.broadcast_to(t.color * shade, (y1 - y0 + 1, x1 - x0 + 1, 3)).copy()
+        # Compute base color with REAL MOONTOWN UV-mapped textures!
+        oak_tex, sail_tex, paper_tex = _get_textures()
+        x_w = w0 * t.v[0, 0] + w1 * t.v[1, 0] + w2 * t.v[2, 0]
+        y_w = w0 * t.v[0, 1] + w1 * t.v[1, 1] + w2 * t.v[2, 1]
+
         if t.is_sail and t.sail_uv is not None:
-            u = w0 * t.sail_uv[0, 0] + w1 * t.sail_uv[1, 0] + w2 * t.sail_uv[2, 0]
-            v = w0 * t.sail_uv[0, 1] + w1 * t.sail_uv[1, 1] + w2 * t.sail_uv[2, 1]
+            u_s = w0 * t.sail_uv[0, 0] + w1 * t.sail_uv[1, 0] + w2 * t.sail_uv[2, 0]
+            v_s = w0 * t.sail_uv[0, 1] + w1 * t.sail_uv[1, 1] + w2 * t.sail_uv[2, 1]
+            tx = (np.clip(u_s, 0.0, 0.999) * 255).astype(np.int32)
+            ty = (np.clip(1.0 - v_s, 0.0, 0.999) * 255).astype(np.int32)
+            base_c = sail_tex[ty, tx] * shade
             # Order of Christ flared cross centered at (0.5, 0.5)
-            du = np.abs(u - 0.5)
-            dv = np.abs(v - 0.5)
+            du = np.abs(u_s - 0.5)
+            dv = np.abs(v_s - 0.5)
             cross_h = (du < 0.23) & (dv < (0.048 + du * 0.16))
             cross_v = (dv < 0.25) & (du < (0.048 + dv * 0.15))
             in_cross = cross_h | cross_v
-            base_c[in_cross] = CROSS_RED * shade
+            base_c[in_cross] = (CROSS_RED * (0.85 + 0.15 * (sail_tex[ty, tx].mean(axis=-1, keepdims=True) / 220.0))[..., 0])[in_cross] if False else (CROSS_RED * shade * (0.88 + 0.12 * (sail_tex[ty[in_cross], tx[in_cross]].mean(axis=-1, keepdims=True) / 215.0)))
+        elif t.color[0] > 195 and t.color[1] > 180 and t.color[2] > 150:
+            # Un-crossed sails (fore/mizzen/jib): woven linen texture!
+            tx = ((x_w * 140.0 + y_w * 140.0).astype(np.int32)) % 256
+            ty = ((z_world * 160.0).astype(np.int32)) % 256
+            base_c = sail_tex[ty, tx] * (t.color / SAIL_CREAM) * shade
+        else:
+            # Hull, deck, stern cabin, masts: real MOONTOWN oak plank texture from tex_v5_bld0_moontown_2x2.png!
+            tx = ((x_w * 115.0 + y_w * 115.0).astype(np.int32)) % 256
+            ty = ((z_world * 210.0 + y_w * 60.0).astype(np.int32)) % 256
+            oak_lum = oak_tex[ty, tx] / np.array([156.0, 122.0, 88.0], dtype=np.float32)
+            base_c = np.clip(t.color * np.clip(oak_lum, 0.72, 1.24) * shade, 0, 255)
+
+        # Natural wet dampened lower-hull band right above the waterline (z in 0.0..0.095)
+        wet_t = np.clip(z_world / 0.095, 0.0, 1.0)
+        wet_dark = 0.72 + 0.28 * wet_t
+        sea_tint = np.array([108.0, 134.0, 146.0], dtype=np.float32)
+        base_c = base_c * wet_dark[..., None] * (0.78 + 0.22 * wet_t[..., None]) + sea_tint * (0.22 * (1.0 - wet_t[..., None]))
 
         sub_c = color_buf[y0:y1+1, x0:x1+1]
         sub_a = alpha_buf[y0:y1+1, x0:x1+1]
@@ -412,6 +473,25 @@ def rasterize_ship(mesh: Mesh3D, yaw_rad: float, out_sz: int = 256, ss: int = 2)
 
     # Delicate MOONTOWN sepia ink silhouette & crease outlines (1px at supersampled res!)
     mask_u8 = (alpha_buf > 0.5).astype(np.uint8)
+    # Soft organic feathered waterline meniscus: track lowest opaque pixel of the submerged hull
+    # and blend a gentle broken sea-foam edge right into the water (zero hard straight line!)
+    ys_idx, xs_idx = np.where(mask_u8 > 0)
+    foam_mask = np.zeros((W, W), dtype=np.float32)
+    if len(xs_idx) > 0:
+        for x_col in np.unique(xs_idx):
+            col_ys = np.where(mask_u8[:, x_col] > 0)[0]
+            if len(col_ys) == 0:
+                continue
+            y_bot = int(col_ys.max())
+            if y_bot > int(W * 0.52):
+                # Subtle wavy modulation so the waterline ripple looks organic, never straight
+                wave = math.sin(x_col * 0.14 + yaw_rad * 2.0) * 1.4
+                r_band = 3 + (1 if wave > 0.4 else 0)
+                y_start = max(0, y_bot - 1)
+                y_end = min(W, y_bot + r_band + 2)
+                foam_mask[y_start:y_end, x_col] = np.linspace(0.62, 0.0, y_end - y_start, dtype=np.float32)
+    foam_mask = cv2.GaussianBlur(foam_mask, (7, 5), 1.6)
+
     edge_sil = cv2.morphologyEx(mask_u8, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) > 0
     # Internal group crease edges
     gx_diff = np.zeros_like(mask_u8, dtype=bool)
@@ -420,11 +500,15 @@ def rasterize_ship(mesh: Mesh3D, yaw_rad: float, out_sz: int = 256, ss: int = 2)
     gy_diff[1:, :] = (grp_buf[1:, :] != grp_buf[:-1, :]) & (grp_buf[1:, :] > 0) & (grp_buf[:-1, :] > 0)
     edge_ink = (edge_sil & (mask_u8 > 0)) | gx_diff | gy_diff
     color_buf[edge_ink] = color_buf[edge_ink] * 0.35 + INK * 0.65
+    # Suppress heavy dark ink along the submerged waterline bottom so hull melts softly into sea!
+    water_fade = np.clip(foam_mask * 1.35, 0.0, 1.0)
+    color_buf = color_buf * (1.0 - water_fade[..., None] * 0.72) + FOAM_CREAM * (water_fade[..., None] * 0.72)
+    alpha_buf = np.clip(alpha_buf + foam_mask * 0.85, 0.0, 1.0)
 
-    # Subtle paper grain wash
-    rng = np.random.default_rng(42)
-    grain = rng.normal(0.0, 2.2, (W, W, 1)).astype(np.float32)
-    color_buf = np.clip(color_buf + grain, 0, 255)
+    # Real matte MOONTOWN paper fiber grain wash (title_paper_tex.png)
+    _, _, paper_tex = _get_textures()
+    paper_tile = cv2.resize(paper_tex, (W, W), interpolation=cv2.INTER_LINEAR)
+    color_buf = np.clip(color_buf * (0.65 + 0.35 * paper_tile), 0, 255)
 
     rgba = np.zeros((W, W, 4), dtype=np.uint8)
     rgba[..., :3] = color_buf.astype(np.uint8)
