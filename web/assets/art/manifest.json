@@ -1742,12 +1742,12 @@
     "chars": {
       "path": "sheets/chars.png",
       "w": 256,
-      "h": 352,
+      "h": 288,
       "tileW": 32,
       "tileH": 32,
       "cols": 8,
-      "rows": 11,
-      "count": 88
+      "rows": 9,
+      "count": 72
     },
     "seachip": {
       "path": "sheets/seachip.png",
