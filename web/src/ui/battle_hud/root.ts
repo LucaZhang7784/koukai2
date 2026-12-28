@@ -3,7 +3,7 @@ import { getWebUiScale } from "../../platform/ui_scale.ts";
 import type { NavalBattle } from "../../scenes/battle.ts";
 import { hideDomWorldHud } from "../world_hud.ts";
 import { cleanText } from "../../text/text_util.ts";
-import { shipSlotByRef } from "../../model/world_helpers.ts";
+import { shipSlotByRef, getSeaEnv } from "../../model/world_helpers.ts";
 import type { WorldModel } from "../../model/schema_views.ts";
 import { battleHexCenter, type BattleViewport } from "../../renderer/battle_view/terrain.ts";
 import { resetBattleSmoothState } from "../../renderer/battle_view.ts";
@@ -14,9 +14,11 @@ export const BATTLE_VIEWPORT = { x: 20, y: 10, w: 728, h: 700, srcW: 416, srcH: 
 
 const WIND_NAMES = ["北", "东北", "东南", "南", "西南", "西北"];
 const WIND_ANGLES = [0, 60, 120, 180, 240, 300];
+const CUR_NAMES = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
 
 export let battleRoot: HTMLElement | null = null;
 let statusCard: HTMLElement | null = null;
+let blEnvCard: HTMLElement | null = null;
 let miniCanvas: HTMLCanvasElement | null = null;
 let miniCtx: CanvasRenderingContext2D | null = null;
 let miniSeaTexture: HTMLImageElement | null = null;
@@ -147,7 +149,11 @@ export function ensureBattleRoot(): HTMLElement | null {
   actionCard.className = "uw2-card uw2-battle-card uw2-battle-action-card";
   actionCard.style.display = "none";
 
-  battleRoot.append(statusCard, miniCard, msgCard, actionCard);
+  blEnvCard = document.createElement("div");
+  blEnvCard.className = "uw2-battle-bl-env";
+  blEnvCard.setAttribute("aria-label", "风向、海流与时间");
+
+  battleRoot.append(statusCard, miniCard, msgCard, actionCard, blEnvCard);
   host.appendChild(battleRoot);
   return battleRoot;
 }
@@ -502,6 +508,7 @@ export function syncDomBattleHud(battle: NavalBattle) {
   const mm = String((t % 3) * 20).padStart(2, "0");
   const windDir = battle.combat.wind.direction % 6;
   const windStr = battle.combat.wind.strength;
+  const { curDir, curStr } = getSeaEnv(m);
   const dur = flagSlot ? flagSlot.durability : 0;
   const maxDur = flagSlot ? flagSlot.maxDurability : 100;
   const crew = flagSlot ? flagSlot.crew : 0;
@@ -512,7 +519,7 @@ export function syncDomBattleHud(battle: NavalBattle) {
   const maxProp = flagType ? flagType.propulsion : 0;
   const ammo = B ? battle.combat.ship(B).ammo : 0;
 
-  const skey = `${shipName}|${hh}:${mm}|${windDir}|${windStr}|${dur}/${maxDur}|${crew}/${maxCrew}|${turn}/${maxTurn}|${prop}/${maxProp}|${ammo}|${allyShips}|${enemyShips}`;
+  const skey = `${shipName}|${hh}:${mm}|${windDir}|${windStr}|${curDir}|${curStr}|${dur}/${maxDur}|${crew}/${maxCrew}|${turn}/${maxTurn}|${prop}/${maxProp}|${ammo}|${allyShips}|${enemyShips}`;
   if (skey !== lastStatusKey) {
     lastStatusKey = skey;
     const durPct = maxDur > 0 ? Math.min(100, Math.round((dur * 100) / maxDur)) : 0;
@@ -520,10 +527,6 @@ export function syncDomBattleHud(battle: NavalBattle) {
     statusCard.innerHTML =
       `<div class="uw2-battle-head">` +
         `<div><div class="uw2-battle-ship">${shipName}</div><div class="uw2-battle-sub">我方 ${allyShips} 艘 · 敌方 ${enemyShips} 艘</div></div>` +
-        `<div class="uw2-battle-meta">` +
-          `<div class="uw2-battle-clock">${hh}:${mm}</div>` +
-          `<div class="uw2-battle-wind"><span class="uw2-battle-wind-dial" aria-hidden="true"><img src="/assets/art/ui/compass_face.png" alt=""><img class="uw2-battle-wind-pointer" src="/assets/art/ui/compass_needle_wind.png" alt="" style="transform:rotate(${WIND_ANGLES[windDir]}deg)"></span><span>${WIND_NAMES[windDir]} ${windStr}</span></div>` +
-        `</div>` +
       `</div>` +
       `<div class="uw2-battle-bars">` +
         `<div class="uw2-battle-stat"><span>耐久</span><div class="uw2-bar-track"><div class="uw2-bar-fill ${durPct < 35 ? "red" : "green"}" style="width:${durPct}%"></div></div><strong>${dur}/${maxDur}</strong></div>` +
@@ -534,6 +537,32 @@ export function syncDomBattleHud(battle: NavalBattle) {
         `<div><span>推进</span><strong>${prop}/${maxProp}</strong></div>` +
         `<div><span>炮弹</span><strong>${ammo}</strong></div>` +
       `</div>`;
+    if (blEnvCard) {
+      const windTxt = windStr > 0 ? `${WIND_NAMES[windDir]} ${windStr}` : "无风";
+      const curTxt = curStr > 0 ? `${CUR_NAMES[curDir % 8]} ${curStr}` : "平静";
+      const curDeg = (curDir % 8) * 45;
+      blEnvCard.innerHTML =
+        `<div class="uw2-battle-bl-item">` +
+          `<span class="uw2-battle-bl-dial" aria-hidden="true">` +
+            `<img src="/assets/art/ui/compass_face.png" alt="">` +
+            `<img class="uw2-battle-bl-ptr" src="/assets/art/ui/compass_needle_wind.png" alt="" style="transform:rotate(${WIND_ANGLES[windDir]}deg);opacity:${windStr > 0 ? 1 : 0.35};">` +
+          `</span>` +
+          `<span class="uw2-battle-bl-lbl">风向</span>` +
+          `<b class="uw2-battle-bl-val">${windTxt}</b>` +
+        `</div>` +
+        `<div class="uw2-battle-bl-item">` +
+          `<span class="uw2-battle-bl-dial" aria-hidden="true">` +
+            `<img src="/assets/art/ui/compass_face.png" alt="">` +
+            `<img class="uw2-battle-bl-ptr" src="/assets/art/ui/sea_ptr_current.png" alt="" style="transform:rotate(${curDeg}deg);opacity:${curStr > 0 ? 1 : 0.35};">` +
+          `</span>` +
+          `<span class="uw2-battle-bl-lbl">海流</span>` +
+          `<b class="uw2-battle-bl-val">${curTxt}</b>` +
+        `</div>` +
+        `<div class="uw2-battle-bl-time">` +
+          `<span class="uw2-battle-bl-lbl">时间</span>` +
+          `<b class="uw2-battle-bl-clock">${hh}:${mm}</b>` +
+        `</div>`;
+    }
   }
 
   if (miniCtx) {

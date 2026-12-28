@@ -768,3 +768,93 @@ html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.
 #uw2-stage .uw2-battle-hud .uw2-bar-fill.red {
   background: linear-gradient(180deg, var(--mt-terra-hi), var(--mt-terra-lo)) !important;
 }
+
+/* =============================================================================
+   Naval Battle Bottom-Left Env Cluster (风向 / 海流方向 / 时间)
+   ============================================================================= */
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-env {
+  position: fixed !important;
+  left: 16px !important;
+  bottom: 14px !important;
+  z-index: 45 !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 10px 18px 8px !important;
+  background: var(--mt-mist) !important;
+  border: none !important;
+  border-radius: 22px !important;
+  pointer-events: none !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-item,
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-time {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 2px !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-dial {
+  position: relative !important;
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: 50% !important;
+  border: 2px solid var(--mt-cream) !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), 0 3px 9px rgba(18, 14, 10, 0.42) !important;
+  overflow: hidden !important;
+  background: rgba(235, 227, 208, 0.88) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-dial > img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  pointer-events: none !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-dial > img.uw2-battle-bl-ptr {
+  padding: 6px !important;
+  box-sizing: border-box !important;
+  transition: transform 260ms cubic-bezier(.22, 1, .36, 1) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-lbl {
+  font-family: var(--mt-font-ui) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.08em !important;
+  color: var(--mt-ivory) !important;
+  text-shadow: var(--mt-shadow-text) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-val {
+  font-family: var(--mt-font-num) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+  color: var(--mt-amber) !important;
+  text-shadow: var(--mt-shadow-text) !important;
+  white-space: nowrap !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-time {
+  padding: 8px 14px !important;
+  background-color: rgba(62, 54, 46, 0.66) !important;
+  background-image: linear-gradient(180deg, rgba(84, 74, 62, 0.56), rgba(48, 42, 36, 0.74)), var(--mt-mosaic-dark) !important;
+  background-size: cover, 120px 120px !important;
+  backdrop-filter: blur(5px) !important;
+  -webkit-backdrop-filter: blur(5px) !important;
+  border: 1.4px solid var(--mt-cream) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), 0 3px 9px rgba(18, 14, 10, 0.4) !important;
+  margin-left: 4px !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-bl-clock {
+  font-family: var(--mt-font-num) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.06em !important;
+  color: var(--mt-amber) !important;
+  text-shadow: var(--mt-shadow-text) !important;
+}
