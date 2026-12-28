@@ -511,15 +511,19 @@ html.uw2-topbar-collapsed #uw2-topbar,
   -webkit-backdrop-filter: blur(2px) !important;
 }
 
-/* Move the 12 real facility quick-jump buttons cleanly RIGHT BESIDE the bottom-left Port compass! */
+/* 12 real facility quick-jump buttons docked cleanly in flex flow RIGHT BESIDE the bottom-left Port compass! */
+.uw2-world-hud:not(.at-sea) .uw2-hud-bl-wrap {
+  align-items: flex-end !important;
+  gap: 12px !important;
+}
 .uw2-world-hud:not(.at-sea) .uw2-hud-pm {
-  position: fixed !important;
-  left: 162px !important;
-  bottom: 16px !important;
+  position: relative !important;
+  left: auto !important;
+  bottom: auto !important;
   top: auto !important;
   width: auto !important;
-  max-width: min(640px, calc(100vw - 410px)) !important;
-  grid-template-columns: repeat(6, minmax(56px, 1fr)) !important;
+  max-width: min(560px, calc(100vw - 380px)) !important;
+  grid-template-columns: repeat(6, minmax(58px, 1fr)) !important;
   gap: 5px 6px !important;
   padding: 0 !important;
   margin: 0 !important;
@@ -556,39 +560,45 @@ html.uw2-topbar-collapsed #uw2-topbar,
 }
 
 /* Signature MOONTOWN textured matte mineral gouache circular medallions (bottom-right) */
+.uw2-world-hud .uw2-hud-cmdbar {
+  overflow: visible !important;
+  padding-bottom: 8px !important;
+  gap: 14px !important;
+}
 .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn,
 .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn {
   position: relative !important;
   overflow: visible !important;
+  opacity: 1 !important;
   background:
-    linear-gradient(160deg, rgba(108, 91, 66, 0.88), rgba(74, 60, 43, 0.94)),
-    url('/assets/art/ui/title_paper_tex.png') repeat !important;
-  background-size: auto, 160px 160px !important;
-  background-blend-mode: multiply, normal !important;
+    url('/assets/art/ui/title_paper_tex.png') repeat,
+    linear-gradient(160deg, #6b5940, #4a3c2b) !important;
+  background-size: 140px 140px, auto !important;
+  background-blend-mode: overlay, normal !important;
   border: 2.5px solid #efe6cf !important;
   box-shadow:
     0 0 0 1.2px #3e2b1d,
     inset 0 0 0 1.2px #3e2b1d,
-    0 3px 9px rgba(24, 16, 8, 0.36) !important;
+    0 3px 10px rgba(22, 14, 8, 0.42) !important;
   border-radius: 50% !important;
 }
 .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:nth-child(2) {
   background:
-    linear-gradient(160deg, rgba(78, 107, 134, 0.90), rgba(49, 71, 92, 0.95)),
-    url('/assets/art/ui/title_paper_tex.png') repeat !important;
-  background-size: auto, 160px 160px !important;
-  background-blend-mode: multiply, normal !important;
+    url('/assets/art/ui/title_paper_tex.png') repeat,
+    linear-gradient(160deg, #4b6984, #304558) !important;
+  background-size: 140px 140px, auto !important;
+  background-blend-mode: overlay, normal !important;
 }
 .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:first-child {
   background:
-    linear-gradient(160deg, rgba(170, 82, 54, 0.90), rgba(122, 52, 32, 0.95)),
-    url('/assets/art/ui/title_paper_tex.png') repeat !important;
-  background-size: auto, 160px 160px !important;
-  background-blend-mode: multiply, normal !important;
+    url('/assets/art/ui/title_paper_tex.png') repeat,
+    linear-gradient(160deg, #a85035, #763320) !important;
+  background-size: 140px 140px, auto !important;
+  background-blend-mode: overlay, normal !important;
 }
 .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn img,
 .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn img {
-  filter: brightness(1.75) sepia(0.28) saturate(0.65) drop-shadow(0 1px 1px rgba(24, 14, 8, 0.55)) !important;
+  filter: brightness(2.05) sepia(0.20) saturate(0.45) drop-shadow(0 1px 1px rgba(24, 14, 8, 0.6)) !important;
 }
 .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn::after,
 .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn::after {
@@ -597,13 +607,14 @@ html.uw2-topbar-collapsed #uw2-topbar,
   position: absolute !important;
   bottom: -6px !important;
   left: 50% !important;
-  width: 10px !important;
-  height: 10px !important;
+  width: 11px !important;
+  height: 11px !important;
   transform: translateX(-50%) rotate(45deg) !important;
   background: #efe6cf !important;
-  border: 1.1px solid #3e2b1d !important;
-  box-shadow: inset 0 0 0 2px #5e4c36 !important;
+  border: 1.2px solid #3e2b1d !important;
+  box-shadow: inset 0 0 0 2.2px #5e4c36 !important;
   pointer-events: none !important;
+  z-index: 2 !important;
 }
 .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:nth-child(2)::after {
   box-shadow: inset 0 0 0 2px #355068 !important;

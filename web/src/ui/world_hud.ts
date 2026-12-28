@@ -519,7 +519,10 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
       }
     }
 
-    // 港内建筑一键直达（4×3 固定宫格占位 + 专属图标，保持肌肉记忆位置不变）
+    // 港内建筑一键直达（移至左下罗盘右侧，避免遮挡左上角人物卡与港口中央建筑）
+    if (blWrapEl && pmEl.parentElement !== blWrapEl) {
+      blWrapEl.appendChild(pmEl);
+    }
     if (PortMove.enabled(c) && scene.entrances) {
       let presentMask = 0;
       let openMask = 0;
@@ -588,6 +591,9 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
       pmEl.style.display = "none";
     }
   } else {
+    if (trWrapEl && pmEl.parentElement !== trWrapEl) {
+      trWrapEl.prepend(pmEl);
+    }
     lastPmReachScene = null;
     lastPmReachKey = "";
     const { windDir, windStr, curDir, curStr, daysAtSea: days } = getSeaEnv(m);
