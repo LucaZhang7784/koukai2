@@ -675,25 +675,30 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
       prop = prop ?? 0;
       const sightPct = ss.sightPct ?? (typeof scene.sight === "number" ? Math.trunc((100 * scene.sight) / 24) : 0);
       const crewPct = ss.maxCrewSum > 0 ? Math.min(100, Math.round((ss.crewSum * 100) / ss.maxCrewSum)) : 0;
-      const seaPmKey = `SEA|${turn}|${prop}|${ss.minDur}|${ss.loadPct}|${sightPct}|${ss.crewSum}/${ss.maxCrewSum}|${ss.morale}`;
-      pmEl.style.display = "grid";
-      pmEl.style.gridTemplateColumns = "1fr 1fr";
-      pmEl.style.gap = "8px 14px";
+      const seaPmKey = `SEA_V|${turn}|${prop}|${ss.minDur}|${ss.loadPct}|${sightPct}|${ss.crewSum}/${ss.maxCrewSum}|${ss.morale}`;
+      pmEl.style.display = "flex";
+      pmEl.style.gridTemplateColumns = "";
+      pmEl.style.gap = "";
       if (seaPmKey !== lastPmKey) {
         lastPmKey = seaPmKey;
-        const barRow = (lbl: string, valTxt: string, pct: number, cls = "") =>
-          `<div style="display:flex;flex-direction:column;gap:3px;">` +
-          `<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:var(--uw2-ink);"><span style="color:var(--uw2-ink-muted);">${lbl}</span><span style="font-variant-numeric:tabular-nums;">${valTxt}</span></div>` +
-          `<div class="uw2-bar-track" style="height:7px;"><div class="uw2-bar-fill ${cls}" style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>` +
-          `</div>`;
+        const barCol = (shortLbl: string, fullLbl: string, valTxt: string, pct: number, cls = "") => {
+          const h = Math.max(0, Math.min(100, pct));
+          return (
+            `<div class="uw2-sea-vstat" title="${fullLbl} ${valTxt}">` +
+            `<span class="uw2-sea-vval ${cls}">${valTxt}</span>` +
+            `<div class="uw2-sea-vtrack"><div class="uw2-sea-vfill ${cls}" style="height:${h}%"></div></div>` +
+            `<span class="uw2-sea-vlbl">${shortLbl}</span>` +
+            `</div>`
+          );
+        };
         pmEl.innerHTML =
-          barRow("转向力", `${turn}`, turn) +
-          barRow("推进力", `${prop}`, prop) +
-          barRow("耐久度", `${ss.minDur}`, ss.minDur, ss.minDur < 40 ? "red" : "green") +
-          barRow("吃水量", `${ss.loadPct}%`, ss.loadPct, ss.loadPct >= 90 ? "red" : "") +
-          barRow("瞭望范围", `${sightPct}%`, sightPct) +
-          barRow("水手", `${ss.crewSum}/${ss.maxCrewSum}`, crewPct, crewPct < 40 ? "red" : "green") +
-          barRow("船舰状态", `${ss.morale}`, ss.morale, ss.morale < 40 ? "red" : "green");
+          barCol("转向", "转向力", `${turn}`, turn) +
+          barCol("推进", "推进力", `${prop}`, prop) +
+          barCol("耐久", "耐久度", `${ss.minDur}`, ss.minDur, ss.minDur < 40 ? "red" : "green") +
+          barCol("吃水", "吃水量", `${ss.loadPct}%`, ss.loadPct, ss.loadPct >= 90 ? "red" : "") +
+          barCol("瞭望", "瞭望范围", `${sightPct}%`, sightPct) +
+          barCol("水手", "水手", `${ss.crewSum}`, crewPct, crewPct < 40 ? "red" : "green") +
+          barCol("状态", "船舰状态", `${ss.morale}`, ss.morale, ss.morale < 40 ? "red" : "green");
       }
     } else {
       pmEl.style.display = "none";

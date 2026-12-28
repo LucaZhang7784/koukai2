@@ -23,19 +23,26 @@
   --mt-font-title: "Noto Serif SC", "EB Garamond", Georgia, serif;
   --mt-font-num: "EB Garamond", "Noto Serif SC", Georgia, serif;
   --mt-font-ui: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-  --mt-cream: #efe6cf;
-  --mt-ivory: #fdf6e7;
-  --mt-amber: #f4c878;
-  --mt-alert: #e8896c;
-  --mt-ink: #3a2618;
-  --mt-umber-hi: #6d5940;
-  --mt-umber-lo: #473928;
-  --mt-slate-hi: #4b6985;
-  --mt-slate-lo: #2e4356;
-  --mt-terra-hi: #aa5035;
-  --mt-terra-lo: #74311f;
-  --mt-mist: radial-gradient(ellipse at center, rgba(28, 20, 14, 0.44) 0%, rgba(28, 20, 14, 0.24) 58%, rgba(28, 20, 14, 0) 100%);
-  --mt-shadow-text: 0 1px 3px rgba(16, 10, 4, 0.90), 0 0 8px rgba(16, 10, 4, 0.38);
+  --mt-cream: #ebe3d0;
+  --mt-ivory: #f9f3e6;
+  --mt-amber: #dfc088;
+  --mt-alert: #c87b69;
+  --mt-ink: #463a30;
+  --mt-ink-soft: #6e6053;
+  --mt-gold-line: #a68d68;
+  /* Muted Morandi Palette */
+  --mt-umber-hi: #7a6d5e;
+  --mt-umber-lo: #574c40;
+  --mt-slate-hi: #607382;
+  --mt-slate-lo: #42525f;
+  --mt-terra-hi: #a46a5a;
+  --mt-terra-lo: #75493e;
+  --mt-sage-hi: #7d8f75;
+  --mt-sage-lo: #586752;
+  --mt-mist: radial-gradient(ellipse at center, rgba(44, 38, 32, 0.48) 0%, rgba(44, 38, 32, 0.26) 60%, rgba(44, 38, 32, 0) 100%);
+  --mt-mosaic-dark: url('/assets/art/ui/mt_mosaic_dark.png');
+  --mt-mosaic-light: url('/assets/art/ui/mt_mosaic_light.png');
+  --mt-shadow-text: 0 1px 2px rgba(24, 18, 12, 0.85), 0 0 7px rgba(24, 18, 12, 0.34);
 }
 
 /* ---------- L1: Feathered warm-dark mist + ivory/amber typography (NO borders, NO solid box) ---------- */
@@ -106,20 +113,28 @@
   opacity: 1 !important;
   pointer-events: auto !important;
   border-radius: 50% !important;
-  background: radial-gradient(circle at 35% 28%, var(--mt-umber-hi), var(--mt-umber-lo) 82%) !important;
+  background-color: var(--mt-umber-lo) !important;
+  background-image: radial-gradient(circle at 35% 28%, rgba(138, 124, 108, 0.72), rgba(74, 64, 54, 0.88) 82%), var(--mt-mosaic-dark) !important;
+  background-size: cover, 120px 120px !important;
+  background-blend-mode: overlay, normal !important;
   border: 2.2px solid var(--mt-cream) !important;
-  box-shadow: 0 0 0 1px var(--mt-ink), inset 0 0 0 1px rgba(58, 38, 24, 0.65), 0 3px 9px rgba(18, 12, 6, 0.45) !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), inset 0 0 0 1.4px rgba(58, 46, 36, 0.62), inset 0 0 0 3.2px rgba(235, 227, 208, 0.24), 0 3px 9px rgba(18, 14, 10, 0.42) !important;
   color: var(--mt-ivory) !important;
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
   transition: transform 180ms cubic-bezier(.22, 1, .36, 1), border-color 160ms ease !important;
 }
 #uw2-stage .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:nth-child(2) {
-  background: radial-gradient(circle at 35% 28%, var(--mt-slate-hi), var(--mt-slate-lo) 82%) !important;
+  background-color: var(--mt-slate-lo) !important;
+  background-image: radial-gradient(circle at 35% 28%, rgba(112, 134, 150, 0.72), rgba(58, 72, 84, 0.88) 82%), var(--mt-mosaic-dark) !important;
 }
 #uw2-stage .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:first-child {
-  background: radial-gradient(circle at 35% 28%, var(--mt-slate-hi), var(--mt-slate-lo) 82%) !important;
+  background-color: var(--mt-slate-lo) !important;
+  background-image: radial-gradient(circle at 35% 28%, rgba(112, 134, 150, 0.72), rgba(58, 72, 84, 0.88) 82%), var(--mt-mosaic-dark) !important;
 }
 #uw2-stage .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:nth-child(2) {
-  background: radial-gradient(circle at 35% 28%, var(--mt-terra-hi), var(--mt-terra-lo) 82%) !important;
+  background-color: var(--mt-terra-lo) !important;
+  background-image: radial-gradient(circle at 35% 28%, rgba(178, 118, 100, 0.72), rgba(112, 68, 56, 0.88) 82%), var(--mt-mosaic-dark) !important;
 }
 #uw2-stage :is(.uw2-hud-bl-tools .uw2-hud-icon-btn, .uw2-pm-launcher, .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn, .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn) img {
   filter: brightness(2.05) sepia(0.16) saturate(0.42) drop-shadow(0 1px 1.5px rgba(18, 10, 4, 0.65)) !important;
@@ -466,4 +481,244 @@ html.uw2-topbar-hover #uw2-topbar {
   overflow: visible !important;
   padding-bottom: 10px !important;
   gap: 12px !important;
+}
+
+/* =============================================================================
+   Sea Top-Right 7 Vertical Gauge Bars (航海右上 7 项竖条指标)
+   ============================================================================= */
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-pm {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  padding: 10px 14px 8px !important;
+  background-color: transparent !important;
+  background-image: var(--mt-mist) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-sea-vstat {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-width: 30px !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-sea-vval {
+  font-family: var(--mt-font-num) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  color: var(--mt-amber) !important;
+  text-shadow: var(--mt-shadow-text) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-sea-vval.red {
+  color: var(--mt-alert) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-sea-vtrack {
+  position: relative !important;
+  width: 9px !important;
+  height: 54px !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  background-color: rgba(34, 28, 22, 0.56) !important;
+  background-image: var(--mt-mosaic-dark) !important;
+  background-size: 80px 80px !important;
+  border: 1px solid var(--mt-cream) !important;
+  box-shadow: 0 0 0 0.8px var(--mt-ink), inset 0 1px 2px rgba(14, 10, 6, 0.45) !important;
+  border-radius: 2px !important;
+  overflow: hidden !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-sea-vfill {
+  width: 100% !important;
+  background: linear-gradient(0deg, #8e7548, #c9b07c) !important;
+  border-radius: 1px !important;
+  transition: height 220ms cubic-bezier(.22, 1, .36, 1) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-sea-vfill.green {
+  background: linear-gradient(0deg, var(--mt-sage-lo), var(--mt-sage-hi)) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-sea-vfill.red {
+  background: linear-gradient(0deg, var(--mt-terra-lo), var(--mt-terra-hi)) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-sea-vlbl {
+  font-family: var(--mt-font-ui) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.04em !important;
+  color: var(--mt-ivory) !important;
+  text-shadow: var(--mt-shadow-text) !important;
+  white-space: nowrap !important;
+}
+
+/* =============================================================================
+   MOONTOWN Frosted Faceted Mosaic + Morandi Ornamentation
+   (Buttons, Pills, Dialog Boxes 对话框, Info Panels 信息面板)
+   ============================================================================= */
+
+/* Frosted mosaic + double ornamental frame on Sea action bar & pills */
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-seabar {
+  background-color: rgba(62, 54, 46, 0.62) !important;
+  background-image: linear-gradient(180deg, rgba(84, 74, 62, 0.56), rgba(48, 42, 36, 0.72)), var(--mt-mosaic-dark) !important;
+  background-size: cover, 160px 160px !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  border: 1.4px solid var(--mt-cream) !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), inset 0 0 0 1px rgba(235, 227, 208, 0.22), 0 4px 14px rgba(18, 14, 10, 0.38) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-seactx .uw2-hud-seabtn {
+  background-color: rgba(88, 72, 58, 0.76) !important;
+  background-image: linear-gradient(180deg, rgba(132, 92, 76, 0.42), rgba(74, 60, 48, 0.72)), var(--mt-mosaic-dark) !important;
+  background-size: cover, 120px 120px !important;
+  backdrop-filter: blur(5px) !important;
+  -webkit-backdrop-filter: blur(5px) !important;
+  border: 1.4px solid var(--mt-cream) !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), inset 0 0 0 1px rgba(235, 227, 208, 0.28), 0 3px 10px rgba(18, 14, 10, 0.4) !important;
+}
+
+/* Ornamental Dialog Boxes (对话框) — Frosted Low-Poly Parchment + Double Keyline + Diamond Finials */
+#uw2-stage .uw2-dialog-floating,
+#uw2-stage .uw2-dialog {
+  position: relative !important;
+  background-color: rgba(236, 227, 208, 0.90) !important;
+  background-image: linear-gradient(180deg, rgba(246, 240, 226, 0.45), rgba(226, 214, 192, 0.55)), var(--mt-mosaic-light) !important;
+  background-size: cover, 220px 220px !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border: 1.6px solid var(--mt-gold-line) !important;
+  outline: 1px solid rgba(70, 58, 48, 0.58) !important;
+  outline-offset: -5px !important;
+  border-radius: 6px !important;
+  box-shadow: 0 0 0 1px rgba(70, 58, 48, 0.28), inset 0 0 0 6px rgba(235, 227, 208, 0.32), 0 12px 32px rgba(34, 26, 18, 0.34) !important;
+  color: var(--mt-ink) !important;
+}
+#uw2-stage .uw2-dialog-floating::before,
+#uw2-stage .uw2-dialog::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  top: -5px !important;
+  left: 50% !important;
+  width: 9px !important;
+  height: 9px !important;
+  transform: translateX(-50%) rotate(45deg) !important;
+  background: var(--mt-cream) !important;
+  border: 1.3px solid var(--mt-gold-line) !important;
+  box-shadow: inset 0 0 0 1.6px var(--mt-terra-hi) !important;
+  pointer-events: none !important;
+  z-index: 5 !important;
+}
+#uw2-stage .uw2-dialog-floating::after,
+#uw2-stage .uw2-dialog::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  bottom: -5px !important;
+  left: 50% !important;
+  width: 9px !important;
+  height: 9px !important;
+  transform: translateX(-50%) rotate(45deg) !important;
+  background: var(--mt-cream) !important;
+  border: 1.3px solid var(--mt-gold-line) !important;
+  box-shadow: inset 0 0 0 1.6px var(--mt-ink-soft) !important;
+  pointer-events: none !important;
+  z-index: 5 !important;
+}
+#uw2-stage .uw2-dialog-speaker {
+  font-family: var(--mt-font-title) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.14em !important;
+  color: var(--mt-terra-lo) !important;
+  border-bottom: 1px solid rgba(166, 141, 104, 0.55) !important;
+  padding-bottom: 4px !important;
+  margin-bottom: 6px !important;
+  display: inline-block !important;
+}
+#uw2-stage .uw2-dialog-text {
+  color: var(--mt-ink) !important;
+  font-family: var(--mt-font-ui) !important;
+  line-height: 1.65 !important;
+}
+
+/* Ornamental Info Panels & Modals (信息面板 / 窗口) */
+#uw2-stage .uw2-modal,
+#uw2-stage .uw2-float-panel {
+  background-color: rgba(236, 227, 208, 0.92) !important;
+  background-image: linear-gradient(180deg, rgba(247, 242, 230, 0.42), rgba(226, 214, 192, 0.56)), var(--mt-mosaic-light) !important;
+  background-size: cover, 240px 240px !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1.8px solid var(--mt-gold-line) !important;
+  outline: 1px solid rgba(70, 58, 48, 0.48) !important;
+  outline-offset: -6px !important;
+  border-radius: 6px !important;
+  box-shadow: 0 0 0 1px rgba(70, 58, 48, 0.25), 0 16px 40px rgba(26, 20, 14, 0.36) !important;
+  color: var(--mt-ink) !important;
+}
+#uw2-stage .uw2-modal-header {
+  position: relative !important;
+  background: transparent !important;
+  border-bottom: 1px solid rgba(166, 141, 104, 0.65) !important;
+  padding-bottom: 10px !important;
+}
+#uw2-stage .uw2-modal-header::after {
+  content: "" !important;
+  position: absolute !important;
+  bottom: -4.5px !important;
+  left: 50% !important;
+  width: 8px !important;
+  height: 8px !important;
+  transform: translateX(-50%) rotate(45deg) !important;
+  background: var(--mt-cream) !important;
+  border: 1.2px solid var(--mt-gold-line) !important;
+  box-shadow: inset 0 0 0 1.4px var(--mt-terra-hi) !important;
+  pointer-events: none !important;
+}
+#uw2-stage .uw2-modal-title {
+  color: var(--mt-ink) !important;
+  font-family: var(--mt-font-title) !important;
+  letter-spacing: 0.14em !important;
+}
+
+/* Ornamental Buttons inside Dialogs & Modals (Behance MOONTOWN double-keyline notched style) */
+#uw2-stage :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn:not(.uw2-btn-icon-sq):not(.uw2-tab-btn):not(.uw2-btn-step) {
+  background-color: rgba(242, 235, 218, 0.90) !important;
+  background-image: linear-gradient(180deg, rgba(250, 246, 236, 0.55), rgba(226, 216, 196, 0.55)), var(--mt-mosaic-light) !important;
+  background-size: cover, 140px 140px !important;
+  color: var(--mt-ink) !important;
+  border: 1.2px solid var(--mt-gold-line) !important;
+  outline: 1px solid rgba(110, 96, 83, 0.36) !important;
+  outline-offset: -3px !important;
+  border-radius: 3px !important;
+  box-shadow: 0 2px 5px rgba(52, 42, 32, 0.14) !important;
+  font-family: var(--mt-font-title) !important;
+  letter-spacing: 0.08em !important;
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease !important;
+}
+#uw2-stage :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn:not(.uw2-btn-icon-sq):not(.uw2-tab-btn):not(.uw2-btn-step):hover:not(:disabled) {
+  border-color: var(--mt-terra-hi) !important;
+  transform: translateY(-1px) !important;
+}
+#uw2-stage :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn-primary,
+#uw2-stage :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.active:not(.uw2-tab-btn) {
+  background-color: var(--mt-terra-lo) !important;
+  background-image: linear-gradient(180deg, rgba(168, 108, 92, 0.72), rgba(114, 72, 60, 0.90)), var(--mt-mosaic-dark) !important;
+  color: var(--mt-ivory) !important;
+  border-color: var(--mt-cream) !important;
+  outline-color: rgba(235, 227, 208, 0.45) !important;
+}
+
+/* Muted Morandi Bar Fills across ALL scenes */
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-pm .uw2-bar-fill,
+#uw2-stage .uw2-battle-hud .uw2-bar-fill {
+  background: linear-gradient(180deg, #c9b07c, #8e7548) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-pm .uw2-bar-fill.green,
+#uw2-stage .uw2-battle-hud .uw2-bar-fill.green {
+  background: linear-gradient(180deg, var(--mt-sage-hi), var(--mt-sage-lo)) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-pm .uw2-bar-fill.red,
+#uw2-stage .uw2-battle-hud .uw2-bar-fill.red {
+  background: linear-gradient(180deg, var(--mt-terra-hi), var(--mt-terra-lo)) !important;
 }
