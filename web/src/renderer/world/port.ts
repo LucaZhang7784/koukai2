@@ -108,10 +108,10 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       : isMirandaDisguised
         ? 6
         : portScene.m.globals.hero;
-  // 若昂 4 帧完整步行周期（Row 9–10，globalIdx 72..87）：先实机测试 ↘ (hDir=1) 与 ↙ (hDir=2)
+  // 若昂 4 帧完整步行周期（Row 9–10，globalIdx 72..87）：全 4 方向 W/A/S/D 全面启用！
   //   每格前半程迈步 Contact (L/R 严格按步数奇偶交替)，后半程收腿经过 Passing；停下立正为 Passing！
   let heroSpriteIdx: number;
-  if (heroSpriteRow === 0 && !isMirandaDisguised && (hDir === 1 || hDir === 2)) {
+  if (heroSpriteRow === 0 && !isMirandaDisguised) {
     const dirBase = 72 + hDir * 4;
     const frameOffset = heroMoving
       ? (stepProg < 0.52 ? (stepParity === 0 ? 0 : 2) : (stepParity === 0 ? 1 : 3))
