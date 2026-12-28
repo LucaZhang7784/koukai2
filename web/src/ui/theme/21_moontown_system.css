@@ -747,8 +747,8 @@ html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn:
   border-color: var(--mt-terra-hi) !important;
   transform: translateY(-1px) !important;
 }
-html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn-primary,
-html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.active:not(.uw2-tab-btn) {
+html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.uw2-btn-primary:not(.uw2-btn-icon-sq):not(.uw2-tab-btn):not(.uw2-btn-step),
+html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.active:not(.uw2-btn-icon-sq):not(.uw2-tab-btn):not(.uw2-btn-step) {
   background-color: var(--mt-terra-lo) !important;
   background-image: linear-gradient(180deg, rgba(168, 108, 92, 0.72), rgba(114, 72, 60, 0.90)), var(--mt-mosaic-dark) !important;
   color: var(--mt-ivory) !important;
@@ -1009,7 +1009,7 @@ html body .uw2-modal-body :is(.uw2-kv-val, .uw2-stat-val, strong) {
    - Bottom scroll breathing room so Shipyard action buttons never clip
    - Narrow-viewport sea-nymph crest clearance (<=760px height / <=1120px width)
    ============================================================================= */
-html body .uw2-modal .uw2-tab-btn {
+html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-tab-btn {
   font-family: var(--mt-font-title) !important;
   letter-spacing: 0.08em !important;
   background-color: rgba(242, 235, 218, 0.78) !important;
@@ -1018,12 +1018,12 @@ html body .uw2-modal .uw2-tab-btn {
   border-radius: 3px !important;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease !important;
 }
-html body .uw2-modal .uw2-tab-btn:hover:not(.active):not(:disabled) {
+html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-tab-btn:hover:not(.active):not(:disabled) {
   color: var(--mt-ink) !important;
   border-color: var(--mt-gold-line) !important;
   background-color: rgba(250, 246, 236, 0.92) !important;
 }
-html body .uw2-modal .uw2-tab-btn.active {
+html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-tab-btn.active {
   background-color: var(--mt-terra-lo) !important;
   background-image: linear-gradient(180deg, rgba(168, 108, 92, 0.76), rgba(114, 72, 60, 0.92)), var(--mt-mosaic-dark) !important;
   color: var(--mt-ivory) !important;
@@ -1031,7 +1031,7 @@ html body .uw2-modal .uw2-tab-btn.active {
   box-shadow: 0 0 0 1px var(--mt-ink), 0 2px 5px rgba(36, 24, 16, 0.22) !important;
   font-weight: 700 !important;
 }
-html body .uw2-modal-header .uw2-btn {
+html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-modal-header .uw2-btn {
   background-color: var(--mt-slate-lo) !important;
   background-image: linear-gradient(180deg, rgba(112, 134, 150, 0.74), rgba(58, 72, 84, 0.90)), var(--mt-mosaic-dark) !important;
   color: var(--mt-ivory) !important;
@@ -1041,9 +1041,12 @@ html body .uw2-modal-header .uw2-btn {
   font-family: var(--mt-font-title) !important;
   letter-spacing: 0.1em !important;
 }
-html body .uw2-modal-header .uw2-btn:hover:not(:disabled) {
+html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-modal-header .uw2-btn:hover:not(:disabled) {
   border-color: #fff6e0 !important;
   transform: translateY(-1px) !important;
+}
+html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-pane {
+  padding-bottom: 24px !important;
 }
 html body .uw2-modal-body {
   padding-bottom: 20px !important;
