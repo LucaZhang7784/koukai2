@@ -121,7 +121,9 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       : 1;
     heroSpriteIdx = dirBase + frameOffset;
     if (heroMoving) {
-      const eased = 1 - Math.pow(1 - stepProg, 1.85);
+      // 保留线性基准位移的 2/3，仅叠加原 ease-out 前蹿增量的 1/3（轻盈不窜跳）
+      const easedPunch = 1 - Math.pow(1 - stepProg, 1.85);
+      const eased = stepProg + (easedPunch - stepProg) / 3;
       drawHeroX = heroTw.fromX + (heroTw.toX - heroTw.fromX) * eased;
       drawHeroY = heroTw.fromY + (heroTw.toY - heroTw.fromY) * eased;
     }
