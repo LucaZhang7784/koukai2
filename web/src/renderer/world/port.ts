@@ -82,9 +82,9 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const sy = Math.round(ny * TILE) - camPxY;
       if (!onScreen(project(sx + TILE, sy + TILE * 2).x, project(sx + TILE, sy + TILE * 2).y, 128)) continue;
       const npcMoving = nTw.elapsed < nTw.dur || Math.hypot(nx - n.x, ny - n.y) > 0.02;
-      // Row 8 (i >= 4) 的 chars.png 成对列当前是左右镜像，不能再交替翻面（避免不断左右转身）
+      // Row 8: col 0/1 (n.d === 0, 交易所前旅人) 已修复为同向挥手双帧；其余槽位仍为左右镜像，保持 anim=0 防止转身
       const anim = i >= 4
-        ? 0
+        ? (n.d === 0 ? (Math.floor(tNow / 320) & 1) : 0)
         : (npcMoving ? (Math.floor((tNow + i * 70) / 140) & 1) : (((n.x + n.y) & 1) === 0 ? 1 : 0));
       const npcCycle = (tNow + i * 190) * 0.011;
       const npcBob = npcMoving ? Math.abs(Math.sin(npcCycle)) * 1.1 : 0;
@@ -108,10 +108,10 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
     pState._heroStepCount = ((pState._heroStepCount ?? 0) + 1) | 0;
   }
   const stepProg = heroTw.dur > 0 ? Math.min(1, Math.max(0, heroTw.elapsed / heroTw.dur)) : 0;
-  const hPhase = heroMoving ? ((pState._heroStepCount ?? 0) & 1) : 0;
-  // 严格贴地步行：零垂直跳动、零横向晃动（避免与帧内姿态叠加成“单脚跳”）
+  const stepParity = (pState._heroStepCount ?? 0) & 1;
+  const hPhase = heroMoving ? stepParity : 0;
+  // 严格贴地步行：零垂直跳动、零横向晃动
   const heroBob = 0;
-  void stepProg;
   const heroW = TILE * 2;
   const heroH = TILE * 2;
   const isMirandaDisguised = isMirandaOttomanDisguised(portScene.m);
@@ -121,7 +121,18 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       : isMirandaDisguised
         ? 6
         : portScene.m.globals.hero;
-  const heroSpriteIdx = heroSpriteRow * 8 + hDir * 2 + hPhase;
+  // 若昂专用 4 帧完整步行周期（chars.png Row 9–10，globalIdx 72..87）：
+  //   每格前 52% 为大跨步 Contact (A/B 随步数奇偶严格交替)，后 48% 收腿经过 Passing，停下立正为 Passing！
+  let heroSpriteIdx: number;
+  if (heroSpriteRow === 0 && !isMirandaDisguised) {
+    const dirBase = 72 + hDir * 4;
+    const walkFrame = heroMoving
+      ? (stepProg < 0.52 ? (stepParity === 0 ? 0 : 2) : (stepParity === 0 ? 1 : 3))
+      : 1; // 静止立正：双脚并拢 Passing 姿态
+    heroSpriteIdx = dirBase + walkFrame;
+  } else {
+    heroSpriteIdx = heroSpriteRow * 8 + hDir * 2 + hPhase;
+  }
   const hxPx = Math.round(visHeroX * TILE) - camPxX;
   const hyPx = Math.round(visHeroY * TILE) - camPxY;
   if (!portScene._hideHeroSprite) {
