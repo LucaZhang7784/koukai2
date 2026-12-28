@@ -39,24 +39,25 @@
   --mt-terra-lo: #75493e;
   --mt-sage-hi: #7d8f75;
   --mt-sage-lo: #586752;
-  --mt-mist: radial-gradient(ellipse at center, rgba(44, 38, 32, 0.48) 0%, rgba(44, 38, 32, 0.26) 60%, rgba(44, 38, 32, 0) 100%);
+  --mt-mist: none;
   --mt-mosaic-dark: url('/assets/art/ui/mt_mosaic_dark.png');
   --mt-mosaic-light: url('/assets/art/ui/mt_mosaic_light.png');
-  --mt-shadow-text: 0 1px 2px rgba(24, 18, 12, 0.85), 0 0 7px rgba(24, 18, 12, 0.34);
+  --mt-shadow-text: 0 1px 2px rgba(20, 14, 8, 0.94), 0 0 5px rgba(20, 14, 8, 0.68), 0 2px 10px rgba(20, 14, 8, 0.48);
 }
 
-/* ---------- L1: Feathered warm-dark mist + ivory/amber typography (NO borders, NO solid box) ---------- */
+/* ---------- L1: Pure transparent overlay + legible shadow typography (NO borders, NO mist backdrop) ---------- */
 #uw2-stage .uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-card:not(.uw2-hud-compass)),
 #uw2-stage .uw2-world-hud.at-sea .uw2-hud-pm,
 #uw2-stage .uw2-battle-hud .uw2-card {
-  background: var(--mt-mist) !important;
+  background: transparent !important;
+  background-image: none !important;
   border: none !important;
   outline: none !important;
-  border-radius: 18px !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  padding: 8px 14px !important;
+  padding: 6px 10px !important;
 }
 #uw2-stage .uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-card:not(.uw2-hud-compass))::before,
 #uw2-stage .uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-card:not(.uw2-hud-compass))::after,
@@ -493,8 +494,8 @@ html.uw2-topbar-hover #uw2-topbar {
   justify-content: flex-end !important;
   gap: 10px !important;
   padding: 10px 14px 8px !important;
-  background-color: transparent !important;
-  background-image: var(--mt-mist) !important;
+  background: transparent !important;
+  background-image: none !important;
 }
 #uw2-stage .uw2-world-hud.at-sea .uw2-sea-vstat {
   display: flex !important;
@@ -781,10 +782,13 @@ html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.
   flex-direction: row !important;
   align-items: center !important;
   gap: 14px !important;
-  padding: 10px 18px 8px !important;
-  background: var(--mt-mist) !important;
+  padding: 8px 10px 6px !important;
+  background: transparent !important;
+  background-image: none !important;
   border: none !important;
-  border-radius: 22px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   pointer-events: none !important;
 }
 #uw2-stage .uw2-battle-hud .uw2-battle-bl-item,
