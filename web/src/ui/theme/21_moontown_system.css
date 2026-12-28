@@ -4,7 +4,25 @@
    that contain #uw2-topbar inside :is(...).
    ============================================================================= */
 
+@font-face {
+  font-family: "EB Garamond";
+  src: url("../fonts/EBGaramond-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("../fonts/EBGaramond-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
+  --mt-font-title: "Noto Serif SC", "EB Garamond", Georgia, serif;
+  --mt-font-num: "EB Garamond", "Noto Serif SC", Georgia, serif;
+  --mt-font-ui: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --mt-cream: #efe6cf;
   --mt-ivory: #fdf6e7;
   --mt-amber: #f4c878;
@@ -305,4 +323,34 @@ html.uw2-topbar-hover #uw2-topbar {
   transform: translateY(0) !important;
   pointer-events: auto !important;
   transition: opacity 200ms ease, transform 220ms cubic-bezier(.22, 1, .36, 1) !important;
+}
+
+/* ---------- Option A Typography System: Serif Title + EB Garamond Numerals + Crisp Sans Micro-UI ---------- */
+#uw2-stage .uw2-world-hud :is(.uw2-hud-port-name, .uw2-hud-lord-badge, .uw2-hud-owner-pill),
+#uw2-stage .uw2-modal :is(.uw2-modal-title, .uw2-float-head) {
+  font-family: var(--mt-font-title) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.12em !important;
+}
+#uw2-stage .uw2-world-hud :is(.uw2-hud-port-name) {
+  letter-spacing: 0.16em !important;
+}
+#uw2-stage .uw2-world-hud :is(.uw2-hud-tl-date, .uw2-hud-tl-grid b, .uw2-hud-port-row b, .uw2-hud-port-accent, .uw2-hud-compass-n, .uw2-hud-compass-s, .uw2-hud-compass-w, .uw2-hud-compass-e, .uw2-hud-sea-env b),
+#uw2-stage .uw2-battle-hud :is(strong, .uw2-battle-turn, .uw2-battle-wind) {
+  font-family: var(--mt-font-num) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  letter-spacing: 0.04em !important;
+}
+#uw2-stage .uw2-world-hud :is(.uw2-hud-compass-n, .uw2-hud-compass-s, .uw2-hud-compass-w, .uw2-hud-compass-e) {
+  letter-spacing: 0.14em !important;
+  font-weight: 700 !important;
+}
+#uw2-stage .uw2-world-hud :is(.uw2-hud-tl-date) {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+}
+#uw2-stage .uw2-world-hud :is(.uw2-hud-tl-grid, .uw2-hud-port-row, .uw2-hud-port-inv, .uw2-hud-sup-btn, .uw2-pm-lbl, .uw2-hud-sealabel) {
+  font-family: var(--mt-font-ui) !important;
+  letter-spacing: 0.04em !important;
 }
