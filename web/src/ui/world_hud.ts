@@ -506,7 +506,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
           ${E ? `
           <div class="uw2-hud-port-row">
             <span>商业 <b>${com}</b> <small class="uw2-hud-port-inv">(投资 ${comInv})</small></span>
-            <span>物价 <b class="uw2-hud-port-accent">${avgPrice}%</b></span>
+            <span>物价 <b class="uw2-hud-port-accent">${avgPrice}%</b> <span class="uw2-price-ind ${avgPrice > 102 ? "is-high" : avgPrice < 98 ? "is-low" : "is-flat"}" title="${avgPrice > 102 ? "高于基准" : avgPrice < 98 ? "低于基准" : "平稳"}">${avgPrice > 102 ? "▲" : avgPrice < 98 ? "▼" : "◆"}</span></span>
           </div>
           <div class="uw2-hud-port-row">
             <span>工业 <b>${ind}</b> <small class="uw2-hud-port-inv">(投资 ${indInv})</small></span>

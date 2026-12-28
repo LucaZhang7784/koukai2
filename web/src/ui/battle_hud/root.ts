@@ -524,9 +524,15 @@ export function syncDomBattleHud(battle: NavalBattle) {
     lastStatusKey = skey;
     const durPct = maxDur > 0 ? Math.min(100, Math.round((dur * 100) / maxDur)) : 0;
     const crewPct = maxCrew > 0 ? Math.min(100, Math.round((crew * 100) / maxCrew)) : 0;
+    const mkPips = (n: number, cls: string) =>
+      Array.from({ length: Math.min(n, 10) }, () => `<i class="uw2-fleet-pip ${cls}" aria-hidden="true"></i>`).join("");
     statusCard.innerHTML =
       `<div class="uw2-battle-head">` +
-        `<div><div class="uw2-battle-ship">${shipName}</div><div class="uw2-battle-sub">我方 ${allyShips} 艘 · 敌方 ${enemyShips} 艘</div></div>` +
+        `<div>` +
+          `<div class="uw2-battle-ship">${shipName}</div>` +
+          `<div class="uw2-battle-sub">我方 ${allyShips} 艘 · 敌方 ${enemyShips} 艘</div>` +
+          `<div class="uw2-fleet-pips" aria-hidden="true">${mkPips(allyShips, "is-ally")}<span class="uw2-fleet-pip-sep"></span>${mkPips(enemyShips, "is-enemy")}</div>` +
+        `</div>` +
       `</div>` +
       `<div class="uw2-battle-bars">` +
         `<div class="uw2-battle-stat"><span>耐久</span><div class="uw2-bar-track"><div class="uw2-bar-fill ${durPct < 35 ? "red" : "green"}" style="width:${durPct}%"></div></div><strong>${dur}/${maxDur}</strong></div>` +

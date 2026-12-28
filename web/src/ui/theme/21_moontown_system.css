@@ -862,3 +862,142 @@ html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.
   color: var(--mt-amber) !important;
   text-shadow: var(--mt-shadow-text) !important;
 }
+
+/* =============================================================================
+   Phase G Polish Suite: (1) Micro-Motion -> (2) Editorial Hierarchy
+   -> (4) 5-State Signifiers -> (5) Paper Cohesion -> (3) Data Viz
+   ============================================================================= */
+
+/* --- (1) Restrained Physical Micro-Motion (compositor-friendly only) --- */
+@keyframes mt-paper-float {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+html body .uw2-modal,
+html body .uw2-float-panel,
+#uw2-stage .uw2-dialog-floating,
+#uw2-stage .uw2-dialog {
+  animation: mt-paper-float 220ms cubic-bezier(.22, 1, .36, 1) both;
+}
+#uw2-stage :is(.uw2-hud-bl-tools .uw2-hud-icon-btn, .uw2-pm-launcher, .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn, .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn, .uw2-topbar-toggle):active:not(:disabled) {
+  transform: translateY(1px) scale(0.94) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-pm .uw2-bar-fill,
+#uw2-stage .uw2-battle-hud .uw2-bar-fill {
+  transition: width 260ms cubic-bezier(.22, 1, .36, 1) !important;
+}
+#uw2-stage .uw2-world-hud .uw2-hud-compass-needle {
+  transition: transform 280ms cubic-bezier(.22, 1, .36, 1) !important;
+}
+#uw2-stage .uw2-world-hud:not(.at-sea) .uw2-pm-dock:is(:hover, :focus-within, .is-pinned) .uw2-pm-btn {
+  animation: mt-paper-float 200ms cubic-bezier(.22, 1, .36, 1) both;
+}
+#uw2-stage .uw2-world-hud:not(.at-sea) .uw2-pm-dock .uw2-pm-btn:nth-child(2n) { animation-delay: 25ms; }
+#uw2-stage .uw2-world-hud:not(.at-sea) .uw2-pm-dock .uw2-pm-btn:nth-child(3n) { animation-delay: 50ms; }
+@media (prefers-reduced-motion: reduce) {
+  html body .uw2-modal,
+  html body .uw2-float-panel,
+  #uw2-stage .uw2-dialog-floating,
+  #uw2-stage .uw2-dialog,
+  #uw2-stage .uw2-world-hud:not(.at-sea) .uw2-pm-dock .uw2-pm-btn {
+    animation: none !important;
+  }
+}
+
+/* --- (2) Editorial Hierarchy: De-box Nested Cards + Eyebrow Flourish --- */
+html body .uw2-modal-title::after {
+  content: " · 1522";
+  font-family: var(--mt-font-num) !important;
+  font-size: 0.72em !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.18em !important;
+  color: var(--mt-ink-soft) !important;
+  vertical-align: 0.08em;
+}
+html body .uw2-modal-body :is(.uw2-subcard, .uw2-stat-card, .uw2-pane-box, .uw2-card) {
+  background: rgba(250, 246, 236, 0.34) !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(166, 141, 104, 0.38) !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+html body .uw2-modal-body {
+  line-height: 1.68 !important;
+}
+html body .uw2-modal-body :is(.uw2-kv-val, .uw2-stat-val, strong) {
+  font-family: var(--mt-font-num) !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+}
+
+/* --- (4) Semantic 5-State Signifiers (Default / Hover / Active / Selected / Disabled) --- */
+#uw2-stage .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn.selected:not(:disabled) {
+  border-color: #fff4d2 !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), 0 0 0 3.5px rgba(223, 192, 136, 0.62), 0 4px 12px rgba(18, 12, 6, 0.5) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:disabled {
+  background-color: #5b6268 !important;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.09) 0px,
+    rgba(255, 255, 255, 0.09) 3px,
+    transparent 3px,
+    transparent 7px
+  ) !important;
+  border-color: rgba(210, 206, 196, 0.52) !important;
+  opacity: 0.62 !important;
+  cursor: not-allowed !important;
+  filter: saturate(0.35) !important;
+}
+#uw2-stage :is(.uw2-world-hud, .uw2-battle-hud) button:focus-visible {
+  outline: 2px solid var(--mt-amber) !important;
+  outline-offset: 2px !important;
+}
+
+/* --- (5) Global Paper Grain Cohesion Layer (World + UI printed on one sheet) --- */
+#uw2-stage::after {
+  content: "" !important;
+  position: fixed !important;
+  inset: 0 !important;
+  background: url('/assets/art/ui/title_paper_tex.png') repeat !important;
+  background-size: 360px 360px !important;
+  mix-blend-mode: multiply !important;
+  opacity: 0.045 !important;
+  pointer-events: none !important;
+  z-index: 88 !important;
+}
+
+/* --- (3) Lightweight Editorial Data Viz: Battle Fleet Pips & Port Price Arrows --- */
+#uw2-stage .uw2-battle-hud .uw2-fleet-pips {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  margin-top: 4px !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-fleet-pip {
+  display: inline-block !important;
+  width: 7px !important;
+  height: 7px !important;
+  transform: rotate(45deg) !important;
+  border: 1px solid var(--mt-cream) !important;
+  box-shadow: 0 1px 2px rgba(16, 10, 4, 0.72) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-fleet-pip.is-ally {
+  background: var(--mt-amber) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-fleet-pip.is-enemy {
+  background: var(--mt-terra-hi) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-fleet-pip-sep {
+  width: 1px !important;
+  height: 9px !important;
+  background: rgba(235, 227, 208, 0.45) !important;
+  margin: 0 2px !important;
+}
+#uw2-stage .uw2-world-hud .uw2-price-ind {
+  font-size: 9px !important;
+  vertical-align: 0.1em !important;
+  margin-left: 2px !important;
+}
+#uw2-stage .uw2-world-hud .uw2-price-ind.is-high { color: var(--mt-alert) !important; }
+#uw2-stage .uw2-world-hud .uw2-price-ind.is-low  { color: var(--mt-sage-hi) !important; }
+#uw2-stage .uw2-world-hud .uw2-price-ind.is-flat { color: var(--mt-amber) !important; }
