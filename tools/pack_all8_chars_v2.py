@@ -161,7 +161,9 @@ def cell_normal(cell: Image.Image, strength: float = 1.6) -> Image.Image:
 def main() -> None:
     orig_alb = Image.open(SHEETS / "chars.png").convert("RGBA")
     orig_nrm = Image.open(SHEETS / "chars_nrm.png").convert("RGBA")
-    assert orig_alb.size == (COLS * CELL, 11 * CELL), f"Unexpected chars.png size: {orig_alb.size}"
+    assert orig_alb.size[0] == COLS * CELL and orig_alb.size[1] >= 11 * CELL, f"Unexpected chars.png size: {orig_alb.size}"
+    orig_alb = orig_alb.crop((0, 0, COLS * CELL, 11 * CELL))
+    orig_nrm = orig_nrm.crop((0, 0, COLS * CELL, 11 * CELL))
 
     out_alb = Image.new("RGBA", (COLS * CELL, TOTAL_ROWS * CELL), (0, 0, 0, 0))
     out_nrm = Image.new("RGBA", (COLS * CELL, TOTAL_ROWS * CELL), (0, 0, 0, 0))
