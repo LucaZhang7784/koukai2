@@ -82,8 +82,9 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const sy = Math.round(ny * TILE) - camPxY;
       if (!onScreen(project(sx + TILE, sy + TILE * 2).x, project(sx + TILE, sy + TILE * 2).y, 128)) continue;
       const npcMoving = nTw.elapsed < nTw.dur || Math.hypot(nx - n.x, ny - n.y) > 0.02;
+      // Row 8 (i >= 4) 的 chars.png 成对列当前是左右镜像，不能再交替翻面（避免不断左右转身）
       const anim = i >= 4
-        ? (portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1))
+        ? 0
         : (npcMoving ? (Math.floor((tNow + i * 70) / 140) & 1) : (((n.x + n.y) & 1) === 0 ? 1 : 0));
       const npcCycle = (tNow + i * 190) * 0.011;
       const npcBob = npcMoving ? Math.abs(Math.sin(npcCycle)) * 1.1 : 0;
