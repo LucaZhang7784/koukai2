@@ -597,20 +597,8 @@ html.uw2-topbar-hover #uw2-topbar {
 }
 #uw2-stage .uw2-dialog-floating::before,
 #uw2-stage .uw2-dialog::before {
-  content: "" !important;
-  display: block !important;
-  position: absolute !important;
-  top: -31px !important;
-  left: 50% !important;
-  width: 248px !important;
-  height: 45px !important;
-  transform: translateX(-50%) !important;
-  background: url('/assets/art/ui/mt_ornament_crest.png') center bottom / contain no-repeat !important;
-  border: none !important;
-  box-shadow: none !important;
-  filter: drop-shadow(0 2px 3px rgba(36, 26, 16, 0.32)) !important;
-  pointer-events: none !important;
-  z-index: 20 !important;
+  content: none !important;
+  display: none !important;
 }
 #uw2-stage .uw2-dialog-floating::after,
 #uw2-stage .uw2-dialog::after {
@@ -841,24 +829,27 @@ html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.
   white-space: nowrap !important;
 }
 #uw2-stage .uw2-battle-hud .uw2-battle-bl-time {
-  padding: 8px 14px !important;
-  background-color: rgba(62, 54, 46, 0.66) !important;
-  background-image: linear-gradient(180deg, rgba(84, 74, 62, 0.56), rgba(48, 42, 36, 0.74)), var(--mt-mosaic-dark) !important;
+  width: 56px !important;
+  height: 56px !important;
+  padding: 0 !important;
+  justify-content: center !important;
+  background-color: rgba(62, 54, 46, 0.72) !important;
+  background-image: linear-gradient(180deg, rgba(84, 74, 62, 0.56), rgba(48, 42, 36, 0.76)), var(--mt-mosaic-dark) !important;
   background-size: cover, 120px 120px !important;
   backdrop-filter: blur(5px) !important;
   -webkit-backdrop-filter: blur(5px) !important;
-  border: 1.4px solid var(--mt-cream) !important;
-  border-radius: 999px !important;
-  box-shadow: 0 0 0 1px var(--mt-ink), 0 3px 9px rgba(18, 14, 10, 0.4) !important;
-  margin-left: 4px !important;
+  border: 2px solid var(--mt-cream) !important;
+  border-radius: 50% !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), 0 3px 9px rgba(18, 14, 10, 0.42) !important;
+  margin-left: 0 !important;
 }
 #uw2-stage .uw2-battle-hud .uw2-battle-bl-clock {
   font-family: var(--mt-font-num) !important;
   font-variant-numeric: tabular-nums lining-nums !important;
-  font-size: 20px !important;
+  font-size: 14px !important;
   font-weight: 700 !important;
-  line-height: 1.1 !important;
-  letter-spacing: 0.06em !important;
+  line-height: 1 !important;
+  letter-spacing: 0.03em !important;
   color: var(--mt-amber) !important;
   text-shadow: var(--mt-shadow-text) !important;
 }
@@ -1024,11 +1015,11 @@ html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-tab-btn:hover:not(.acti
   background-color: rgba(250, 246, 236, 0.92) !important;
 }
 html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-tab-btn.active {
-  background-color: var(--mt-terra-lo) !important;
-  background-image: linear-gradient(180deg, rgba(168, 108, 92, 0.76), rgba(114, 72, 60, 0.92)), var(--mt-mosaic-dark) !important;
+  background-color: var(--mt-slate-lo) !important;
+  background-image: linear-gradient(180deg, rgba(112, 134, 150, 0.78), rgba(58, 72, 84, 0.94)), var(--mt-mosaic-dark) !important;
   color: var(--mt-ivory) !important;
   border: 1.2px solid var(--mt-cream) !important;
-  box-shadow: 0 0 0 1px var(--mt-ink), 0 2px 5px rgba(36, 24, 16, 0.22) !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), 0 2px 5px rgba(24, 18, 12, 0.22) !important;
   font-weight: 700 !important;
 }
 html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-modal-header .uw2-btn {
@@ -1072,4 +1063,44 @@ html body .uw2-modal-body > * {
     inset: -10px !important;
     background-size: 56px 56px, 56px 56px, 56px 56px, 56px 56px !important;
   }
+}
+
+/* =============================================================================
+   Critical Audit Overhaul:
+   - Battle command bar moved to bottom-center (ergonomic muscle memory)
+   - Kill neon green NPC status text inside .uw2-modal-footer
+   - Prevent Port 设施 hover tray from colliding with open dialog boxes
+   - Tighten Exchange/modal row density so full lists fit cleanly
+   ============================================================================= */
+#uw2-stage .uw2-battle-hud .uw2-battle-action-card {
+  position: fixed !important;
+  bottom: 18px !important;
+  left: 50% !important;
+  top: auto !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  z-index: 48 !important;
+  padding: 6px 14px 4px !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-action-card .uw2-pane-title {
+  margin-bottom: 2px !important;
+  font-size: 11px !important;
+  letter-spacing: 0.14em !important;
+  opacity: 0.88 !important;
+}
+html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-modal-footer,
+html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-modal-footer * {
+  color: var(--mt-ink-soft) !important;
+  font-family: var(--mt-font-ui) !important;
+  border-top-color: rgba(166, 141, 104, 0.42) !important;
+}
+body:has(.uw2-dialog-floating) #uw2-stage .uw2-pm-dock .uw2-hud-pm {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+html body .uw2-modal-backdrop > .uw2-card.uw2-modal :is(.uw2-good-row, .uw2-list-row, .uw2-shop-row) {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+  min-height: 0 !important;
 }
