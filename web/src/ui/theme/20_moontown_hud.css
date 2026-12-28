@@ -529,9 +529,9 @@ html.uw2-topbar-collapsed #uw2-topbar,
     -1px 0 0 #342114,
     0 2px 4px rgba(18, 12, 6, 0.55) !important;
 }
-.uw2-world-hud :is(.uw2-hud-port-accent, .uw2-hud-port-region, .uw2-hud-tl-grid b[style*="color"]),
-.uw2-battle-hud .uw2-card strong {
-  color: #ffe0b8 !important;
+html body .uw2-world-hud :is(.uw2-hud-port-accent, .uw2-hud-port-region, .uw2-hud-tl-grid b, .uw2-hud-tl span[style*="color"], .uw2-hud-tl b[style*="color"], .uw2-hud-card span[style*="color"], .uw2-hud-card b[style*="color"]),
+html body .uw2-battle-hud .uw2-card strong {
+  color: #ffe2b0 !important;
 }
 .uw2-world-hud .uw2-hud-lord-badge,
 .uw2-world-hud .uw2-hud-owner-pill,
@@ -564,16 +564,22 @@ html.uw2-topbar-collapsed #uw2-topbar,
 }
 
 /* 12 real facility quick-jump buttons docked cleanly in flex flow RIGHT BESIDE the bottom-left Port compass! */
-.uw2-world-hud:not(.at-sea) .uw2-hud-bl-wrap {
+html body .uw2-world-hud:not(.at-sea) .uw2-hud-bl-wrap {
+  display: flex !important;
+  flex-direction: row !important;
   align-items: flex-end !important;
-  gap: 12px !important;
+  gap: 14px !important;
+  overflow: visible !important;
 }
-.uw2-world-hud:not(.at-sea) .uw2-hud-pm {
+html body .uw2-world-hud:not(.at-sea) .uw2-hud-pm {
+  display: grid !important;
   position: relative !important;
   left: auto !important;
+  right: auto !important;
   bottom: auto !important;
   top: auto !important;
   width: auto !important;
+  min-width: 378px !important;
   max-width: min(560px, calc(100vw - 380px)) !important;
   grid-template-columns: repeat(6, minmax(58px, 1fr)) !important;
   gap: 5px 6px !important;
@@ -585,16 +591,22 @@ html.uw2-topbar-collapsed #uw2-topbar,
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  z-index: 25 !important;
+  z-index: 30 !important;
+  pointer-events: auto !important;
 }
-.uw2-world-hud:not(.at-sea) .uw2-hud-pm::before,
-.uw2-world-hud:not(.at-sea) .uw2-hud-pm::after {
+html body .uw2-world-hud:not(.at-sea) .uw2-hud-pm::before,
+html body .uw2-world-hud:not(.at-sea) .uw2-hud-pm::after {
   content: none !important;
   display: none !important;
 }
-.uw2-world-hud:not(.at-sea) .uw2-pm-btn {
-  background: rgba(58, 44, 30, 0.38) !important;
-  border: 1px solid rgba(239, 230, 207, 0.86) !important;
+html body .uw2-world-hud:not(.at-sea) .uw2-pm-btn {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  background: rgba(58, 44, 30, 0.42) !important;
+  border: 1px solid rgba(239, 230, 207, 0.88) !important;
   outline: none !important;
   border-radius: 3px !important;
   box-shadow: 0 0 0 0.8px rgba(52, 33, 20, 0.72), 0 2px 5px rgba(20, 12, 6, 0.25) !important;
@@ -602,82 +614,84 @@ html.uw2-topbar-collapsed #uw2-topbar,
   min-height: 44px !important;
   color: #fff9ec !important;
   text-shadow: 0 1px 2px rgba(24, 14, 6, 0.75) !important;
+  opacity: 1 !important;
 }
-.uw2-world-hud:not(.at-sea) .uw2-pm-btn .uw2-pm-ico {
-  filter: brightness(1.45) drop-shadow(0 1px 1px rgba(24, 14, 6, 0.65)) !important;
+html body .uw2-world-hud:not(.at-sea) .uw2-pm-btn .uw2-pm-ico {
+  width: 20px !important;
+  height: 20px !important;
+  filter: brightness(1.55) drop-shadow(0 1px 1px rgba(24, 14, 6, 0.65)) !important;
 }
-.uw2-world-hud:not(.at-sea) .uw2-pm-btn:hover:not(:disabled) {
-  background: rgba(158, 75, 48, 0.62) !important;
+html body .uw2-world-hud:not(.at-sea) .uw2-pm-btn .uw2-pm-lbl {
+  color: #fff9ec !important;
+  font-size: 10px !important;
+  line-height: 1.1 !important;
+}
+html body .uw2-world-hud:not(.at-sea) .uw2-pm-btn:hover:not(:disabled) {
+  background: rgba(158, 75, 48, 0.68) !important;
   border-color: #fff6df !important;
   color: #fff9ec !important;
   transform: translateY(-1px) !important;
 }
 
 /* Signature MOONTOWN textured matte mineral gouache circular medallions (bottom-right) */
-.uw2-world-hud .uw2-hud-cmdbar {
+html body .uw2-world-hud .uw2-hud-cmdbar {
+  display: flex !important;
   overflow: visible !important;
-  padding-bottom: 8px !important;
+  padding-bottom: 10px !important;
   gap: 14px !important;
 }
-.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn,
-.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn {
+html body .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn,
+html body .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn {
   position: relative !important;
   overflow: visible !important;
   opacity: 1 !important;
-  background:
-    url('/assets/art/ui/title_paper_tex.png') repeat,
-    linear-gradient(160deg, #6b5940, #4a3c2b) !important;
-  background-size: 140px 140px, auto !important;
-  background-blend-mode: overlay, normal !important;
+  background: radial-gradient(circle at 35% 28%, #6d5a42, #473a29 82%) !important;
+  background-color: #524330 !important;
   border: 2.5px solid #efe6cf !important;
   box-shadow:
-    0 0 0 1.2px #3e2b1d,
-    inset 0 0 0 1.2px #3e2b1d,
-    0 3px 10px rgba(22, 14, 8, 0.42) !important;
+    0 0 0 1.2px #3a2618,
+    inset 0 0 0 1.2px #3a2618,
+    0 3px 10px rgba(20, 12, 6, 0.45) !important;
   border-radius: 50% !important;
 }
-.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:nth-child(2) {
-  background:
-    url('/assets/art/ui/title_paper_tex.png') repeat,
-    linear-gradient(160deg, #4b6984, #304558) !important;
-  background-size: 140px 140px, auto !important;
-  background-blend-mode: overlay, normal !important;
+html body .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:nth-child(2) {
+  background: radial-gradient(circle at 35% 28%, #4d6b87, #2f4458 82%) !important;
+  background-color: #3a5268 !important;
 }
-.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:first-child {
-  background:
-    url('/assets/art/ui/title_paper_tex.png') repeat,
-    linear-gradient(160deg, #a85035, #763320) !important;
-  background-size: 140px 140px, auto !important;
-  background-blend-mode: overlay, normal !important;
+html body .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:first-child {
+  background: radial-gradient(circle at 35% 28%, #ac5337, #75321f 82%) !important;
+  background-color: #8b3d25 !important;
 }
-.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn img,
-.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn img {
-  filter: brightness(2.05) sepia(0.20) saturate(0.45) drop-shadow(0 1px 1px rgba(24, 14, 8, 0.6)) !important;
+html body .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn img,
+html body .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn img {
+  filter: brightness(2.1) sepia(0.18) saturate(0.40) drop-shadow(0 1px 1.5px rgba(20, 12, 6, 0.65)) !important;
 }
-.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn::after,
-.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn::after {
+html body .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn::after,
+html body .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn::after {
   content: "" !important;
   display: block !important;
   position: absolute !important;
+  top: auto !important;
+  right: auto !important;
   bottom: -6px !important;
   left: 50% !important;
   width: 11px !important;
   height: 11px !important;
   transform: translateX(-50%) rotate(45deg) !important;
   background: #efe6cf !important;
-  border: 1.2px solid #3e2b1d !important;
-  box-shadow: inset 0 0 0 2.2px #5e4c36 !important;
+  border: 1.2px solid #3a2618 !important;
+  box-shadow: inset 0 0 0 2.2px #5c4932 !important;
   pointer-events: none !important;
-  z-index: 2 !important;
+  z-index: 6 !important;
 }
-.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:nth-child(2)::after {
-  box-shadow: inset 0 0 0 2px #355068 !important;
+html body .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:nth-child(2)::after {
+  box-shadow: inset 0 0 0 2.2px #334d64 !important;
 }
-.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:first-child::after {
-  box-shadow: inset 0 0 0 2px #8d3d24 !important;
+html body .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:first-child::after {
+  box-shadow: inset 0 0 0 2.2px #8a3a22 !important;
 }
-.uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:hover:not(:disabled),
-.uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:hover:not(:disabled) {
+html body .uw2-world-hud .uw2-btn.uw2-hud-cmdbtn:hover:not(:disabled),
+html body .uw2-battle-hud .uw2-battle-cmd-btn.uw2-battle-cmd-icon-btn:hover:not(:disabled) {
   transform: translateY(-2px) !important;
   border-color: #fff6df !important;
 }
