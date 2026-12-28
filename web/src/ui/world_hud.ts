@@ -16,6 +16,8 @@ let statusStripEl: HTMLElement | null = null;
 let trWrapEl: HTMLElement | null = null;
 let trEl: HTMLElement | null = null;
 let pmEl: HTMLElement | null = null;
+let pmDockEl: HTMLElement | null = null;
+let pmLauncherEl: HTMLButtonElement | null = null;
 let pmToggleEl: HTMLButtonElement | null = null;
 let seaStatsExpanded = true;
 let portSupportExpanded = false;
@@ -185,7 +187,27 @@ function ensureHudRoot(): HTMLElement | null {
   blToolsEl = document.createElement("div");
   blToolsEl.className = "uw2-hud-bl-tools";
 
-  blWrapEl.append(blEl, blToolsEl);
+  pmDockEl = document.createElement("div");
+  pmDockEl.className = "uw2-pm-dock";
+  pmDockEl.style.display = "none";
+  pmLauncherEl = document.createElement("button");
+  pmLauncherEl.type = "button";
+  pmLauncherEl.className = "uw2-btn uw2-hud-icon-btn uw2-pm-launcher";
+  pmLauncherEl.title = "港内设施（悬停展开）";
+  pmLauncherEl.setAttribute("aria-label", "设施");
+  pmLauncherEl.innerHTML = HUD_ICON("facility_07");
+  pmLauncherEl.addEventListener("pointerdown", e => e.stopPropagation());
+  pmLauncherEl.addEventListener("mousedown", e => e.stopPropagation());
+  pmLauncherEl.addEventListener("click", e => {
+    e.stopPropagation();
+    pmDockEl?.classList.toggle("is-pinned");
+  });
+  pmDockEl.addEventListener("pointerleave", () => {
+    pmDockEl?.classList.remove("is-pinned");
+  });
+  pmDockEl.append(pmLauncherEl);
+
+  blWrapEl.append(blEl, blToolsEl, pmDockEl);
 
   brWrapEl = document.createElement("div");
   brWrapEl.className = "uw2-hud-br-wrap";
@@ -519,9 +541,9 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
       }
     }
 
-    // 港内建筑一键直达（移至左下罗盘右侧，避免遮挡左上角人物卡与港口中央建筑）
-    if (blWrapEl && pmEl.parentElement !== blWrapEl) {
-      blWrapEl.appendChild(pmEl);
+    // 港内建筑一键直达（收束为左下罗盘旁的「设施」圆章，悬停自动展开圆形设施菜单）
+    if (pmDockEl && pmEl.parentElement !== pmDockEl) {
+      pmDockEl.appendChild(pmEl);
     }
     if (PortMove.enabled(c) && scene.entrances) {
       let presentMask = 0;
@@ -549,6 +571,7 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
       const reachMask = lastPmReachMask;
       const pmKey = `${m.isGaiden ? "G" : "U"}|${P}|${presentMask}|${openMask}|${reachMask}`;
       pmEl.style.display = presentMask ? "grid" : "none";
+      if (pmDockEl) pmDockEl.style.display = presentMask ? "inline-flex" : "none";
       pmEl.style.gridTemplateColumns = "";
       pmEl.style.gap = "";
       if (pmKey !== lastPmKey) {
@@ -589,8 +612,13 @@ export function syncDomWorldHud(scene: any, atSea: boolean) {
       }
     } else {
       pmEl.style.display = "none";
+      if (pmDockEl) pmDockEl.style.display = "none";
     }
   } else {
+    if (pmDockEl) {
+      pmDockEl.style.display = "none";
+      pmDockEl.classList.remove("is-pinned");
+    }
     if (trWrapEl && pmEl.parentElement !== trWrapEl) {
       trWrapEl.prepend(pmEl);
     }

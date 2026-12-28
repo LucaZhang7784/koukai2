@@ -241,6 +241,22 @@ export class Shell {
       const glyph = toggle.querySelector(".uw2-topbar-toggle-glyph");
       if (glyph) glyph.textContent = expanded ? "×" : "☰";
     });
+    // Hover-to-expand with 200ms leave grace period so moving from toggle to bar stays smooth.
+    let barHoverTimer = 0;
+    const setBarHover = (open: boolean) => {
+      window.clearTimeout(barHoverTimer);
+      if (open) {
+        document.documentElement.classList.add("uw2-topbar-hover");
+      } else {
+        barHoverTimer = window.setTimeout(() => {
+          document.documentElement.classList.remove("uw2-topbar-hover");
+        }, 200);
+      }
+    };
+    toggle.addEventListener("pointerenter", () => setBarHover(true));
+    toggle.addEventListener("pointerleave", () => setBarHover(false));
+    bar.addEventListener("pointerenter", () => setBarHover(true));
+    bar.addEventListener("pointerleave", () => setBarHover(false));
     (document.getElementById("uw2-stage") ?? document.body).appendChild(toggle);
 
     this.runtime.subscribe(s => {
