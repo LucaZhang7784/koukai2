@@ -327,6 +327,7 @@ html.uw2-topbar-hover #uw2-topbar {
 
 /* ---------- Option A Typography System: Serif Title + EB Garamond Numerals + Crisp Sans Micro-UI ---------- */
 #uw2-stage .uw2-world-hud :is(.uw2-hud-port-name, .uw2-hud-lord-badge, .uw2-hud-owner-pill),
+#uw2-stage .uw2-battle-hud :is(.uw2-pane-title, .uw2-battle-sig-btn),
 #uw2-stage .uw2-modal :is(.uw2-modal-title, .uw2-float-head) {
   font-family: var(--mt-font-title) !important;
   font-weight: 700 !important;
@@ -335,7 +336,7 @@ html.uw2-topbar-hover #uw2-topbar {
 #uw2-stage .uw2-world-hud :is(.uw2-hud-port-name) {
   letter-spacing: 0.16em !important;
 }
-#uw2-stage .uw2-world-hud :is(.uw2-hud-tl-date, .uw2-hud-tl-grid b, .uw2-hud-port-row b, .uw2-hud-port-accent, .uw2-hud-compass-n, .uw2-hud-compass-s, .uw2-hud-compass-w, .uw2-hud-compass-e, .uw2-hud-sea-env b),
+#uw2-stage .uw2-world-hud :is(.uw2-hud-tl-date, .uw2-hud-tl-grid b, .uw2-hud-port-row b, .uw2-hud-port-accent, .uw2-hud-compass-n, .uw2-hud-compass-s, .uw2-hud-compass-w, .uw2-hud-compass-e, .uw2-hud-sea-env b, .uw2-hud-pm span[style*="tabular-nums"], .uw2-hud-shortcut),
 #uw2-stage .uw2-battle-hud :is(strong, .uw2-battle-turn, .uw2-battle-wind) {
   font-family: var(--mt-font-num) !important;
   font-variant-numeric: tabular-nums lining-nums !important;
@@ -350,7 +351,98 @@ html.uw2-topbar-hover #uw2-topbar {
   font-weight: 700 !important;
   letter-spacing: 0.06em !important;
 }
-#uw2-stage .uw2-world-hud :is(.uw2-hud-tl-grid, .uw2-hud-port-row, .uw2-hud-port-inv, .uw2-hud-sup-btn, .uw2-pm-lbl, .uw2-hud-sealabel) {
+#uw2-stage .uw2-world-hud :is(.uw2-hud-tl-grid, .uw2-hud-port-row, .uw2-hud-port-inv, .uw2-hud-sup-btn, .uw2-pm-lbl, .uw2-hud-sealabel, .uw2-hud-sea-env > div > div, .uw2-hud-status-pill),
+#uw2-stage .uw2-battle-hud :is(.uw2-battle-msg-text, .uw2-battle-grid) {
   font-family: var(--mt-font-ui) !important;
   letter-spacing: 0.04em !important;
+}
+
+/* ---------- Sea (航海) L0/L1/L2 Parity ---------- */
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-tr-wrap > .uw2-hud-card {
+  background: transparent !important;
+  padding: 2px 6px !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-sea-env > div > div {
+  color: var(--mt-ivory) !important;
+  font-size: 11px !important;
+  text-shadow: var(--mt-shadow-text) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-sea-env b {
+  color: var(--mt-amber) !important;
+  font-size: 13px !important;
+  text-shadow: var(--mt-shadow-text) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-pm .uw2-bar-fill,
+#uw2-stage .uw2-battle-hud .uw2-bar-fill {
+  background: linear-gradient(180deg, #d8ab54, #a87d2e) !important;
+  border-radius: 1px !important;
+  box-shadow: none !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-pm .uw2-bar-fill.green,
+#uw2-stage .uw2-battle-hud .uw2-bar-fill.green {
+  background: linear-gradient(180deg, #7f9a6d, #566e49) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-pm .uw2-bar-fill.red,
+#uw2-stage .uw2-battle-hud .uw2-bar-fill.red {
+  background: linear-gradient(180deg, #c66247, #923a25) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-seabtn img {
+  filter: brightness(1.85) sepia(0.18) saturate(0.55) drop-shadow(0 1px 1px rgba(18, 10, 4, 0.72)) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-seactx .uw2-hud-seabtn {
+  background: rgba(54, 42, 28, 0.68) !important;
+  border: 1.4px solid var(--mt-cream) !important;
+  box-shadow: 0 0 0 0.8px var(--mt-ink), 0 3px 8px rgba(14, 10, 6, 0.38) !important;
+  border-radius: 999px !important;
+  color: var(--mt-ivory) !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-seactx .uw2-hud-seabtn:hover:not(:disabled) {
+  background: rgba(158, 75, 48, 0.82) !important;
+  border-color: #fff8e6 !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-shortcut {
+  background: rgba(239, 230, 207, 0.90) !important;
+  border: 1px solid var(--mt-ink) !important;
+  color: var(--mt-ink) !important;
+  border-radius: 3px !important;
+  font-weight: 700 !important;
+}
+#uw2-stage .uw2-world-hud.at-sea .uw2-hud-status-pill {
+  background: rgba(34, 26, 18, 0.62) !important;
+  border: 1px solid rgba(239, 230, 207, 0.65) !important;
+  border-radius: 999px !important;
+  color: var(--mt-ivory) !important;
+  text-shadow: none !important;
+}
+
+/* ---------- Naval Battle (海战) L0/L1/L2 Parity ---------- */
+#uw2-stage .uw2-battle-hud .uw2-battle-mini-canvas {
+  border: 2px solid var(--mt-cream) !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), 0 4px 12px rgba(12, 8, 4, 0.45) !important;
+  border-radius: 10px !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-wind {
+  color: var(--mt-amber) !important;
+  text-shadow: var(--mt-shadow-text) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-sig-btn {
+  background: rgba(54, 42, 28, 0.66) !important;
+  border: 1px solid rgba(239, 230, 207, 0.72) !important;
+  color: var(--mt-ivory) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 0 0 0.8px var(--mt-ink) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-sig-btn.is-on {
+  background: rgba(158, 75, 48, 0.82) !important;
+  border-color: var(--mt-cream) !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-sig-btn.is-danger {
+  background: rgba(146, 52, 34, 0.88) !important;
+  border-color: #ffd5c2 !important;
+}
+#uw2-stage .uw2-battle-hud .uw2-battle-cmd-grid,
+#uw2-stage .uw2-battle-hud .uw2-battle-cmd-row {
+  overflow: visible !important;
+  padding-bottom: 10px !important;
+  gap: 12px !important;
 }
