@@ -1001,3 +1001,72 @@ html body .uw2-modal-body :is(.uw2-kv-val, .uw2-stat-val, strong) {
 #uw2-stage .uw2-world-hud .uw2-price-ind.is-high { color: var(--mt-alert) !important; }
 #uw2-stage .uw2-world-hud .uw2-price-ind.is-low  { color: var(--mt-sage-hi) !important; }
 #uw2-stage .uw2-world-hud .uw2-price-ind.is-flat { color: var(--mt-amber) !important; }
+
+/* =============================================================================
+   Stage 2 Editorial Audit Fixes:
+   - High-contrast active .uw2-tab-btn across Exchange / Shipyard / Tavern / Info
+   - Unified Morandi slate-blue modal 关闭 button
+   - Bottom scroll breathing room so Shipyard action buttons never clip
+   - Narrow-viewport sea-nymph crest clearance (<=760px height / <=1120px width)
+   ============================================================================= */
+html body .uw2-modal .uw2-tab-btn {
+  font-family: var(--mt-font-title) !important;
+  letter-spacing: 0.08em !important;
+  background-color: rgba(242, 235, 218, 0.78) !important;
+  border: 1px solid rgba(166, 141, 104, 0.58) !important;
+  color: var(--mt-ink-soft) !important;
+  border-radius: 3px !important;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease !important;
+}
+html body .uw2-modal .uw2-tab-btn:hover:not(.active):not(:disabled) {
+  color: var(--mt-ink) !important;
+  border-color: var(--mt-gold-line) !important;
+  background-color: rgba(250, 246, 236, 0.92) !important;
+}
+html body .uw2-modal .uw2-tab-btn.active {
+  background-color: var(--mt-terra-lo) !important;
+  background-image: linear-gradient(180deg, rgba(168, 108, 92, 0.76), rgba(114, 72, 60, 0.92)), var(--mt-mosaic-dark) !important;
+  color: var(--mt-ivory) !important;
+  border: 1.2px solid var(--mt-cream) !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), 0 2px 5px rgba(36, 24, 16, 0.22) !important;
+  font-weight: 700 !important;
+}
+html body .uw2-modal-header .uw2-btn {
+  background-color: var(--mt-slate-lo) !important;
+  background-image: linear-gradient(180deg, rgba(112, 134, 150, 0.74), rgba(58, 72, 84, 0.90)), var(--mt-mosaic-dark) !important;
+  color: var(--mt-ivory) !important;
+  border: 1.2px solid var(--mt-cream) !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), 0 2px 5px rgba(24, 18, 12, 0.22) !important;
+  border-radius: 3px !important;
+  font-family: var(--mt-font-title) !important;
+  letter-spacing: 0.1em !important;
+}
+html body .uw2-modal-header .uw2-btn:hover:not(:disabled) {
+  border-color: #fff6e0 !important;
+  transform: translateY(-1px) !important;
+}
+html body .uw2-modal-body {
+  padding-bottom: 20px !important;
+}
+html body .uw2-modal-body > * {
+  padding-bottom: 8px !important;
+}
+/* Responsive crest clearance on smaller viewports (e.g. 1024x700) */
+@media (max-height: 760px), (max-width: 1120px) {
+  html body .uw2-modal-backdrop {
+    padding-top: 42px !important;
+    padding-bottom: 18px !important;
+    align-items: center !important;
+  }
+  html body .uw2-modal::before,
+  html body .uw2-float-panel::before {
+    top: -30px !important;
+    width: 248px !important;
+    height: 45px !important;
+  }
+  html body .uw2-modal::after,
+  html body .uw2-float-panel::after {
+    inset: -10px !important;
+    background-size: 56px 56px, 56px 56px, 56px 56px, 56px 56px !important;
+  }
+}
