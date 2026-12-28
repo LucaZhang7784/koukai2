@@ -1094,7 +1094,8 @@ html body .uw2-modal-backdrop > .uw2-card.uw2-modal .uw2-modal-footer * {
   font-family: var(--mt-font-ui) !important;
   border-top-color: rgba(166, 141, 104, 0.42) !important;
 }
-body:has(.uw2-dialog-floating) #uw2-stage .uw2-pm-dock .uw2-hud-pm {
+body:has(.uw2-dialog-floating) #uw2-stage .uw2-world-hud:not(.at-sea) .uw2-pm-dock:is(:hover, :focus-within, .is-pinned) .uw2-hud-pm,
+body:has(.uw2-dialog-floating) #uw2-stage .uw2-world-hud:not(.at-sea) .uw2-pm-dock .uw2-hud-pm {
   opacity: 0 !important;
   pointer-events: none !important;
   visibility: hidden !important;
