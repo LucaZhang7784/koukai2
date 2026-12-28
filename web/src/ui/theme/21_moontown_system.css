@@ -577,16 +577,17 @@ html.uw2-topbar-hover #uw2-topbar {
   box-shadow: 0 0 0 1px var(--mt-ink), inset 0 0 0 1px rgba(235, 227, 208, 0.28), 0 3px 10px rgba(18, 14, 10, 0.4) !important;
 }
 
-/* Ornamental Dialog Boxes (对话框) — Frosted Low-Poly Parchment + Double Keyline + Diamond Finials */
+/* Ornamental Dialog Boxes (对话框) — Frosted Low-Poly Parchment + Sea-Nymph Crest + 4-Corner Classical Frame */
 #uw2-stage .uw2-dialog-floating,
 #uw2-stage .uw2-dialog {
   position: relative !important;
-  background-color: rgba(236, 227, 208, 0.90) !important;
+  overflow: visible !important;
+  background-color: rgba(236, 227, 208, 0.92) !important;
   background-image: linear-gradient(180deg, rgba(246, 240, 226, 0.45), rgba(226, 214, 192, 0.55)), var(--mt-mosaic-light) !important;
   background-size: cover, 220px 220px !important;
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
-  border: 1.6px solid var(--mt-gold-line) !important;
+  border: 1.8px solid var(--mt-gold-line) !important;
   outline: 1px solid rgba(70, 58, 48, 0.58) !important;
   outline-offset: -5px !important;
   border-radius: 6px !important;
@@ -598,32 +599,37 @@ html.uw2-topbar-hover #uw2-topbar {
   content: "" !important;
   display: block !important;
   position: absolute !important;
-  top: -5px !important;
+  top: -31px !important;
   left: 50% !important;
-  width: 9px !important;
-  height: 9px !important;
-  transform: translateX(-50%) rotate(45deg) !important;
-  background: var(--mt-cream) !important;
-  border: 1.3px solid var(--mt-gold-line) !important;
-  box-shadow: inset 0 0 0 1.6px var(--mt-terra-hi) !important;
+  width: 248px !important;
+  height: 45px !important;
+  transform: translateX(-50%) !important;
+  background: url('/assets/art/ui/mt_ornament_crest.png') center bottom / contain no-repeat !important;
+  border: none !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 2px 3px rgba(36, 26, 16, 0.32)) !important;
   pointer-events: none !important;
-  z-index: 5 !important;
+  z-index: 20 !important;
 }
 #uw2-stage .uw2-dialog-floating::after,
 #uw2-stage .uw2-dialog::after {
   content: "" !important;
   display: block !important;
   position: absolute !important;
-  bottom: -5px !important;
-  left: 50% !important;
-  width: 9px !important;
-  height: 9px !important;
-  transform: translateX(-50%) rotate(45deg) !important;
-  background: var(--mt-cream) !important;
-  border: 1.3px solid var(--mt-gold-line) !important;
-  box-shadow: inset 0 0 0 1.6px var(--mt-ink-soft) !important;
+  inset: -11px !important;
+  width: auto !important;
+  height: auto !important;
+  transform: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  background:
+    url('/assets/art/ui/mt_ornament_corner_tl.png') left top / 56px 56px no-repeat,
+    url('/assets/art/ui/mt_ornament_corner_tr.png') right top / 56px 56px no-repeat,
+    url('/assets/art/ui/mt_ornament_corner_bl.png') left bottom / 56px 56px no-repeat,
+    url('/assets/art/ui/mt_ornament_corner_br.png') right bottom / 56px 56px no-repeat !important;
+  filter: drop-shadow(0 1px 2px rgba(36, 26, 16, 0.25)) !important;
   pointer-events: none !important;
-  z-index: 5 !important;
+  z-index: 18 !important;
 }
 #uw2-stage .uw2-dialog-speaker {
   font-family: var(--mt-font-title) !important;
@@ -641,10 +647,12 @@ html.uw2-topbar-hover #uw2-topbar {
   line-height: 1.65 !important;
 }
 
-/* Ornamental Info Panels & Modals (信息面板 / 窗口) */
+/* Ornamental Info Panels & Modals (信息面板 / 窗口) — Sea-Nymph Crest + 4-Corner Classical Frame */
 #uw2-stage .uw2-modal,
 #uw2-stage .uw2-float-panel {
-  background-color: rgba(236, 227, 208, 0.92) !important;
+  position: relative !important;
+  overflow: visible !important;
+  background-color: rgba(236, 227, 208, 0.94) !important;
   background-image: linear-gradient(180deg, rgba(247, 242, 230, 0.42), rgba(226, 214, 192, 0.56)), var(--mt-mosaic-light) !important;
   background-size: cover, 240px 240px !important;
   backdrop-filter: blur(10px) !important;
@@ -655,6 +663,40 @@ html.uw2-topbar-hover #uw2-topbar {
   border-radius: 6px !important;
   box-shadow: 0 0 0 1px rgba(70, 58, 48, 0.25), 0 16px 40px rgba(26, 20, 14, 0.36) !important;
   color: var(--mt-ink) !important;
+}
+#uw2-stage .uw2-modal::before,
+#uw2-stage .uw2-float-panel::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  top: -42px !important;
+  left: 50% !important;
+  width: 340px !important;
+  height: 62px !important;
+  transform: translateX(-50%) !important;
+  background: url('/assets/art/ui/mt_ornament_crest.png') center bottom / contain no-repeat !important;
+  filter: drop-shadow(0 2px 4px rgba(32, 22, 12, 0.36)) !important;
+  pointer-events: none !important;
+  z-index: 20 !important;
+}
+#uw2-stage .uw2-modal::after,
+#uw2-stage .uw2-float-panel::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: -14px !important;
+  background:
+    url('/assets/art/ui/mt_ornament_corner_tl.png') left top / 74px 74px no-repeat,
+    url('/assets/art/ui/mt_ornament_corner_tr.png') right top / 74px 74px no-repeat,
+    url('/assets/art/ui/mt_ornament_corner_bl.png') left bottom / 74px 74px no-repeat,
+    url('/assets/art/ui/mt_ornament_corner_br.png') right bottom / 74px 74px no-repeat !important;
+  filter: drop-shadow(0 1px 2px rgba(32, 22, 12, 0.28)) !important;
+  pointer-events: none !important;
+  z-index: 18 !important;
+}
+#uw2-stage .uw2-modal-body {
+  overflow-y: auto !important;
+  border-radius: 0 0 6px 6px !important;
 }
 #uw2-stage .uw2-modal-header {
   position: relative !important;
