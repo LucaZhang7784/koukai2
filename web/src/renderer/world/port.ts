@@ -81,9 +81,22 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const sx = Math.round(nx * TILE) - camPxX;
       const sy = Math.round(ny * TILE) - camPxY;
       if (!onScreen(project(sx + TILE, sy + TILE * 2).x, project(sx + TILE, sy + TILE * 2).y, 128)) continue;
-      const anim = i >= 4 ? (portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1)) : (((n.x + n.y) & 1) === 0 ? 1 : 0);
-      const localIdx = i >= 4 ? (n.d + 12) * 2 + anim : ((i & 1) * 4 + n.d + 4) * 2 + anim;
-      const globalIdx = 48 + Math.max(0, Math.min(23, localIdx - 8));
+      let globalIdx: number;
+      if (i < 4) {
+        // 城镇行走 NPC（0/2=帽女 Row 6 -> atlas 21..22; 1/3=胡子水手 Row 7 -> atlas 23..24）：
+        // 统一使用新版 MOONTOWN v2 四帧四向图集（168..199），彻底告别旧版圆润高光图块！
+        const npcCharRow = 6 + (i & 1);
+        const npcMoving = nTw.elapsed < nTw.dur || Math.hypot(nx - n.x, ny - n.y) > 0.02;
+        const nProg = nTw.dur > 0 ? Math.min(1, Math.max(0, nTw.elapsed / nTw.dur)) : 0;
+        const nParity = ((n.x + n.y) & 1);
+        const nIsPassing = !npcMoving || nProg >= 0.60;
+        const nFrame = npcMoving ? (nIsPassing ? (nParity === 0 ? 1 : 3) : (nParity === 0 ? 0 : 2)) : 1;
+        globalIdx = 72 + npcCharRow * 16 + n.d * 4 + nFrame;
+      } else {
+        const anim = portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1);
+        const localIdx = (n.d + 12) * 2 + anim;
+        globalIdx = 48 + Math.max(0, Math.min(23, localIdx - 8));
+      }
       visibleSprites.push({ spriteIdx: globalIdx, ...upright(sx + TILE, sy + TILE * 2, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
     }
   } else {
