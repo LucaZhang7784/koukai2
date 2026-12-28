@@ -109,21 +109,35 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
         ? 6
         : portScene.m.globals.hero;
   // 若昂 4 帧完整步行周期（Row 9–10，globalIdx 72..87）：全 4 方向 W/A/S/D 全面启用！
-  //   每格前半程迈步 Contact (L/R 严格按步数奇偶交替)，后半程收腿经过 Passing；停下立正为 Passing！
+  // 1993 踏步节奏感：
+  //   - 前 60% 保持 Contact 大跨步着地（重心稳落，heroBob = 0），后 40% 利落收腿经过 Passing（自然微提 1.5px）；
+  //   - 对每格位移施加轻快 ease-out 落脚顿挫，告别匀速滑冰感，且因双腿严格交替绝不会出现单脚跳！
   let heroSpriteIdx: number;
+  let heroBob = 0;
+  let drawHeroX = visHeroX;
+  let drawHeroY = visHeroY;
   if (heroSpriteRow === 0 && !isMirandaDisguised) {
     const dirBase = 72 + hDir * 4;
+    const isPassing = !heroMoving || stepProg >= 0.60;
     const frameOffset = heroMoving
-      ? (stepProg < 0.52 ? (stepParity === 0 ? 0 : 2) : (stepParity === 0 ? 1 : 3))
+      ? (isPassing ? (stepParity === 0 ? 1 : 3) : (stepParity === 0 ? 0 : 2))
       : 1;
     heroSpriteIdx = dirBase + frameOffset;
+    if (heroMoving) {
+      // 轻盈的步态重心起伏：仅在直立支撑 Passing 阶段自然抬升 1.5px，Contact 严格贴地 0px
+      heroBob = isPassing ? 1.5 : 0;
+      // 步内轻快 ease-out：起脚干脆、落脚稳住（1993 经典格步节拍）
+      const eased = 1 - Math.pow(1 - stepProg, 1.85);
+      drawHeroX = heroTw.fromX + (heroTw.toX - heroTw.fromX) * eased;
+      drawHeroY = heroTw.fromY + (heroTw.toY - heroTw.fromY) * eased;
+    }
   } else {
     heroSpriteIdx = heroSpriteRow * 8 + hDir * 2 + hPhase;
   }
-  const hxPx = Math.round(visHeroX * TILE) - camPxX;
-  const hyPx = Math.round(visHeroY * TILE) - camPxY;
+  const hxPx = Math.round(drawHeroX * TILE) - camPxX;
+  const hyPx = Math.round(drawHeroY * TILE) - camPxY;
   if (!portScene._hideHeroSprite) {
-    visibleSprites.push({ spriteIdx: heroSpriteIdx, ...upright(hxPx + TILE, hyPx + TILE * 2, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
+    visibleSprites.push({ spriteIdx: heroSpriteIdx, ...upright(hxPx + TILE, hyPx + TILE * 2 - heroBob, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
   }
   if (Array.isArray(portScene._extraCutsceneSprites)) {
     for (const ex of portScene._extraCutsceneSprites) {
