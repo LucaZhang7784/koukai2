@@ -497,18 +497,70 @@ html.uw2-topbar-collapsed #uw2-topbar,
   color: #3b2e25 !important;
 }
 
-/* ==== Phase F: MOONTOWN Editorial Finish — Port Quick-Jump beside Compass + Matte Medallion Material ==== */
-.uw2-world-hud:not(.at-sea) .uw2-hud-tl,
-.uw2-world-hud:not(.at-sea) .uw2-hud-card:not(.uw2-hud-compass) {
-  background: linear-gradient(180deg, rgba(246, 239, 223, 0.84), rgba(238, 228, 204, 0.80)), url('/assets/art/ui/title_paper_tex.png') repeat !important;
-  background-size: auto, 220px 220px !important;
-  border: 1.2px solid #7d593d !important;
-  outline: 1px solid rgba(158, 62, 40, 0.30) !important;
-  outline-offset: -3.5px !important;
-  border-radius: 2px !important;
-  box-shadow: 0 2px 8px rgba(42, 28, 16, 0.14) !important;
-  backdrop-filter: blur(2px) !important;
-  -webkit-backdrop-filter: blur(2px) !important;
+/* ==== Phase F: MOONTOWN Pure Frameless Transparent In-Game HUD (NO opaque panels!) ==== */
+.uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-card:not(.uw2-hud-compass), .uw2-hud-seabar, .uw2-hud-seactx),
+.uw2-world-hud.at-sea .uw2-hud-pm,
+.uw2-battle-hud .uw2-card {
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-card:not(.uw2-hud-compass), .uw2-hud-seabar)::before,
+.uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-card:not(.uw2-hud-compass), .uw2-hud-seabar)::after,
+.uw2-world-hud.at-sea .uw2-hud-pm::before,
+.uw2-world-hud.at-sea .uw2-hud-pm::after {
+  content: none !important;
+  display: none !important;
+}
+/* Crisp keylined text floating cleanly over cobblestones, roofs & ocean — zero card box! */
+.uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-card:not(.uw2-hud-compass), .uw2-hud-pm, .uw2-hud-seactx),
+.uw2-world-hud :is(.uw2-hud-tl, .uw2-hud-card:not(.uw2-hud-compass)) :is(span, div, b, small),
+.uw2-world-hud.at-sea .uw2-hud-pm :is(span, div, b),
+.uw2-battle-hud .uw2-card :is(span, div, b, strong) {
+  color: #fff9ec !important;
+  text-shadow:
+    0 1px 0 #342114,
+    0 -1px 0 #342114,
+    1px 0 0 #342114,
+    -1px 0 0 #342114,
+    0 2px 4px rgba(18, 12, 6, 0.55) !important;
+}
+.uw2-world-hud :is(.uw2-hud-port-accent, .uw2-hud-port-region, .uw2-hud-tl-grid b[style*="color"]),
+.uw2-battle-hud .uw2-card strong {
+  color: #ffe0b8 !important;
+}
+.uw2-world-hud .uw2-hud-lord-badge,
+.uw2-world-hud .uw2-hud-owner-pill,
+.uw2-world-hud .uw2-hud-sup-btn {
+  background: rgba(58, 42, 28, 0.42) !important;
+  border: 1px solid rgba(239, 230, 207, 0.85) !important;
+  box-shadow: 0 0 0 0.8px rgba(52, 33, 20, 0.8) !important;
+  color: #fff9ec !important;
+  text-shadow: none !important;
+}
+.uw2-world-hud .uw2-hud-portrait {
+  border: 2.2px solid #efe6cf !important;
+  box-shadow: 0 0 0 1px #3a2618, 0 2px 8px rgba(18, 12, 6, 0.45) !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-pm .uw2-bar-track,
+.uw2-battle-hud .uw2-bar-track {
+  background: rgba(34, 24, 16, 0.46) !important;
+  border: 1px solid #efe6cf !important;
+  box-shadow: 0 0 0 0.8px #342114 !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-seabtn {
+  background: rgba(54, 42, 28, 0.55) !important;
+  border: 1px solid #efe6cf !important;
+  outline: none !important;
+  box-shadow: 0 0 0 0.8px #342114, 0 2px 6px rgba(18, 12, 6, 0.35) !important;
+  color: #fff9ec !important;
+}
+.uw2-world-hud.at-sea .uw2-hud-seabtn img {
+  filter: brightness(1.85) sepia(0.18) drop-shadow(0 1px 1px rgba(20, 12, 6, 0.65)) !important;
 }
 
 /* 12 real facility quick-jump buttons docked cleanly in flex flow RIGHT BESIDE the bottom-left Port compass! */
@@ -541,21 +593,23 @@ html.uw2-topbar-collapsed #uw2-topbar,
   display: none !important;
 }
 .uw2-world-hud:not(.at-sea) .uw2-pm-btn {
-  background: linear-gradient(180deg, rgba(246, 239, 223, 0.88), rgba(235, 223, 198, 0.84)), url('/assets/art/ui/title_paper_tex.png') repeat !important;
-  background-size: auto, 180px 180px !important;
-  border: 1px solid #7d593d !important;
-  outline: 1px solid rgba(158, 62, 40, 0.24) !important;
-  outline-offset: -2.5px !important;
-  border-radius: 2px !important;
-  box-shadow: 0 2px 5px rgba(38, 26, 14, 0.16) !important;
+  background: rgba(58, 44, 30, 0.38) !important;
+  border: 1px solid rgba(239, 230, 207, 0.86) !important;
+  outline: none !important;
+  border-radius: 3px !important;
+  box-shadow: 0 0 0 0.8px rgba(52, 33, 20, 0.72), 0 2px 5px rgba(20, 12, 6, 0.25) !important;
   padding: 4px 5px 3px !important;
   min-height: 44px !important;
-  color: #3b2a1e !important;
+  color: #fff9ec !important;
+  text-shadow: 0 1px 2px rgba(24, 14, 6, 0.75) !important;
+}
+.uw2-world-hud:not(.at-sea) .uw2-pm-btn .uw2-pm-ico {
+  filter: brightness(1.45) drop-shadow(0 1px 1px rgba(24, 14, 6, 0.65)) !important;
 }
 .uw2-world-hud:not(.at-sea) .uw2-pm-btn:hover:not(:disabled) {
-  background: rgba(252, 246, 232, 0.96) !important;
-  border-color: #9e3e28 !important;
-  color: #9e3e28 !important;
+  background: rgba(158, 75, 48, 0.62) !important;
+  border-color: #fff6df !important;
+  color: #fff9ec !important;
   transform: translateY(-1px) !important;
 }
 
