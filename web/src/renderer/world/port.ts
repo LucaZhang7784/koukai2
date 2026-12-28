@@ -91,6 +91,15 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   }
 
   const hDir = portScene._lastDir ?? 2;
+  const heroMoving = heroTw.elapsed < heroTw.dur || Math.hypot(visHeroX - heroWX, visHeroY - heroWY) > 0.02;
+  const pState = portScene as any;
+  const tileKey = `${heroWX},${heroWY}`;
+  if (pState._heroLastTileKey !== tileKey) {
+    pState._heroLastTileKey = tileKey;
+    pState._heroStepCount = ((pState._heroStepCount ?? 0) + 1) | 0;
+  }
+  const stepProg = heroTw.dur > 0 ? Math.min(1, Math.max(0, heroTw.elapsed / heroTw.dur)) : 0;
+  const stepParity = (pState._heroStepCount ?? 0) & 1;
   const hPhase = portScene.phase ? 1 : 0;
   const isMirandaDisguised = isMirandaOttomanDisguised(portScene.m);
   const heroSpriteRow =
@@ -99,7 +108,18 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       : isMirandaDisguised
         ? 6
         : portScene.m.globals.hero;
-  const heroSpriteIdx = heroSpriteRow * 8 + hDir * 2 + hPhase;
+  // 若昂 4 帧完整步行周期（Row 9–10，globalIdx 72..87）：先实机测试 ↘ (hDir=1) 与 ↙ (hDir=2)
+  //   每格前半程迈步 Contact (L/R 严格按步数奇偶交替)，后半程收腿经过 Passing；停下立正为 Passing！
+  let heroSpriteIdx: number;
+  if (heroSpriteRow === 0 && !isMirandaDisguised && (hDir === 1 || hDir === 2)) {
+    const dirBase = 72 + hDir * 4;
+    const frameOffset = heroMoving
+      ? (stepProg < 0.52 ? (stepParity === 0 ? 0 : 2) : (stepParity === 0 ? 1 : 3))
+      : 1;
+    heroSpriteIdx = dirBase + frameOffset;
+  } else {
+    heroSpriteIdx = heroSpriteRow * 8 + hDir * 2 + hPhase;
+  }
   const hxPx = Math.round(visHeroX * TILE) - camPxX;
   const hyPx = Math.round(visHeroY * TILE) - camPxY;
   if (!portScene._hideHeroSprite) {
