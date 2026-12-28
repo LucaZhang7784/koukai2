@@ -234,11 +234,11 @@ vec3 shadeOceanSurface(
   float tropicMix = 1.0 - smoothstep(1800.0, 6400.0, absLat);
   float polarMix = smoothstep(10500.0, 16500.0, absLat);
   vec2 facet = planarFacet(worldPx + uOceanDrift * 0.12, 56.0);
-  vec3 pureOcean = mix(vec3(0.185, 0.310, 0.375), vec3(0.285, 0.430, 0.495), facet.x);
-  pureOcean += vec3(0.004, 0.010, 0.012) * facet.y;
-  pureOcean = mix(pureOcean, vec3(0.220, 0.405, 0.475), tropicMix * 0.24);
-  pureOcean = mix(pureOcean, vec3(0.205, 0.285, 0.340), polarMix * 0.28);
-  pureOcean = mix(pureOcean, vec3(0.160, 0.225, 0.275), uStormMix * 0.72);
+  vec3 pureOcean = mix(vec3(0.245, 0.345, 0.405), vec3(0.325, 0.430, 0.490), facet.x);
+  pureOcean += vec3(0.004, 0.008, 0.010) * facet.y;
+  pureOcean = mix(pureOcean, vec3(0.255, 0.385, 0.440), tropicMix * 0.22);
+  pureOcean = mix(pureOcean, vec3(0.235, 0.300, 0.345), polarMix * 0.26);
+  pureOcean = mix(pureOcean, vec3(0.185, 0.240, 0.285), uStormMix * 0.68);
   vec3 oceanAlbedo = mix(albedo, pureOcean, deepMask * 0.85);
   oceanAlbedo = mix(oceanAlbedo, pureOcean, deepMask * 0.92);
   oceanAlbedo *= 1.0 + clamp((wN.x + wN.y) * 0.36, -0.16, 0.28) * deepMask;
