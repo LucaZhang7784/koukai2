@@ -648,7 +648,9 @@ html.uw2-topbar-hover #uw2-topbar {
 }
 
 /* Ornamental Info Panels & Modals (信息面板 / 窗口) — Sea-Nymph Crest + 4-Corner Classical Frame */
-#uw2-stage .uw2-modal,
+/* Note: .uw2-modal is mounted under document.body (outside #uw2-stage), so scope with html body */
+html body .uw2-modal,
+html body .uw2-float-panel,
 #uw2-stage .uw2-float-panel {
   position: relative !important;
   overflow: visible !important;
@@ -664,7 +666,8 @@ html.uw2-topbar-hover #uw2-topbar {
   box-shadow: 0 0 0 1px rgba(70, 58, 48, 0.25), 0 16px 40px rgba(26, 20, 14, 0.36) !important;
   color: var(--mt-ink) !important;
 }
-#uw2-stage .uw2-modal::before,
+html body .uw2-modal::before,
+html body .uw2-float-panel::before,
 #uw2-stage .uw2-float-panel::before {
   content: "" !important;
   display: block !important;
@@ -679,7 +682,8 @@ html.uw2-topbar-hover #uw2-topbar {
   pointer-events: none !important;
   z-index: 20 !important;
 }
-#uw2-stage .uw2-modal::after,
+html body .uw2-modal::after,
+html body .uw2-float-panel::after,
 #uw2-stage .uw2-float-panel::after {
   content: "" !important;
   display: block !important;
@@ -694,17 +698,17 @@ html.uw2-topbar-hover #uw2-topbar {
   pointer-events: none !important;
   z-index: 18 !important;
 }
-#uw2-stage .uw2-modal-body {
+html body .uw2-modal-body {
   overflow-y: auto !important;
   border-radius: 0 0 6px 6px !important;
 }
-#uw2-stage .uw2-modal-header {
+html body .uw2-modal-header {
   position: relative !important;
   background: transparent !important;
   border-bottom: 1px solid rgba(166, 141, 104, 0.65) !important;
   padding-bottom: 10px !important;
 }
-#uw2-stage .uw2-modal-header::after {
+html body .uw2-modal-header::after {
   content: "" !important;
   position: absolute !important;
   bottom: -4.5px !important;
@@ -717,14 +721,14 @@ html.uw2-topbar-hover #uw2-topbar {
   box-shadow: inset 0 0 0 1.4px var(--mt-terra-hi) !important;
   pointer-events: none !important;
 }
-#uw2-stage .uw2-modal-title {
+html body .uw2-modal-title {
   color: var(--mt-ink) !important;
   font-family: var(--mt-font-title) !important;
   letter-spacing: 0.14em !important;
 }
 
 /* Ornamental Buttons inside Dialogs & Modals (Behance MOONTOWN double-keyline notched style) */
-#uw2-stage :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn:not(.uw2-btn-icon-sq):not(.uw2-tab-btn):not(.uw2-btn-step) {
+html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn:not(.uw2-btn-icon-sq):not(.uw2-tab-btn):not(.uw2-btn-step) {
   background-color: rgba(242, 235, 218, 0.90) !important;
   background-image: linear-gradient(180deg, rgba(250, 246, 236, 0.55), rgba(226, 216, 196, 0.55)), var(--mt-mosaic-light) !important;
   background-size: cover, 140px 140px !important;
@@ -738,12 +742,12 @@ html.uw2-topbar-hover #uw2-topbar {
   letter-spacing: 0.08em !important;
   transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease !important;
 }
-#uw2-stage :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn:not(.uw2-btn-icon-sq):not(.uw2-tab-btn):not(.uw2-btn-step):hover:not(:disabled) {
+html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn:not(.uw2-btn-icon-sq):not(.uw2-tab-btn):not(.uw2-btn-step):hover:not(:disabled) {
   border-color: var(--mt-terra-hi) !important;
   transform: translateY(-1px) !important;
 }
-#uw2-stage :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn-primary,
-#uw2-stage :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.active:not(.uw2-tab-btn) {
+html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn-primary,
+html body :is(.uw2-dialog-actions, .uw2-modal-body, .uw2-modal-footer) .uw2-btn.active:not(.uw2-tab-btn) {
   background-color: var(--mt-terra-lo) !important;
   background-image: linear-gradient(180deg, rgba(168, 108, 92, 0.72), rgba(114, 72, 60, 0.90)), var(--mt-mosaic-dark) !important;
   color: var(--mt-ivory) !important;
