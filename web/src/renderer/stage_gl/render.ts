@@ -201,14 +201,7 @@ export const renderMethods = {
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
       }
-      if (hasPortShips && shAlbTex && shNrmTex) {
-        bindH(shAlbTex, shNrmTex, 4.0);
-        for (const sh of p.portShips!) {
-          gl.uniform4f(uHRectL, sh.xPx + SHADOW_PAD, sh.yPx + SHADOW_PAD, sh.w, sh.h);
-          gl.uniform4f(uHUvL, sh.uvRect[0], sh.uvRect[1], sh.uvRect[2], sh.uvRect[3]);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        }
-      }
+      // 港内停泊帆船浮于水体中，不向地面阴影缓冲投射硬块深蓝投影（避免像贴在纸板上的木模）。
       if (sortedSpr.length > 0) {
         bindH(chAlbTex, chNrmTex, 5.0);
         for (const sp of sortedSpr) {
