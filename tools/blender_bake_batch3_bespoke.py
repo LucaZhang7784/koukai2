@@ -36,6 +36,43 @@ import blender_bake_batch1_bespoke as b1
 import blender_bake_batch2_bespoke as b2
 
 
+def add_round_dome(name, r, loc, mat, stretch_z=0.92, segs=20, rings=10):
+    """Smooth classical European / Colonial hemispherical dome (NO pointed Islamic bulge or Mughal ribs!)."""
+    import bmesh
+    ox, oy, oz = loc
+    bm = bmesh.new()
+    rings_v = []
+    for k in range(rings):
+        theta = (k / rings) * (math.pi * 0.5)
+        rc = math.cos(theta) * r
+        z = math.sin(theta) * r * stretch_z
+        ring = []
+        for i in range(segs):
+            ang = (i / segs) * (math.pi * 2.0)
+            ring.append(bm.verts.new((math.cos(ang) * rc, math.sin(ang) * rc, z)))
+        rings_v.append(ring)
+    apex = bm.verts.new((0.0, 0.0, r * stretch_z))
+    for k in range(rings - 1):
+        for i in range(segs):
+            ni = (i + 1) % segs
+            f = bm.faces.new((rings_v[k][i], rings_v[k][ni], rings_v[k + 1][ni], rings_v[k + 1][i]))
+            f.smooth = True
+    top_r = rings_v[-1]
+    for i in range(segs):
+        ni = (i + 1) % segs
+        f = bm.faces.new((top_r[i], top_r[ni], apex))
+        f.smooth = True
+    mesh = bpy.data.meshes.new(name + "_m")
+    bm.to_mesh(mesh)
+    bm.free()
+    o = bpy.data.objects.new(name, mesh)
+    o.location = (ox, oy, oz)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(mat)
+    rp.box_uv(o, 0.72)
+    return o
+
+
 def add_adobe_aux_house(objs, name, loc, rot_z, w, d, h, mat_wall, mat_roof, mat_trim, mat_glass, mat_sill):
     """bld_style_3 (Africa / New World / Caribbean): warm clay-stone walls w/ terracotta roof & veranda posts."""
     objs += rp.add_pitched_house(name, loc, rot_z, w, d, h, mat_wall, mat_roof, mat_trim, mat_glass, corrugated=True)
@@ -181,9 +218,9 @@ def build_035_hamburg():
     objs.append(rp.add_box("hm_clk_b", (1.06, 1.06, 0.92), (tx, ty, bz + 3.82), m["dome_slate"]))
     for rx, dx, dy in [(0, 0, -0.55), (0, 0, 0.55), (math.pi * 0.5, -0.55, 0), (math.pi * 0.5, 0.55, 0)]:
         objs.append(rp.add_box(f"hm_cf_{dx:.2f}_{dy:.2f}", (0.58, 0.06, 0.58), (tx + dx, ty + dy, bz + 3.82), m["clock_face"], rot=(0, 0, rx)))
-    objs.append(rp.add_cyl("hm_lan", 0.42, 0.40, 0.82, 8, (tx, ty, bz + 4.72), m["dome_copper"]))
-    objs.append(rp.add_dome("hm_d", 0.46, (tx, ty, bz + 5.14), m["dome_copper"], stretch_z=1.08, segs=12))
-    objs.append(rp.add_cyl("hm_f", 0.03, 0.01, 0.52, 8, (tx, ty, bz + 5.88), m["gold"]))
+    objs.append(rp.add_cyl("hm_lan", 0.42, 0.40, 0.82, 12, (tx, ty, bz + 4.72), m["dome_copper"]))
+    objs.append(add_round_dome("hm_d", 0.46, (tx, ty, bz + 5.12), m["dome_copper"], stretch_z=0.92, segs=18))
+    objs.append(rp.add_cyl("hm_f", 0.03, 0.01, 0.52, 8, (tx, ty, bz + 5.74), m["gold"]))
     b1.export_named(objs, "port_035.glb")
 
 
@@ -203,16 +240,16 @@ def build_044_havana():
     objs.append(rp.add_box("hv_gate", (0.50, 0.08, 0.74), (ox + 0.35, oy - 1.24, bz + 0.42), m["door"]))
     # Corner bartizan sentry turrets (garitas)
     for tx, ty in [(ox - 1.65, oy - 1.15), (ox + 1.65, oy - 1.15)]:
-        objs.append(rp.add_cyl(f"hvt_{tx:.1f}", 0.24, 0.22, 0.72, 10, (tx, ty, bz + 1.56), m["stone"]))
-        objs.append(rp.add_dome(f"hvc_{tx:.1f}", 0.26, (tx, ty, bz + 1.92), m["stone"], stretch_z=0.72, segs=10))
+        objs.append(rp.add_cyl(f"hvt_{tx:.1f}", 0.24, 0.22, 0.72, 12, (tx, ty, bz + 1.56), m["stone"]))
+        objs.append(add_round_dome(f"hvc_{tx:.1f}", 0.26, (tx, ty, bz + 1.90), m["stone"], stretch_z=0.68, segs=14))
     # Inner barracks house w/ terracotta roof
     objs += rp.add_pitched_house("hv_bar", (ox - 0.52, oy + 0.12, bz + 1.38), 0.0, 1.45, 0.92, 0.65, m["plaster"], m["roof_red"], m["trim"], m["glass"], corrugated=True)
-    # Tall octagonal lighthouse w/ glowing beacon lantern + patina dome
+    # Tall octagonal lighthouse w/ glowing beacon lantern + smooth European copper cupola
     lx, ly = ox + 0.95, oy + 0.15
     objs.append(rp.add_cyl("hv_lh", 0.48, 0.38, 2.65, 8, (lx, ly, bz + 2.68), m["stone"]))
-    objs.append(rp.add_cyl("hv_lr", 0.46, 0.46, 0.14, 10, (lx, ly, bz + 4.02), m["sill"]))
-    objs.append(rp.add_cyl("hv_lg", 0.30, 0.30, 0.48, 10, (lx, ly, bz + 4.32), m["lantern"]))
-    objs.append(rp.add_dome("hv_ld", 0.36, (lx, ly, bz + 4.56), m["dome_patina"], stretch_z=0.82, segs=10))
+    objs.append(rp.add_cyl("hv_lr", 0.46, 0.46, 0.14, 12, (lx, ly, bz + 4.02), m["sill"]))
+    objs.append(rp.add_cyl("hv_lg", 0.30, 0.30, 0.48, 12, (lx, ly, bz + 4.32), m["lantern"]))
+    objs.append(add_round_dome("hv_ld", 0.35, (lx, ly, bz + 4.54), m["dome_patina"], stretch_z=0.78, segs=16))
     b1.export_named(objs, "port_044.glb")
 
 
@@ -229,15 +266,15 @@ def build_081_diu():
     bz = rp.hill_height(ox, oy)
     b2.add_foundation_block(objs, "du_fnd", ox, oy, bz, 3.65, 2.75, m["drystone"], 1.70)
     objs.append(rp.add_box("du_fort", (3.45, 2.55, 1.42), (ox, oy, bz + 0.65), m["ochre_brick"]))
-    # Bastion bartizan corner turret
-    objs.append(rp.add_cyl("du_bt", 0.36, 0.32, 0.96, 10, (ox - 1.55, oy - 1.15, bz + 1.55), m["ochre_brick"]))
-    objs.append(rp.add_dome("du_bc", 0.38, (ox - 1.55, oy - 1.15, bz + 2.02), m["stone"], stretch_z=0.78, segs=10))
+    # Bastion bartizan corner turret w/ smooth hemispherical cap
+    objs.append(rp.add_cyl("du_bt", 0.36, 0.32, 0.96, 12, (ox - 1.55, oy - 1.15, bz + 1.55), m["ochre_brick"]))
+    objs.append(add_round_dome("du_bc", 0.38, (ox - 1.55, oy - 1.15, bz + 2.00), m["stone"], stretch_z=0.72, segs=16))
     # Inside white-plaster chapel w/ terracotta roof
     objs += rp.add_pitched_house("du_ch", (ox + 0.35, oy + 0.05, bz + 1.32), 0.0, 1.55, 0.96, 0.82, m["white_wall"], m["roof_red"], m["trim"], m["glass"], corrugated=True)
-    # Lighthouse tower on rear left
+    # Lighthouse tower on rear left w/ smooth European slate dome
     objs.append(rp.add_cyl("du_lh", 0.44, 0.36, 2.55, 8, (ox - 0.95, oy + 0.65, bz + 2.62), m["stone"]))
-    objs.append(rp.add_cyl("du_lg", 0.28, 0.28, 0.44, 10, (ox - 0.95, oy + 0.65, bz + 4.10), m["lantern"]))
-    objs.append(rp.add_dome("du_ld", 0.34, (ox - 0.95, oy + 0.65, bz + 4.32), m["dome_slate"], stretch_z=0.82, segs=10))
+    objs.append(rp.add_cyl("du_lg", 0.28, 0.28, 0.44, 12, (ox - 0.95, oy + 0.65, bz + 4.10), m["lantern"]))
+    objs.append(add_round_dome("du_ld", 0.34, (ox - 0.95, oy + 0.65, bz + 4.30), m["dome_slate"], stretch_z=0.78, segs=16))
     b1.export_named(objs, "port_081.glb")
 
 
@@ -259,12 +296,13 @@ def build_083_ceylon():
     # Front shrine entrance gate
     objs.append(rp.add_box("cy_gate", (0.76, 0.34, 1.05), (ox, oy - 1.62, bz + 0.52), m["marble"]))
     objs.append(rp.add_box("cy_gd", (0.34, 0.08, 0.58), (ox, oy - 1.80, bz + 0.38), m["gold"]))
-    # Massive white hemispherical stupa dome
-    objs.append(rp.add_dome("cy_dome", 1.48, (ox, oy, bz + 0.80), m["white_wall"], stretch_z=0.92, segs=20))
-    # Square harmika + golden ringed conical spire
-    objs.append(rp.add_box("cy_harm", (0.72, 0.72, 0.46), (ox, oy, bz + 2.86), m["marble"]))
-    objs.append(rp.add_cyl("cy_sp", 0.34, 0.04, 1.18, 12, (ox, oy, bz + 3.68), m["gold"]))
-    objs.append(rp.add_dome("cy_gt", 0.09, (ox, oy, bz + 4.30), m["gold"], stretch_z=1.1, segs=10))
+    # Massive smooth white hemispherical stupa dome (NO pointed Islamic bulge!)
+    objs.append(add_round_dome("cy_dome", 1.52, (ox, oy, bz + 0.78), m["white_wall"], stretch_z=0.90, segs=24, rings=12))
+    # Square harmika seated FIRMLY into the dome crown (zero floating gap!)
+    objs.append(rp.add_box("cy_harm", (0.76, 0.76, 0.56), (ox, oy, bz + 2.18), m["marble"]))
+    objs.append(rp.add_box("cy_hcap", (0.86, 0.86, 0.10), (ox, oy, bz + 2.48), m["stone"]))
+    objs.append(rp.add_cyl("cy_sp", 0.34, 0.04, 1.18, 14, (ox, oy, bz + 3.06), m["gold"]))
+    objs.append(add_round_dome("cy_gt", 0.09, (ox, oy, bz + 3.60), m["gold"], stretch_z=1.0, segs=10, rings=6))
     b1.export_named(objs, "port_083.glb")
 
 
