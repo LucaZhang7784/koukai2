@@ -54,6 +54,9 @@ export function resolvePortArchStyle(portId: number): PortArchStyle {
 function resolvePortGlbUrl(portId: number): string {
   const iconic = ICONIC_PORT_GLBS[portId];
   if (iconic) return `/assets/art/3d/glb/${iconic}`;
+  if (portId >= 0 && portId < 130) {
+    return `/assets/art/3d/glb/port_${String(portId).padStart(3, "0")}.glb`;
+  }
   return `/assets/art/3d/glb/port_region_${resolvePortArchStyle(portId)}.glb`;
 }
 
