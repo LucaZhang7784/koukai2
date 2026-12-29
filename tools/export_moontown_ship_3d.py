@@ -69,9 +69,11 @@ def export_mesh(filename: str, is_large: bool, is_hero: bool) -> None:
     }
     for tri in mesh.tris:
         mat = tri.mat
+        cr_i, cg_i, cb_i = float(tri.color[0]), float(tri.color[1]), float(tri.color[2])
+        looks_like_sail = (cr_i > 192 and cg_i > 178 and cb_i > 145)
         if tri.is_sail and tri.sail_uv is not None:
             mat = "sail_cross"
-        elif tri.is_sail:
+        elif tri.is_sail or mat == "sail" or looks_like_sail:
             mat = "sail"
         elif mat not in ("wood", "sail", "flat"):
             mat = "flat"
