@@ -26,7 +26,8 @@ import blender_bake_batch7_bespoke as b7
 
 def mats_b8():
     m = b7.mats_b7()
-    m["slate_roof"] = rp.make_tex_mat("SlateRoof", "mt_limestone_real.png", tint=(0.44, 0.50, 0.56), sat=0.22, val=0.72)
+    m["slate_roof"] = rp.make_tex_mat("SlateRoof", "mt_cobble_real.png", tint=(0.64, 0.70, 0.76), sat=0.22, val=0.80)
+    m["thatch"] = rp.make_tex_mat("Thatch", "mt_meadow_real.png", tint=(1.38, 1.12, 0.58), sat=0.78, val=1.08)
     m["totem_teal"] = rp.make_tex_mat("TotemTeal", "mt_limestone_real.png", tint=(0.36, 0.58, 0.56), sat=0.45, val=0.78)
     m["flag_red"] = rp.make_tex_mat("FlagRed", "mt_limestone_real.png", tint=(0.82, 0.28, 0.24), sat=0.72, val=0.88)
     m["volc_stone"] = rp.make_tex_mat("VolcStone", "mt_drystone_real.png", tint=(0.46, 0.45, 0.44), sat=0.14, val=0.68)
@@ -46,10 +47,10 @@ def _setup(region: str):
     ground = m["snow"] if region == "arctic" else m["grass"]
     objs = rp.add_terrain_and_pier(ground, m["cobble"], m["stone"], m["drystone"], m["wood"], m["trim"], m["lantern"])
     if region == "arctic":
-        b1.add_stepped_gable_house(objs, "h0", (2.38, 0.72, rp.hill_height(2.38, 0.72) - 0.14), -0.18, 1.06, 0.84, 0.86, m["wood"], m["slate_roof"], m["trim"], m["glass"], m["sill"])
+        _add_flat_slate_house(objs, "h0", (2.38, 0.72, rp.hill_height(2.38, 0.72) - 0.14), 1.06, 0.84, 0.86, m["wood"], m["slate_roof"], m["trim"], m["glass"], m["sill"])
         objs += rp.add_cypress("c0", (-3.18, -0.20, rp.hill_height(-3.18, -0.20) - 0.05), 2.1, m["fol"], m["trim"])
     elif region == "tropical":
-        b3.add_adobe_aux_house(objs, "h0", (2.38, 0.70, rp.hill_height(2.38, 0.70) - 0.14), -0.18, 1.06, 0.82, 0.68, m["wood"], m["thatch"], m["trim"], m["glass"], m["sill"])
+        _add_thatch_aux_house(objs, "h0", (2.38, 0.70, rp.hill_height(2.38, 0.70) - 0.14), 1.06, 0.82, 0.68, m["wood"], m["thatch"], m["trim"], m["glass"], m["sill"])
         objs += rp.add_palm("p0", (-3.15, -0.15, rp.hill_height(-3.15, -0.15) - 0.05), 2.05, m["fol"], m["trim"])
     else:
         b3.add_adobe_aux_house(objs, "h0", (2.38, 0.68, rp.hill_height(2.38, 0.68) - 0.14), -0.18, 1.12, 0.86, 0.76, m["ochre_brick"], m["roof_red"], m["trim"], m["glass"], m["sill"])
@@ -62,26 +63,121 @@ def _rot_z(obj, ang: float):
     return obj
 
 
-def _add_prism_roof(name: str, w: float, d: float, h: float, loc, mat):
-    """Simple crisp triangular gable prism roof along Y axis (front gable faces -Y)."""
+def _add_prism_roof(name: str, w: float, d: float, h: float, loc, mat, style: str = "flat"):
+    """Crisp triangular gable prism roof along Y axis (front gable faces -Y),
+    WITH proper box-projected UVs and optional 3D stepped 'thatch' or 'tile' courses!"""
+    import bmesh
     x, y, z = loc
     hw, hd = w * 0.5, d * 0.5
-    verts = [
-        (x - hw, y - hd, z),
-        (x + hw, y - hd, z),
-        (x + hw, y + hd, z),
-        (x - hw, y + hd, z),
-        (x, y - hd, z + h),
-        (x, y + hd, z + h),
-    ]
-    faces = [(0, 1, 4), (2, 3, 5), (0, 4, 5, 3), (1, 2, 5, 4), (0, 3, 2, 1)]
+    bm = bmesh.new()
+    v0 = bm.verts.new((-hw, -hd, 0.0))
+    v1 = bm.verts.new((hw, -hd, 0.0))
+    v2 = bm.verts.new((hw, hd, 0.0))
+    v3 = bm.verts.new((-hw, hd, 0.0))
+    v4 = bm.verts.new((0.0, -hd, h))
+    v5 = bm.verts.new((0.0, hd, h))
+    bm.faces.new((v0, v1, v4))
+    bm.faces.new((v2, v3, v5))
+    bm.faces.new((v0, v4, v5, v3))
+    bm.faces.new((v1, v2, v5, v4))
+    bm.faces.new((v0, v3, v2, v1))
+
+    sl = math.hypot(hw, h)
+    if style == "thatch":
+        # 5 stepped horizontal overlapping thatch reed layers along the slope
+        n_rows = 5
+        for side in (-1.0, 1.0):
+            nx = side * h / sl
+            nz = hw / sl
+            for row in range(n_rows):
+                t0, t1 = row / n_rows, (row + 1) / n_rows
+                xt, zt = side * hw * t0, h * (1.0 - t0)
+                xb, zb = side * hw * t1, h * (1.0 - t1)
+                lip = 0.052 + 0.014 * math.sin(row * 2.1 + x * 1.7)
+                lt = bm.verts.new((xt + nx * 0.012, -hd * 0.99, zt + nz * 0.012))
+                rt = bm.verts.new((xt + nx * 0.012, hd * 0.99, zt + nz * 0.012))
+                lb = bm.verts.new((xb + nx * lip, -hd * 0.99, zb + nz * lip))
+                rb = bm.verts.new((xb + nx * lip, hd * 0.99, zb + nz * lip))
+                ld = bm.verts.new((xb, -hd * 0.99, zb))
+                rd = bm.verts.new((xb, hd * 0.99, zb))
+                if side < 0:
+                    bm.faces.new((lt, lb, rb, rt))
+                    bm.faces.new((lb, ld, rd, rb))
+                else:
+                    bm.faces.new((rt, rb, lb, lt))
+                    bm.faces.new((rb, rd, ld, lb))
+    elif style == "tile":
+        # Real 3D terracotta barrel tile ribs (4 stepped courses w/ drop shadow lips)
+        n_cols = max(8, int(d / 0.17))
+        n_rows = 4
+        rw = d / n_cols
+        rib_r = rw * 0.34
+        for side in (-1.0, 1.0):
+            nx = side * h / sl
+            nz = hw / sl
+            for ci in range(n_cols):
+                cy = -hd + (ci + 0.5) * rw
+                for row in range(n_rows):
+                    t0, t1 = row / n_rows, (row + 1) / n_rows
+                    xt, zt = side * hw * t0, h * (1.0 - t0)
+                    xb, zb = side * hw * t1, h * (1.0 - t1)
+                    yl, yr = cy - rw * 0.44, cy + rw * 0.44
+                    hv = 1.0 + 0.10 * math.sin(ci * 2.3 + row * 1.7 + x * 2.1)
+                    lip_t, lip_b = 0.012, 0.040
+                    rtl = bm.verts.new((xt + nx * 0.008, yl, zt + nz * 0.008))
+                    rtm = bm.verts.new((xt + nx * (rib_r * 0.65 * hv + lip_t), cy, zt + nz * (rib_r * 0.65 * hv + lip_t)))
+                    rtr = bm.verts.new((xt + nx * 0.008, yr, zt + nz * 0.008))
+                    rbl = bm.verts.new((xb + nx * 0.016, yl, zb + nz * 0.016))
+                    rbm = bm.verts.new((xb + nx * (rib_r * 0.85 * hv + lip_b), cy, zb + nz * (rib_r * 0.85 * hv + lip_b)))
+                    rbr = bm.verts.new((xb + nx * 0.016, yr, zb + nz * 0.016))
+                    rdl = bm.verts.new((xb, yl, zb))
+                    rdm = bm.verts.new((xb, cy, zb))
+                    rdr = bm.verts.new((xb, yr, zb))
+                    if side < 0:
+                        for f in (bm.faces.new((rtl, rbl, rbm, rtm)), bm.faces.new((rtm, rbm, rbr, rtr))):
+                            f.smooth = True
+                        bm.faces.new((rbl, rdl, rdm, rbm))
+                        bm.faces.new((rbm, rdm, rdr, rbr))
+                    else:
+                        for f in (bm.faces.new((rtm, rbm, rbl, rtl)), bm.faces.new((rtr, rbr, rbm, rtm))):
+                            f.smooth = True
+                        bm.faces.new((rbm, rdm, rdl, rbl))
+                        bm.faces.new((rbr, rdr, rdm, rbm))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
+    bm.to_mesh(mesh)
+    bm.free()
     obj = bpy.data.objects.new(name, mesh)
+    obj.location = (x, y, z)
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(mat)
+    rp.box_uv(obj, 0.72 if style == "thatch" else 0.56)
     return obj
+
+
+def _add_flat_slate_house(objs, name: str, loc, w: float, d: float, h: float, mat_wall, mat_roof, mat_trim, mat_glass, mat_sill):
+    """Authentic Western/Arctic flat slate-roofed house — ZERO Chinese barrel tiles or rounded ridge caps!"""
+    ox, oy, oz = loc
+    objs.append(rp.add_box(f"{name}_base", (w * 1.04, d * 1.04, 1.05), (ox, oy, oz - 0.42), mat_wall))
+    objs.append(rp.add_box(f"{name}_body", (w, d, h), (ox, oy, oz + h * 0.5 + 0.06), mat_wall))
+    ip.add_windows_on_box(objs, f"{name}_w", ox, oy, oz + 0.14, w, d, h - 0.22, 1, 2 if w >= 1.2 else 1, mat_trim, mat_glass, mat_sill)
+    rf = _add_prism_roof(f"{name}_rf", d + 0.26, w + 0.28, max(0.42, d * 0.48), (ox, oy, oz + h + 0.06), mat_roof, style="flat")
+    rf.rotation_euler.z = math.pi * 0.5
+    objs.append(rf)
+    # Clean narrow timber ridge beam instead of Chinese rounded ridge tiles
+    objs.append(rp.add_box(f"{name}_ridge", (w + 0.30, 0.08, 0.07), (ox, oy, oz + h + 0.06 + max(0.42, d * 0.48)), mat_trim))
+
+
+def _add_thatch_aux_house(objs, name: str, loc, w: float, d: float, h: float, mat_wall, mat_thatch, mat_trim, mat_glass, mat_sill):
+    """Tropical thatched aux hut with stepped reed roof courses + real UVs."""
+    ox, oy, oz = loc
+    objs.append(rp.add_box(f"{name}_base", (w * 1.04, d * 1.04, 1.05), (ox, oy, oz - 0.42), mat_wall))
+    objs.append(rp.add_box(f"{name}_body", (w, d, h), (ox, oy, oz + h * 0.5 + 0.06), mat_wall))
+    ip.add_windows_on_box(objs, f"{name}_w", ox, oy, oz + 0.14, w, d, h - 0.22, 1, 1, mat_trim, mat_glass, mat_sill)
+    rf = _add_prism_roof(f"{name}_rf", d + 0.34, w + 0.34, max(0.56, d * 0.68), (ox, oy, oz + h + 0.06), mat_thatch, style="thatch")
+    rf.rotation_euler.z = math.pi * 0.5
+    objs.append(rf)
 
 
 def _add_flag(objs, prefix: str, x: float, y: float, z: float, h: float, mat_pole, mat_flag):
@@ -106,7 +202,7 @@ def build_113():
             objs.append(rp.add_cyl(f"st_{sx:.1f}_{sy:.1f}", 0.13, 0.11, 1.18, 8, (sx, sy, bz + 0.59), m["wood"]))
     objs.append(rp.add_box("deck", (2.28, 2.08, 0.18), (ox, oy, bz + 1.22), m["wood"]))
     objs.append(rp.add_box("hall", (2.05, 1.88, 0.48), (ox, oy, bz + 1.52), m["ochre_brick"]))
-    objs.append(_add_prism_roof("rf", 2.58, 2.38, 1.72, (ox, oy, bz + 1.66), m["thatch"]))
+    objs.append(_add_prism_roof("rf", 2.58, 2.38, 1.72, (ox, oy, bz + 1.66), m["thatch"], style="thatch"))
     # Carved painted front gable mask panel
     objs.append(rp.add_box("msk", (0.76, 0.08, 0.82), (ox, oy - 1.18, bz + 2.08), m["wood_red"]))
     objs.append(rp.add_box("msk_t", (0.48, 0.10, 0.46), (ox, oy - 1.20, bz + 2.12), m["white_wall"]))
@@ -123,7 +219,7 @@ def build_114():
     objs.append(rp.add_box("rock", (3.05, 2.08, 0.42), (ox, oy, bz + 0.21), m["drystone"]))
     _add_lighthouse_tower(objs, "lh", ox - 0.68, oy, bz + 0.42, 0.88, 0.56, 2.75, m["stone"], m["trim"], m["glass"], m["slate_roof"])
     objs.append(rp.add_box("lh_w", (0.28, 0.06, 0.34), (ox - 0.68, oy - 0.72, bz + 1.85), m["glass"]))
-    objs += rp.add_pitched_house("sh", (ox + 0.72, oy + 0.12, bz + 0.42), 0.0, 1.38, 1.15, 0.96, m["wood"], m["slate_roof"], m["trim"], m["glass"], corrugated=True)
+    _add_flat_slate_house(objs, "sh", (ox + 0.72, oy + 0.12, bz + 0.42), 1.38, 1.15, 0.96, m["wood"], m["slate_roof"], m["trim"], m["glass"], m["sill"])
     objs.append(rp.add_box("door", (0.42, 0.08, 0.66), (ox + 0.72, oy - 0.48, bz + 0.76), m["door"]))
     b1.export_named(objs, "port_114.glb")
 
@@ -132,7 +228,7 @@ def build_115():
     """Wellington: white New Zealand clapboard station cottage w/ twin brick chimneys + tall white lighthouse."""
     objs, m = _setup("arctic"); ox, oy = -0.78, -0.20; bz = rp.hill_height(ox, oy)
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.45, 2.35, m["drystone"], 1.60)
-    objs += rp.add_pitched_house("ct", (ox - 0.62, oy, bz + 0.06), 0.0, 1.88, 1.36, 1.12, m["white_wall"], m["slate_roof"], m["trim"], m["glass"], corrugated=True)
+    _add_flat_slate_house(objs, "ct", (ox - 0.62, oy, bz + 0.06), 1.88, 1.36, 1.12, m["white_wall"], m["slate_roof"], m["trim"], m["glass"], m["sill"])
     objs.append(rp.add_box("ch1", (0.26, 0.26, 0.88), (ox - 1.12, oy + 0.18, bz + 1.82), m["red_brick"]))
     objs.append(rp.add_box("ch2", (0.26, 0.26, 0.88), (ox - 0.25, oy + 0.18, bz + 1.82), m["red_brick"]))
     objs.append(rp.add_box("pr", (1.88, 0.48, 0.12), (ox - 0.62, oy - 0.88, bz + 0.98), m["slate_roof"]))
@@ -157,7 +253,7 @@ def build_117():
     """Nome: Arctic frontier log cabin w/ brick chimney, glowing lantern & cargo crates."""
     objs, m = _setup("arctic"); ox, oy = -0.80, -0.20; bz = rp.hill_height(ox, oy)
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.15, 2.35, m["drystone"], 1.55)
-    objs += rp.add_pitched_house("cb", (ox, oy, bz + 0.06), 0.0, 2.48, 1.68, 1.12, m["wood"], m["slate_roof"], m["trim"], m["glass"], corrugated=True)
+    _add_flat_slate_house(objs, "cb", (ox, oy, bz + 0.06), 2.48, 1.68, 1.12, m["wood"], m["slate_roof"], m["trim"], m["glass"], m["sill"])
     objs.append(rp.add_box("ch", (0.42, 0.42, 1.18), (ox + 0.72, oy + 0.28, bz + 1.88), m["red_brick"]))
     objs.append(rp.add_box("door", (0.50, 0.08, 0.82), (ox - 0.18, oy - 0.86, bz + 0.48), m["door"]))
     objs.append(rp.add_box("crt1", (0.52, 0.48, 0.48), (ox + 1.18, oy - 0.68, bz + 0.28), m["trim"]))
@@ -180,7 +276,7 @@ def build_118():
     for sx in (ox - 0.62, ox + 0.62):
         for sy in (oy - 0.35, oy + 0.55):
             objs.append(rp.add_cyl(f"p_{sx:.1f}_{sy:.1f}", 0.08, 0.07, 0.86, 8, (sx, sy, pz + 0.43), m["wood"]))
-    objs.append(_add_prism_roof("rf", 1.88, 1.52, 0.88, (ox, oy + 0.10, pz + 0.82), m["thatch"]))
+    objs.append(_add_prism_roof("rf", 1.88, 1.52, 0.88, (ox, oy + 0.10, pz + 0.82), m["thatch"], style="thatch"))
     b1.export_named(objs, "port_118.glb")
 
 
@@ -197,7 +293,7 @@ def build_119():
     for sx in (ox + 0.12, ox + 1.22):
         for sy in (oy - 0.52, oy + 0.52):
             objs.append(rp.add_cyl(f"p_{sx:.1f}_{sy:.1f}", 0.08, 0.07, 0.92, 8, (sx, sy, bz + 0.98), m["wood"]))
-    objs.append(_add_prism_roof("rf", 1.72, 1.58, 0.88, (ox + 0.67, oy, bz + 1.40), m["thatch"]))
+    objs.append(_add_prism_roof("rf", 1.72, 1.58, 0.88, (ox + 0.67, oy, bz + 1.40), m["thatch"], style="thatch"))
     b1.export_named(objs, "port_119.glb")
 
 
@@ -248,7 +344,7 @@ def build_122():
     # Main chapel
     objs.append(rp.add_box("nv", (1.68, 2.02, 1.48), (ox - 0.78, oy + 0.05, bz + 0.74), m["white_wall"]))
     objs.append(rp.add_box("door", (0.50, 0.08, 0.84), (ox - 0.78, oy - 0.98, bz + 0.45), m["door"]))
-    objs.append(_add_prism_roof("nv_rf", 1.98, 2.28, 0.76, (ox - 0.78, oy + 0.05, bz + 1.48), m["roof_red"]))
+    objs.append(_add_prism_roof("nv_rf", 1.98, 2.28, 0.76, (ox - 0.78, oy + 0.05, bz + 1.48), m["roof_red"], style="tile"))
     # Stepped bell-gable (espadaña)
     objs.append(rp.add_box("bg1", (1.28, 0.26, 0.78), (ox - 0.78, oy - 0.88, bz + 2.08), m["white_wall"]))
     objs.append(rp.add_box("bg2", (0.76, 0.26, 0.56), (ox - 0.78, oy - 0.88, bz + 2.68), m["white_wall"]))
@@ -271,9 +367,9 @@ def build_123():
     for bx, by in [(ox - 1.52, oy - 1.12), (ox + 1.52, oy - 1.12), (ox - 1.52, oy + 1.12), (ox + 1.52, oy + 1.12)]:
         objs.append(_rot_z(rp.add_box(f"bs_{bx:.1f}_{by:.1f}", (0.86, 0.86, 1.04), (bx, by, bz + 0.52), m["drystone"]), math.pi / 4))
     objs.append(rp.add_box("door", (0.54, 0.10, 0.72), (ox, oy - 1.26, bz + 0.38), m["door"]))
-    # Inner courtyard twin slate-roofed stone barracks
-    objs += rp.add_pitched_house("bk1", (ox - 0.62, oy + 0.18, bz + 0.52), 0.0, 1.02, 0.72, 0.76, m["white_wall"], m["slate_roof"], m["trim"], m["glass"], corrugated=True)
-    objs += rp.add_pitched_house("bk2", (ox + 0.62, oy + 0.18, bz + 0.52), 0.0, 1.02, 0.72, 0.76, m["white_wall"], m["slate_roof"], m["trim"], m["glass"], corrugated=True)
+    # Inner courtyard twin flat slate-roofed stone barracks (authentic Fort Prince of Wales!)
+    _add_flat_slate_house(objs, "bk1", (ox - 0.62, oy + 0.18, bz + 0.52), 1.02, 0.72, 0.76, m["white_wall"], m["slate_roof"], m["trim"], m["glass"], m["sill"])
+    _add_flat_slate_house(objs, "bk2", (ox + 0.62, oy + 0.18, bz + 0.52), 1.02, 0.72, 0.76, m["white_wall"], m["slate_roof"], m["trim"], m["glass"], m["sill"])
     b1.export_named(objs, "port_123.glb")
 
 
@@ -316,7 +412,7 @@ def build_126():
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.55, 2.35, m["drystone"], 1.55)
     objs.append(rp.add_box("wh", (2.88, 1.48, 1.38), (ox, oy + 0.25, bz + 0.69), m["white_wall"]))
     objs.append(rp.add_box("door", (0.72, 0.08, 0.88), (ox - 0.78, oy - 0.51, bz + 0.46), m["door"]))
-    objs.append(_add_prism_roof("rf", 3.16, 1.76, 0.86, (ox, oy + 0.25, bz + 1.38), m["roof_red"]))
+    objs.append(_add_prism_roof("rf", 3.16, 1.76, 0.86, (ox, oy + 0.25, bz + 1.38), m["roof_red"], style="tile"))
     # Cantilevered timber veranda awning + quay posts
     objs.append(rp.add_box("aw", (2.56, 0.92, 0.14), (ox + 0.22, oy - 0.86, bz + 1.06), m["roof_red"]))
     for px in (ox - 0.88, ox - 0.15, ox + 0.58, ox + 1.32):
@@ -361,7 +457,7 @@ def build_129():
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.35, 2.55, m["drystone"], 1.65)
     objs.append(rp.add_box("rock", (3.15, 2.25, 0.48), (ox, oy, bz + 0.24), m["drystone"]))
     objs.append(rp.add_box("snow_c", (1.35, 1.15, 0.22), (ox - 1.02, oy - 0.55, bz + 0.50), m["snow"]))
-    objs += rp.add_pitched_house("bh", (ox - 0.35, oy - 0.10, bz + 0.48), 0.0, 1.98, 1.52, 1.08, m["wood"], m["slate_roof"], m["trim"], m["glass"], corrugated=True)
+    _add_flat_slate_house(objs, "bh", (ox - 0.35, oy - 0.10, bz + 0.48), 1.98, 1.52, 1.08, m["wood"], m["slate_roof"], m["trim"], m["glass"], m["sill"])
     objs.append(rp.add_box("door", (0.46, 0.08, 0.76), (ox - 0.35, oy - 0.88, bz + 0.86), m["door"]))
     _add_lighthouse_tower(objs, "lh", ox + 0.98, oy + 0.42, bz + 0.48, 0.56, 0.40, 2.38, m["white_wall"], m["trim"], m["glass"], m["roof_red"])
     b1.export_named(objs, "port_129.glb")
