@@ -225,7 +225,7 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
       .catch(err => console.warn("[caravel_3d] load failed:", err));
   };
 
-  loadGlbModel("/assets/art/3d/glb/ship_caravel_final.glb", isHero ? 2.65 : 2.15, true)
+  loadGlbModel("/assets/art/3d/glb/ship_caravel_v2_final.glb", isHero ? 2.65 : 2.15, true)
     .then(glb => {
       if (!glb) { fallback(); return; }
       // Align sculpted caravel bow toward -Z (matches dirToYaw)
@@ -234,11 +234,15 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
         if (obj instanceof THREE.Mesh) {
           obj.material = new THREE.MeshStandardMaterial({
             vertexColors: true,
-            color: isHero ? 0xaba69e : isEnemy ? 0xa08e84 : 0xa59f96,
-            roughness: 0.92,
+            color: isHero ? 0xb4afa7 : isEnemy ? 0xa59388 : 0xada79e,
+            roughness: 0.90,
             metalness: 0.0,
+            flatShading: true,
             envMapIntensity: 0.12,
           });
+          // Crisp delicate warm-sepia pen crease lines eliminate any soft melted look!
+          const edges = new THREE.EdgesGeometry(obj.geometry, 38);
+          obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.30 })));
         }
       });
       hull.add(glb);

@@ -100,7 +100,7 @@ export function buildPortLandmark3D(
     const glbGroup = new THREE.Group();
     glbGroup.position.set(0, -0.35, 0);
     // Keep a deep limestone foundation skirt underneath so it never floats on coastal slopes
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.92, 1.45, 8), stoneMat);
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 2.10, 1.48, 8), stoneMat);
     skirt.position.set(0, -0.68, 0);
     skirt.rotation.y = Math.PI / 8;
     skirt.receiveShadow = true;
@@ -116,18 +116,22 @@ export function buildPortLandmark3D(
     pennant.visible = false;
     glbGroup.add(pennant);
 
-    loadGlbModel("/assets/art/3d/glb/port_000_belem_final.glb", 4.15, true).then(glb => {
+    loadGlbModel("/assets/art/3d/glb/port_000_belem_v2_final.glb", 4.15, true).then(glb => {
       if (!glb) return;
       glb.rotation.y = Math.PI * 0.15;
       glb.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
           obj.material = new THREE.MeshStandardMaterial({
             vertexColors: true,
-            color: 0xaba69e,
-            roughness: 0.94,
+            color: 0xb4afa7,
+            roughness: 0.92,
             metalness: 0.0,
+            flatShading: true,
             envMapIntensity: 0.10,
           });
+          // Crisp delicate warm-sepia pen crease lines give Belém Tower razor-sharp carved edges!
+          const edges = new THREE.EdgesGeometry(obj.geometry, 36);
+          obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.32 })));
         }
       });
       glbGroup.add(glb);
