@@ -128,15 +128,15 @@ export function buildPortLandmark3D(
           obj.castShadow = false;
           obj.receiveShadow = false;
           // Crisp, unmistakable MOONTOWN warm-sepia pen-and-ink linework!
-          // 28deg skips smooth terrain & organic olive canopies, drawing ONLY clean architectural creases.
-          const edges = new THREE.EdgesGeometry(obj.geometry, 28);
+          // 34deg draws architectural creases, eaves & tile-course lips cleanly while keeping smooth trees/hills spotless.
+          const edges = new THREE.EdgesGeometry(obj.geometry, 34);
           if (edges.attributes.position && edges.attributes.position.count > 0) {
             obj.add(new THREE.LineSegments(
               edges,
               new THREE.LineBasicMaterial({
                 color: 0x3a2a20,
                 transparent: true,
-                opacity: 0.60,
+                opacity: 0.56,
                 depthWrite: false,
               }),
             ));

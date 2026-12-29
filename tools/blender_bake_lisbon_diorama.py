@@ -372,7 +372,8 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
         for py in (-d * 0.49, d * 0.49):
             place(add_box(f"{name}_p_{px:.1f}_{py:.1f}", (0.07, 0.07, h + 0.04), (0, 0, 0), mat_trim, bevel_w=0.008), px, py, h * 0.5 + 0.08)
 
-    # Clean, slightly overhanging pitched gable roof (soft gouache silhouette!)
+    # Real 3D pitched gable roof WITH physical corrugated barrel-tile ribs & stepped courses!
+    # Matte Morandi gouache pigment + REAL Cycles self-shadowing/AO in every tile trough (zero plastic!)
     bm = bmesh.new()
     rh = max(0.48, d * 0.54)
     oh = 0.17
@@ -388,6 +389,60 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
     bm.faces.new((v0, v4, v3))
     bm.faces.new((v1, v2, v5))
     bm.faces.new((v3, v2, v1, v0))
+
+    # Build true 3D curved barrel-tile ridges running down BOTH slopes (2 stepped overlapping courses!)
+    slope_len = math.hypot(hd, rh)
+    slope_ang = math.atan2(rh, hd)
+    n_cols = max(8, int((hw * 2.0) / 0.16))
+    n_courses = 4
+    rib_w = (hw * 2.0) / n_cols
+    rib_r = rib_w * 0.34
+    for side in (-1.0, 1.0):
+        # Outward unit normal for this roof slope
+        ny = side * rh / slope_len
+        nz = hd / slope_len
+        for ci in range(n_cols):
+            cx = -hw + (ci + 0.5) * rib_w
+            for row in range(n_courses):
+                t0 = row / n_courses
+                t1 = (row + 1) / n_courses
+                # Slight step overlap: bottom edge of upper tile lifts slightly above lower tile!
+                y_top = side * hd * t0
+                z_top = rh * (1.0 - t0)
+                y_bot = side * hd * t1
+                z_bot = rh * (1.0 - t1)
+                lip_top = 0.012
+                lip_bot = 0.042
+                # Cross-section arch (3 verts across rib width: left trough, raised crest, right trough)
+                x_l = cx - rib_w * 0.44
+                x_r = cx + rib_w * 0.44
+                # Subtle organic variation per tile so roof feels hand-laid
+                h_var = 1.0 + 0.12 * math.sin(ci * 2.3 + row * 1.7 + ox * 3.1)
+                rt_l = bm.verts.new((x_l, y_top + ny * 0.008, z_top + nz * 0.008))
+                rt_m = bm.verts.new((cx, y_top + ny * (rib_r * 0.65 * h_var + lip_top), z_top + nz * (rib_r * 0.65 * h_var + lip_top)))
+                rt_r = bm.verts.new((x_r, y_top + ny * 0.008, z_top + nz * 0.008))
+                rb_l = bm.verts.new((x_l, y_bot + ny * 0.016, z_bot + nz * 0.016))
+                rb_m = bm.verts.new((cx, y_bot + ny * (rib_r * 0.85 * h_var + lip_bot), z_bot + nz * (rib_r * 0.85 * h_var + lip_bot)))
+                rb_r = bm.verts.new((x_r, y_bot + ny * 0.016, z_bot + nz * 0.016))
+                # Drop bottom cap to create crisp horizontal shadow lip!
+                rd_l = bm.verts.new((x_l, y_bot, z_bot))
+                rd_m = bm.verts.new((cx, y_bot, z_bot))
+                rd_r = bm.verts.new((x_r, y_bot, z_bot))
+                if side < 0:
+                    f1 = bm.faces.new((rt_l, rb_l, rb_m, rt_m))
+                    f2 = bm.faces.new((rt_m, rb_m, rb_r, rt_r))
+                    f3 = bm.faces.new((rb_l, rd_l, rd_m, rb_m))
+                    f4 = bm.faces.new((rb_m, rd_m, rd_r, rb_r))
+                else:
+                    f1 = bm.faces.new((rt_m, rb_m, rb_l, rt_l))
+                    f2 = bm.faces.new((rt_r, rb_r, rb_m, rt_m))
+                    f3 = bm.faces.new((rb_m, rd_m, rd_l, rb_l))
+                    f4 = bm.faces.new((rb_r, rd_r, rd_m, rb_m))
+                f1.smooth = True
+                f2.smooth = True
+                f3.smooth = False
+                f4.smooth = False
+
     rm = bpy.data.meshes.new(f"{name}_roof_m")
     bm.to_mesh(rm)
     bm.free()
@@ -397,10 +452,23 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
     box_uv(roof, 0.52)
     place(roof, 0, 0, h + 0.06)
 
-    # Sculpted ridge cap beam + warm gable bargeboards
-    place(add_box(f"{name}_ridge", (hw * 2.04, 0.13, 0.09), (0, 0, 0), mat_roof, bevel_w=0.02), 0, 0, h + 0.08 + rh)
-    slope_len = math.hypot(hd, rh)
-    slope_ang = math.atan2(rh, hd)
+    # Individual rounded ridge-cap tiles running along the roof peak!
+    n_ridge = max(6, int((hw * 2.0) / 0.22))
+    r_step = (hw * 2.02) / n_ridge
+    for ri in range(n_ridge):
+        rx = -hw * 1.01 + (ri + 0.5) * r_step
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.068, depth=r_step * 1.08, location=(0, 0, 0), rotation=(0, math.pi * 0.5, 0))
+        rc = bpy.context.active_object
+        rc.name = f"{name}_rcap_{ri}"
+        rc.scale = (1.0, 1.0, 0.85)
+        bpy.ops.object.transform_apply(scale=True)
+        for p in rc.data.polygons:
+            p.use_smooth = True
+        rc.data.materials.append(mat_roof)
+        box_uv(rc, 0.85)
+        place(rc, rx, 0, h + 0.08 + rh + 0.015, (0, math.pi * 0.5, 0))
+
+    # Warm gable bargeboards
     for sx in (-hw + 0.02, hw - 0.02):
         place(add_box(f"{name}_bf_{sx:.1f}", (0.06, slope_len + 0.04, 0.08), (0, 0, 0), mat_trim, bevel_w=0.01), sx, -hd * 0.5, h + 0.06 + rh * 0.5, (slope_ang, 0, 0))
         place(add_box(f"{name}_bb_{sx:.1f}", (0.06, slope_len + 0.04, 0.08), (0, 0, 0), mat_trim, bevel_w=0.01), sx, hd * 0.5, h + 0.06 + rh * 0.5, (-slope_ang, 0, 0))
