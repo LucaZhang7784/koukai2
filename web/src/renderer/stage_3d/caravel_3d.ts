@@ -212,7 +212,35 @@ function mountExportedShip(
   }
 }
 
-export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnemy = false): CaravelRig {
+/** Maps ALL 25 real Uncharted Waters II shipTypes (0..24) to authentic 3D hull GLBs. */
+export function resolveShipGlbUrl(shipType: number, isHero: boolean, isEnemy: boolean): string {
+  // Real East Asian Junk (17 中国式帆船)
+  if (shipType === 17) return "/assets/art/3d/glb/ship_junk_blender.glb";
+  // Real Japanese heavy armored warship (23 安宅船) / fast galley (24 关船)
+  if (shipType === 23) return "/assets/art/3d/glb/ship_atakebune_blender.glb";
+  if (shipType === 24) return "/assets/art/3d/glb/ship_sekibune_blender.glb";
+  // Real Mediterranean Oared War Galley (20 威尼斯炮舰)
+  if (shipType === 20) return "/assets/art/3d/glb/ship_galley_blender.glb";
+  // Real Ironclad / Steam warship (16 大型轮船, 22 铁甲船)
+  if (shipType === 16 || shipType === 22) return "/assets/art/3d/glb/ship_ironclad_blender.glb";
+  // Small Lateen / Single-mast coastal boats (0, 1, 2, 4, 13, 18)
+  if (shipType === 0 || shipType === 1 || shipType === 2 || shipType === 4 || shipType === 13 || shipType === 18) {
+    return "/assets/art/3d/glb/ship_lateen_blender.glb";
+  }
+  // Heavy Warships / Galleons (9, 10, 14, 15)
+  if (shipType === 9 || shipType === 10 || shipType === 14 || shipType === 15 || isEnemy) {
+    return "/assets/art/3d/glb/ship_galleon_blender.glb";
+  }
+  // Large Merchant Carracks / Nao (3, 8, 11, 19)
+  if (shipType === 3 || shipType === 8 || shipType === 11 || shipType === 19) {
+    return "/assets/art/3d/glb/ship_carrack_blender.glb";
+  }
+  // Medium Caravels / Mixed clippers (5, 6, 7, 12, 21) & hero Portuguese default
+  if (isHero) return "/assets/art/3d/glb/ship_caravel_blender.glb";
+  return "/assets/art/3d/glb/ship_carrack_blender.glb";
+}
+
+export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnemy = false, shipType = 5): CaravelRig {
   const root = new THREE.Group();
   const hull = new THREE.Group();
   root.add(hull);
@@ -225,12 +253,12 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
       .catch(err => console.warn("[caravel_3d] load failed:", err));
   };
 
-  const shipGlbUrl = isHero
-    ? "/assets/art/3d/glb/ship_caravel_blender.glb"
-    : isEnemy
-      ? "/assets/art/3d/glb/ship_galleon_blender.glb"
-      : "/assets/art/3d/glb/ship_carrack_blender.glb";
-  const targetLen = isHero ? 2.85 : isEnemy ? 2.65 : 2.38;
+  const shipGlbUrl = resolveShipGlbUrl(shipType, isHero, isEnemy);
+  const targetLen = (shipType === 15 || shipType === 16 || shipType === 22)
+    ? 3.15
+    : (shipType === 0 || shipType === 1 || shipType === 2 || shipType === 4 || shipType === 18)
+      ? 2.25
+      : isHero ? 2.85 : 2.55;
 
   loadGlbModel(shipGlbUrl, targetLen, true)
     .then(glb => {

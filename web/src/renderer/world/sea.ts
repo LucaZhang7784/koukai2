@@ -653,20 +653,26 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
         const fl = m.fleet(i);
         if (fl.ref === F || (fl.flags & FleetFlag.IN_PORT) || !(fl.flags & FleetFlag.AT_SEA)) continue;
         const [nwx, nwy] = evalSmoothSeaFleetPos(seaScene, fl, stepAlpha, tNow, speedScale);
+        const npcShipId = fleetShipSlot(fl, 0).ship;
+        const npcShipType = m.ship(npcShipId).type ?? 0;
         npcFleets.push({
           id: i,
           wx: nwx,
           wy: nwy,
           dir: fl.dir ?? 0,
           isEnemy: false,
+          shipType: npcShipType,
         });
       }
+      const heroShipId = fleetShipSlot(heroFl, 0).ship;
+      const heroShipType = m.ship(heroShipId).type ?? 0;
       if (renderSeaDiorama3D({
         model: m,
         heroWX: heroSmooth.wx,
         heroWY: heroSmooth.wy,
         heroDir: heroFl.dir ?? 8,
         heroStopped,
+        heroShipType,
         windDir,
         windStr,
         timeMode: weatherMode as "day" | "dawn" | "dusk" | "night" | "storm" | "overcast",

@@ -14,22 +14,46 @@ export type PortArchStyle = "euro" | "north" | "islamic" | "india" | "east_asia"
 
 const INK_COLOR = 0x3a2a20;
 
+const ICONIC_PORT_GLBS: Readonly<Record<number, string>> = {
+  0: "port_000_lisbon_baked.glb",       // 里斯本: 贝伦塔
+  1: "port_001_seville.glb",            // 塞维尔: 吉拉尔达钟楼
+  2: "port_002_istanbul.glb",           // 伊斯坦堡: 圣索菲亚大教堂 (四座宣礼塔)
+  9: "port_009_pisa.glb",               // 比萨: 比萨斜塔
+  13: "port_013_venice.glb",            // 威尼斯: 圣马可钟楼与总督府
+  16: "port_016_athens.glb",            // 雅典: 帕特农神庙
+  18: "port_018_alexandria.glb",        // 亚力山卓: 亚历山大灯塔
+  29: "port_029_london.glb",            // 伦敦: 伦敦塔白塔
+  33: "port_033_amsterdam.glb",         // 阿母斯特丹: 荷兰风车
+  75: "port_075_cairo.glb",             // 开罗: 吉萨金字塔
+  94: "port_094_quanzhou.glb",          // 泉州: 开元寺双塔
+  95: "port_095_macao.glb",             // 澳门: 大三巴牌坊
+  99: "port_099_nagasaki.glb",          // 长崎: 天守阁
+};
+
 export function resolvePortArchStyle(portId: number): PortArchStyle {
-  // East Asia: Macao/Quanzhou/Nagasaki/Sakai etc. (IDs ~75-92)
-  if (portId >= 75 && portId <= 92) return "east_asia";
-  // India / Spice Coast / Malacca (IDs ~68-74)
-  if (portId >= 68 && portId <= 74) return "india";
-  // Ottoman / North Africa / Middle East / Red Sea / Persia (IDs ~24-44, 58-67)
-  if ((portId >= 24 && portId <= 44) || (portId >= 58 && portId <= 67)) return "islamic";
-  // Sub-Saharan Africa / New World / Tropical (IDs ~45-57, 93+)
-  if ((portId >= 45 && portId <= 57) || portId >= 93) return "adobe";
-  // Northern Europe / Baltic / British Isles (IDs ~10-23)
-  if (portId >= 10 && portId <= 23) return "north";
+  // Real port IDs verified directly from web/assets/data/world.json!
+  // East Asia: 94泉州, 95澳门, 96河内, 97长安, 98界, 99长崎
+  if (portId >= 94 && portId <= 99) return "east_asia";
+  // India & Spice Islands: 81迪普..93邦加
+  if (portId >= 81 && portId <= 93) return "india";
+  // Ottoman / North Africa / Levant / Red Sea / Persian Gulf
+  if (
+    portId === 2 || portId === 4 || portId === 5 ||
+    (portId >= 18 && portId <= 22) ||
+    portId === 26 ||
+    (portId >= 68 && portId <= 80)
+  ) return "islamic";
+  // Northern Europe / Baltic / British Isles: 29伦敦..41卑尔根
+  if (portId >= 29 && portId <= 41) return "north";
+  // New World / Sub-Saharan Africa / Atlantic Islands: 42加拉卡斯..67马林迪
+  if (portId >= 42 && portId <= 67) return "adobe";
+  // Mediterranean & Iberia (0..17, 23..25, 27..28)
   return "euro";
 }
 
 function resolvePortGlbUrl(portId: number): string {
-  if (portId === 0) return "/assets/art/3d/glb/port_000_lisbon_baked.glb";
+  const iconic = ICONIC_PORT_GLBS[portId];
+  if (iconic) return `/assets/art/3d/glb/${iconic}`;
   return `/assets/art/3d/glb/port_region_${resolvePortArchStyle(portId)}.glb`;
 }
 

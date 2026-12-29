@@ -13,6 +13,7 @@ export interface SeaDioramaNpc {
   wy: number;
   dir: number;
   isEnemy: boolean;
+  shipType?: number;
 }
 
 export interface SeaDioramaFrame {
@@ -21,6 +22,7 @@ export interface SeaDioramaFrame {
   heroWY: number;
   heroDir: number;
   heroStopped: boolean;
+  heroShipType?: number;
   windDir: number;
   windStr: number;
   timeMode: "day" | "dawn" | "dusk" | "night" | "storm" | "overcast";
@@ -577,7 +579,7 @@ class SeaDioramaEngine {
       if (frame.isLand(Math.floor(nf.wx), Math.floor(nf.wy))) continue;
       aliveIds.add(nf.id);
       let rig = this.npcRigs.get(nf.id);
-      if (!rig) { rig = buildDetailedCaravel3D(a, false, nf.isEnemy); this.npcRigs.set(nf.id, rig); this.npcsGroup.add(rig.root); }
+      if (!rig) { rig = buildDetailedCaravel3D(a, false, nf.isEnemy, nf.shipType ?? 0); this.npcRigs.set(nf.id, rig); this.npcsGroup.add(rig.root); }
       const dx = wrapDelta(nf.wx - this.lastAnchorX, SEA_WORLD_W);
       const dz = nf.wy - this.lastAnchorY;
       rig.root.position.set(dx * TILE_SIZE, 0.04, dz * TILE_SIZE);
