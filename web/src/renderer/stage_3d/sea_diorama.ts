@@ -5,6 +5,7 @@ import { PortRegion } from "../../model/flags.ts";
 import type { WorldModel } from "../../model/schema_views.ts";
 import { WorldConst } from "../../model/world_helpers.ts";
 import { buildDetailedCaravel3D, type CaravelRig } from "./caravel_3d.ts";
+import { buildPortLandmark3D, type PortLandmarkRig } from "./port_landmark_3d.ts";
 
 export interface SeaDioramaNpc {
   id: number;
@@ -111,7 +112,6 @@ interface SharedAssets {
   heroMainSail: THREE.CanvasTexture;
   creamSail: THREE.CanvasTexture;
   npcSail: THREE.CanvasTexture;
-  portTexCache: Map<number, THREE.Texture>;
 }
 
 let sharedAssets: SharedAssets | null = null;
@@ -125,21 +125,8 @@ function getAssets(): SharedAssets {
     heroMainSail: buildCrossSailTexture("#f2ead6", true),
     creamSail: buildCrossSailTexture("#ece3cc", false),
     npcSail: buildCrossSailTexture("#dfd7c4", false),
-    portTexCache: new Map(),
   };
   return sharedAssets;
-}
-
-function getPortLandmarkTex(id: number): THREE.Texture {
-  const assets = getAssets();
-  let t = assets.portTexCache.get(id);
-  if (!t) {
-    t = new THREE.TextureLoader().load(`/assets/art/port_landmarks/port_${String(id).padStart(3, "0")}.png`);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    assets.portTexCache.set(id, t);
-  }
-  return t;
 }
 
 // Detailed ship rig builder lives in ./caravel_3d.ts.
@@ -157,6 +144,12 @@ class SeaDioramaEngine {
   terrainGroup: THREE.Group;
   portsGroup: THREE.Group;
   npcsGroup: THREE.Group;
+  detailGroup: THREE.Group;
+  portRigs: PortLandmarkRig[] = [];
+  foamOverlayMat: THREE.MeshBasicMaterial;
+  cloudPuffs: { mesh: THREE.Mesh; baseX: number; baseZ: number; speed: number }[] = [];
+  seagulls: { group: THREE.Group; lw: THREE.Mesh; rw: THREE.Mesh; cx: number; cz: number; r: number; spd: number; phase: number; y: number }[] = [];
+  windStreaks: { mesh: THREE.Mesh; ox: number; oz: number; spd: number }[] = [];
   heroRig: CaravelRig;
   npcRigs = new Map<number, CaravelRig>();
   lastPatchKey = "";
@@ -237,7 +230,62 @@ class SeaDioramaEngine {
     this.terrainGroup = new THREE.Group();
     this.portsGroup = new THREE.Group();
     this.npcsGroup = new THREE.Group();
-    this.scene.add(this.terrainGroup, this.portsGroup, this.npcsGroup);
+    this.detailGroup = new THREE.Group();
+    this.scene.add(this.terrainGroup, this.portsGroup, this.npcsGroup, this.detailGroup);
+
+    // Coastal animated surf-foam overlay material (rebuilt per terrain patch)
+    this.foamOverlayMat = new THREE.MeshBasicMaterial({
+      color: 0xf4efe2,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    // Subtle high-altitude translucent parchment clouds (adds atmosphere without blocking view)
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xf7f1e3, transparent: true, opacity: 0.14, depthWrite: false });
+    for (let i = 0; i < 8; i++) {
+      const grp = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), cloudMat);
+      const sx = 3.2 + (i % 3) * 1.4;
+      const sz = 2.0 + (i % 2) * 1.1;
+      grp.scale.set(sx, 0.35, sz);
+      const bx = (i - 3.5) * 9.5;
+      const bz = ((i * 17) % 44) - 22;
+      grp.position.set(bx, 11.5 + (i % 3) * 1.2, bz);
+      this.detailGroup.add(grp);
+      this.cloudPuffs.push({ mesh: grp, baseX: bx, baseZ: bz, speed: 0.32 + (i % 3) * 0.12 });
+    }
+
+    // Tiny animated circling seagulls (delicate tapered triangular wings)
+    const gullMat = new THREE.MeshBasicMaterial({ color: 0xf7f2e6, side: THREE.DoubleSide, transparent: true, opacity: 0.90 });
+    const wingGeo = new THREE.BufferGeometry();
+    wingGeo.setAttribute("position", new THREE.Float32BufferAttribute([
+      0.0, 0.0, -0.035,
+      0.24, 0.0, 0.04,
+      0.0, 0.0, 0.035,
+    ], 3));
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Group();
+      const lw = new THREE.Mesh(wingGeo, gullMat);
+      const rw = new THREE.Mesh(wingGeo, gullMat);
+      lw.scale.x = -1;
+      g.add(lw, rw);
+      this.detailGroup.add(g);
+      this.seagulls.push({ group: g, lw, rw, cx: 0, cz: 0, r: 2.8 + (i % 3) * 1.1, spd: 0.48 + (i % 3) * 0.14, phase: i * 1.1, y: 3.9 + (i % 2) * 0.9 });
+    }
+
+    // Delicate wind-direction parchment streaks across water
+    const streakGeo = new THREE.PlaneGeometry(0.08, 1.85);
+    streakGeo.rotateX(-Math.PI / 2);
+    const streakMat = new THREE.MeshBasicMaterial({ color: 0xf2ece0, transparent: true, opacity: 0.18, depthWrite: false });
+    for (let i = 0; i < 16; i++) {
+      const s = new THREE.Mesh(streakGeo, streakMat);
+      const ox = (hash2(i, 11) - 0.5) * 42;
+      const oz = (hash2(i, 23) - 0.5) * 42;
+      s.position.set(ox, 0.14, oz);
+      this.detailGroup.add(s);
+      this.windStreaks.push({ mesh: s, ox, oz, spd: 2.8 + (i % 4) * 0.9 });
+    }
 
     this.heroRig = buildDetailedCaravel3D(a, true);
     this.scene.add(this.heroRig.root);
@@ -341,6 +389,11 @@ class SeaDioramaEngine {
     this.sunLight.intensity = sunInt;
     this.sunLight.position.set(sunPos[0], sunPos[1], sunPos[2]);
     if (this.heroRig.lantern) this.heroRig.lantern.intensity = lanternInt;
+    // Illuminate port harbor beacons softly during dawn / dusk / night / storm
+    for (const pr of this.portRigs) {
+      pr.beaconLight.intensity = lanternInt * 0.85;
+      pr.beaconMat.emissiveIntensity = lanternInt > 0.1 ? 1.45 : 0.25;
+    }
   }
 
   rebuildTerrainPatch(frame: SeaDioramaFrame, ax: number, ay: number) {
@@ -349,6 +402,7 @@ class SeaDioramaEngine {
       ch.geometry?.dispose?.();
     }
     while (this.portsGroup.children.length) this.portsGroup.children.pop();
+    this.portRigs = [];
 
     const a = getAssets();
     const span = PATCH_HALF * 2;
@@ -393,11 +447,12 @@ class SeaDioramaEngine {
       heights[i] = y;
       pos.setY(i, y);
 
-      // Keep land_3d_tex.png PURE & sunlit, adding macro fBM tint variation to break any tiling!
+      // Smooth sandy-foam shore transition baked into terrain vertex colors (NO stair-stepped quads!)
       const wx_f = ax + x;
       const wy_f = ay + z;
       const macro = Math.sin(wx_f * 0.14 + wy_f * 0.09) * 0.5 + Math.cos(wx_f * 0.07 - wy_f * 0.16) * 0.5;
-      if (m < 0.28) tmpCol.setHex(0xfcf4df);          // pale warm limestone shore
+      if (m < 0.16) tmpCol.setHex(0xf2efe4);          // delicate soft wet-foam sand rim
+      else if (m < 0.30) tmpCol.setHex(0xfcf4df);     // pale warm limestone shore
       else if (m < 0.58) tmpCol.setHex(0xeef4e2);     // sunlit meadow
       else if (y > 1.05) tmpCol.setHex(0xede6d5);     // warm ochre ridge
       else tmpCol.setHex(0xe6eed6);                   // olive-sage lowland
@@ -424,22 +479,47 @@ class SeaDioramaEngine {
     terrainMesh.receiveShadow = true;
     this.terrainGroup.add(terrainMesh);
 
-    // Mount REAL approved MOONTOWN painted port_landmarks/port_XXX.png castles upright on exact terrain height!
+    // Smooth coastal sand/foam shoreline transition baked into vertex colors (NO blocky stair-step quads!)
     const model = frame.model;
+    let gullIdx = 0;
     for (let id = 0; id < WorldConst.TOTAL_PORTS; id++) {
       const p = model.port(id);
       if (!(p.region & PortRegion.DISCOVERED)) continue;
       const dx = wrapDelta(p.x - ax, SEA_WORLD_W);
       const dy = p.y - ay;
       if (Math.abs(dx) > PATCH_HALF - 2 || Math.abs(dy) > PATCH_HALF - 2) continue;
-      const tex = getPortLandmarkTex(id);
-      const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-      const sp = new THREE.Sprite(spriteMat);
-      const py = this.heightSampler ? this.heightSampler(dx, dy) : 0.4;
-      sp.scale.set(4.2, 4.2, 1);
-      sp.center.set(0.5, 0.14);
-      sp.position.set(dx * TILE_SIZE, py + 0.34, dy * TILE_SIZE);
-      this.portsGroup.add(sp);
+
+      // Sample 4 cardinal neighbors to orient harbor pier toward open water
+      let sx = 0, sz = 0;
+      const dirs: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (const [ox, oy] of dirs) {
+        const nwx = ((p.x + ox * 2) % SEA_WORLD_W + SEA_WORLD_W) % SEA_WORLD_W;
+        const nwy = p.y + oy * 2;
+        if (nwy >= 0 && nwy < SEA_WORLD_H && !frame.isLand(nwx, nwy)) {
+          sx += ox;
+          sz += oy;
+        }
+      }
+      const lenS = Math.hypot(sx, sz) || 1;
+      const ndx = sx / lenS;
+      const ndz = sz / lenS;
+      const seaAngle = (sx === 0 && sz === 0) ? Math.PI : Math.atan2(sx, sz);
+      const isCap = (id === 0 || id === 1 || id === 2 || id === 28 || id === 80);
+      const rig = buildPortLandmark3D(id, a.toonRamp, seaAngle, isCap);
+      // Set castle slightly inland from the water's edge so docked hero ship clears the quay cleanly!
+      const px = dx - ndx * 1.15;
+      const pz = dy - ndz * 1.15;
+      const py = this.heightSampler ? this.heightSampler(px, pz) : 0.45;
+      rig.group.position.set(px * TILE_SIZE, Math.max(0.22, py * 0.88), pz * TILE_SIZE);
+      this.portsGroup.add(rig.group);
+      this.portRigs.push(rig);
+
+      // Anchor nearby circling seagulls over discovered coastal ports
+      if (gullIdx < this.seagulls.length) {
+        this.seagulls[gullIdx].cx = px * TILE_SIZE;
+        this.seagulls[gullIdx].cz = pz * TILE_SIZE;
+        gullIdx++;
+      }
     }
   }
 
@@ -508,6 +588,34 @@ class SeaDioramaEngine {
     }
     for (const [id, rig] of this.npcRigs.entries()) {
       if (!aliveIds.has(id)) { this.npcsGroup.remove(rig.root); this.npcRigs.delete(id); }
+    }
+
+    // Animate subtle coastal surf shimmer, drifting clouds, circling seagulls, wind streaks & port pennants
+    this.foamOverlayMat.opacity = 0.28 + Math.sin(t * 1.9) * 0.12;
+    for (const pr of this.portRigs) {
+      pr.pennant.rotation.y = Math.sin(t * 4.2) * 0.24 + frame.windDir * 0.22;
+    }
+    for (const cp of this.cloudPuffs) {
+      cp.mesh.position.x = cp.baseX + Math.sin(t * 0.08 * cp.speed) * 6.5;
+      cp.mesh.position.z = cp.baseZ + ((t * cp.speed) % 44) - 22;
+    }
+    for (let gi = 0; gi < this.seagulls.length; gi++) {
+      const g = this.seagulls[gi];
+      const ang = t * g.spd + g.phase;
+      g.group.position.set(g.cx + Math.cos(ang) * g.r, g.y + Math.sin(t * 1.4 + g.phase) * 0.18, g.cz + Math.sin(ang) * g.r);
+      g.group.rotation.y = -ang;
+      const flap = Math.sin(t * 6.2 + g.phase) * 0.45;
+      g.lw.rotation.z = flap;
+      g.rw.rotation.z = -flap;
+    }
+    const windAng = dirToYaw(frame.windDir);
+    const wvx = Math.sin(windAng);
+    const wvz = Math.cos(windAng);
+    for (let wi = 0; wi < this.windStreaks.length; wi++) {
+      const ws = this.windStreaks[wi];
+      const shift = ((t * ws.spd * (0.5 + frame.windStr * 0.12) + wi * 3.1) % 42) - 21;
+      ws.mesh.position.set(ws.ox + wvx * shift, 0.15, ws.oz + wvz * shift);
+      ws.mesh.rotation.y = windAng;
     }
 
     // Smooth keyboard camera controls (R/F or PageUp/PageDown raise/lower, Q/E orbit, +/- zoom, 0/Home reset)
