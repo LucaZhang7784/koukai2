@@ -119,8 +119,8 @@ function getAssets(): SharedAssets {
   if (sharedAssets) return sharedAssets;
   sharedAssets = {
     toonRamp: buildToonRamp(),
-    seaMap: loadTiledTexture("/assets/art/battle/sea_tex.png", 9, 9),
-    landMap: loadTiledTexture("/assets/art/battle/land_tex.png", 9, 9),
+    seaMap: loadTiledTexture("/assets/art/3d/sea_3d_tex.png", 13, 13),
+    landMap: loadTiledTexture("/assets/art/3d/land_3d_tex.png", 4, 4),
     paperMosaic: loadTiledTexture("/assets/art/ui/mt_mosaic_light.png", 2, 2),
     heroMainSail: buildCrossSailTexture("#f2ead6", true),
     creamSail: buildCrossSailTexture("#ece3cc", false),
@@ -166,15 +166,23 @@ class SeaDioramaEngine {
   camDist = 26;
   camPitch = 0.72;
   camYawOffset = 0.0;
+  targetDist = 26;
+  targetPitch = 0.72;
+  targetYawOffset = 0.0;
   dragging = false;
+  dragMoved = false;
   lastPtrX = 0;
   lastPtrY = 0;
+  camKeys = new Set<string>();
+  onKeyDown: (e: KeyboardEvent) => void;
+  onKeyUp: (e: KeyboardEvent) => void;
+  onWindowBlur: () => void;
 
   constructor(host: HTMLElement) {
     const a = getAssets();
     this.canvas = document.createElement("canvas");
     this.canvas.className = "uw2-sea-3d-canvas";
-    this.canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:1;display:block;";
+    this.canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:1;display:block;cursor:grab;";
     host.appendChild(this.canvas);
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: "high-performance" });
@@ -185,11 +193,15 @@ class SeaDioramaEngine {
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 4);
+    a.seaMap.anisotropy = maxAniso;
+    a.landMap.anisotropy = maxAniso;
+
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x6e8b96);
-    this.scene.fog = new THREE.FogExp2(0x6e8b96, 0.011);
+    this.scene.fog = new THREE.FogExp2(0x6e8b96, 0.0095);
 
-    this.camera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 220);
+    this.camera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 240);
 
     // Bright warm parchment skylight so shadows stay soft & sunlit (MOONTOWN red line!)
     this.hemiLight = new THREE.HemisphereLight(0xfbf4e4, 0x8ea0ab, 1.05);
@@ -209,8 +221,8 @@ class SeaDioramaEngine {
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight);
 
-    // Textured animated Morandi ocean using our real seamless crest-free sea_tex.png!
-    this.seaGeo = new THREE.PlaneGeometry(PATCH_HALF * 3.0, PATCH_HALF * 3.0, 64, 64);
+    // Finer 144x144 faceted ocean mesh with generous horizon skirt using 1024x1024 sea_3d_tex.png!
+    this.seaGeo = new THREE.PlaneGeometry(PATCH_HALF * 5.2, PATCH_HALF * 5.2, 144, 144);
     this.seaGeo.rotateX(-Math.PI / 2);
     this.seaBasePos = Float32Array.from(this.seaGeo.attributes.position.array as Float32Array);
     this.seaMat = new THREE.MeshToonMaterial({
@@ -232,22 +244,66 @@ class SeaDioramaEngine {
 
     this.canvas.addEventListener("contextmenu", e => e.preventDefault());
     this.canvas.addEventListener("pointerdown", e => {
-      if (e.button === 2 || e.shiftKey) {
-        this.dragging = true; this.lastPtrX = e.clientX; this.lastPtrY = e.clientY;
+      if (e.button === 0 || e.button === 1 || e.button === 2) {
+        this.dragging = true;
+        this.dragMoved = false;
+        this.lastPtrX = e.clientX;
+        this.lastPtrY = e.clientY;
+        this.canvas.style.cursor = "grabbing";
         this.canvas.setPointerCapture?.(e.pointerId);
       }
     });
     this.canvas.addEventListener("pointermove", e => {
       if (!this.dragging) return;
-      const dx = e.clientX - this.lastPtrX; const dy = e.clientY - this.lastPtrY;
-      this.lastPtrX = e.clientX; this.lastPtrY = e.clientY;
-      this.camYawOffset -= dx * 0.006;
-      this.camPitch = Math.max(0.36, Math.min(1.18, this.camPitch + dy * 0.005));
+      const dx = e.clientX - this.lastPtrX;
+      const dy = e.clientY - this.lastPtrY;
+      this.lastPtrX = e.clientX;
+      this.lastPtrY = e.clientY;
+      if (Math.abs(dx) + Math.abs(dy) > 1) this.dragMoved = true;
+      this.targetYawOffset -= dx * 0.0065;
+      // Drag up raises camera pitch, drag down lowers it toward the horizon
+      this.targetPitch = Math.max(0.24, Math.min(1.38, this.targetPitch + dy * 0.0055));
     });
-    this.canvas.addEventListener("pointerup", () => { this.dragging = false; });
+    const endDrag = () => {
+      this.dragging = false;
+      this.canvas.style.cursor = "grab";
+    };
+    this.canvas.addEventListener("pointerup", endDrag);
+    this.canvas.addEventListener("pointercancel", endDrag);
     this.canvas.addEventListener("wheel", e => {
-      this.camDist = Math.max(14, Math.min(44, this.camDist + e.deltaY * 0.015));
-    }, { passive: true });
+      e.preventDefault();
+      this.targetDist = Math.max(10, Math.min(52, this.targetDist + e.deltaY * 0.018));
+    }, { passive: false });
+
+    const isEditableTarget = (t: EventTarget | null) => {
+      if (!(t instanceof HTMLElement)) return false;
+      const tag = t.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable;
+    };
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (this.canvas.style.display === "none" || isEditableTarget(e.target)) return;
+      const k = e.key.toLowerCase();
+      if (k === "0" || e.key === "Home") {
+        this.targetDist = 26;
+        this.targetPitch = 0.72;
+        this.targetYawOffset = 0.0;
+        return;
+      }
+      if (["q", "e", "r", "f", "+", "=", "-", "pageup", "pagedown"].includes(k)) {
+        this.camKeys.add(k);
+        if (k === "pageup" || k === "pagedown") e.preventDefault();
+      }
+    };
+    this.onKeyUp = (e: KeyboardEvent) => {
+      this.camKeys.delete(e.key.toLowerCase());
+    };
+    this.onWindowBlur = () => {
+      this.camKeys.clear();
+      this.dragging = false;
+    };
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    window.addEventListener("blur", this.onWindowBlur);
 
     this.resize();
   }
@@ -266,9 +322,9 @@ class SeaDioramaEngine {
     let fogDens = 0.010; let lanternInt = 0.0;
 
     if (mode === "dawn") {
-      sky = 0xc5b2a4; seaTint = 0xe6d6cf; hemiSky = 0xfce7d6; sunCol = 0xffd7b5; sunInt = 0.82; sunPos = [28, 16, 12]; fogDens = 0.012; lanternInt = 0.9;
+      sky = 0xc5b2a4; seaTint = 0xc8dbe2; hemiSky = 0xfce7d6; sunCol = 0xffd7b5; sunInt = 0.82; sunPos = [28, 16, 12]; fogDens = 0.012; lanternInt = 0.9;
     } else if (mode === "dusk") {
-      sky = 0xb4988f; seaTint = 0xd6c2bc; hemiSky = 0xf7dac6; sunCol = 0xffc49c; sunInt = 0.8; sunPos = [-28, 14, 12]; fogDens = 0.012; lanternInt = 1.4;
+      sky = 0xb4988f; seaTint = 0xbfd2dc; hemiSky = 0xf7dac6; sunCol = 0xffc49c; sunInt = 0.8; sunPos = [-28, 14, 12]; fogDens = 0.012; lanternInt = 1.4;
     } else if (mode === "night") {
       // Soft dusty twilight slate-blue — readable like an illuminated night atlas, NEVER pitch black!
       sky = 0x455c70; seaTint = 0x8ea6bc; hemiSky = 0xa9bfd4; hemiGnd = 0x52687c; sunCol = 0xcadbee; sunInt = 0.56; sunPos = [-14, 24, -12]; fogDens = 0.012; lanternInt = 2.8;
@@ -337,14 +393,18 @@ class SeaDioramaEngine {
       heights[i] = y;
       pos.setY(i, y);
 
-      // Keep land_tex.png PURE & sunlit! Gentle bright Morandi olive/limestone tints only!
-      if (m < 0.28) tmpCol.setHex(0xfcf4df);      // pale warm limestone shore
-      else if (m < 0.58) tmpCol.setHex(0xeef4e2); // sunlit meadow
-      else if (y > 1.05) tmpCol.setHex(0xede6d5); // warm ochre ridge
-      else tmpCol.setHex(0xe6eed6);               // olive-sage lowland
-      colors[i * 3] = tmpCol.r;
-      colors[i * 3 + 1] = tmpCol.g;
-      colors[i * 3 + 2] = tmpCol.b;
+      // Keep land_3d_tex.png PURE & sunlit, adding macro fBM tint variation to break any tiling!
+      const wx_f = ax + x;
+      const wy_f = ay + z;
+      const macro = Math.sin(wx_f * 0.14 + wy_f * 0.09) * 0.5 + Math.cos(wx_f * 0.07 - wy_f * 0.16) * 0.5;
+      if (m < 0.28) tmpCol.setHex(0xfcf4df);          // pale warm limestone shore
+      else if (m < 0.58) tmpCol.setHex(0xeef4e2);     // sunlit meadow
+      else if (y > 1.05) tmpCol.setHex(0xede6d5);     // warm ochre ridge
+      else tmpCol.setHex(0xe6eed6);                   // olive-sage lowland
+      const macroShift = 1.0 + macro * 0.065;
+      colors[i * 3] = Math.min(1.0, tmpCol.r * macroShift);
+      colors[i * 3 + 1] = Math.min(1.0, tmpCol.g * (1.0 + macro * 0.045));
+      colors[i * 3 + 2] = Math.min(1.0, tmpCol.b * (1.0 - macro * 0.035));
     }
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
@@ -378,7 +438,7 @@ class SeaDioramaEngine {
       const py = this.heightSampler ? this.heightSampler(dx, dy) : 0.4;
       sp.scale.set(4.2, 4.2, 1);
       sp.center.set(0.5, 0.14);
-      sp.position.set(dx * TILE_SIZE, py + 0.05, dy * TILE_SIZE);
+      sp.position.set(dx * TILE_SIZE, py + 0.34, dy * TILE_SIZE);
       this.portsGroup.add(sp);
     }
   }
@@ -450,6 +510,18 @@ class SeaDioramaEngine {
       if (!aliveIds.has(id)) { this.npcsGroup.remove(rig.root); this.npcRigs.delete(id); }
     }
 
+    // Smooth keyboard camera controls (R/F or PageUp/PageDown raise/lower, Q/E orbit, +/- zoom, 0/Home reset)
+    if (this.camKeys.has("q")) this.targetYawOffset += 0.028;
+    if (this.camKeys.has("e")) this.targetYawOffset -= 0.028;
+    if (this.camKeys.has("r") || this.camKeys.has("pageup")) this.targetPitch = Math.min(1.38, this.targetPitch + 0.018);
+    if (this.camKeys.has("f") || this.camKeys.has("pagedown")) this.targetPitch = Math.max(0.24, this.targetPitch - 0.018);
+    if (this.camKeys.has("+") || this.camKeys.has("=")) this.targetDist = Math.max(10, this.targetDist - 0.45);
+    if (this.camKeys.has("-")) this.targetDist = Math.min(52, this.targetDist + 0.45);
+
+    this.camDist += (this.targetDist - this.camDist) * 0.16;
+    this.camPitch += (this.targetPitch - this.camPitch) * 0.16;
+    this.camYawOffset += (this.targetYawOffset - this.camYawOffset) * 0.16;
+
     const tx = hdx * TILE_SIZE; const tz = hdz * TILE_SIZE;
     this.camera.position.set(
       tx + Math.sin(this.camYawOffset) * Math.cos(this.camPitch) * this.camDist,
@@ -461,7 +533,13 @@ class SeaDioramaEngine {
   }
 
   setVisible(v: boolean) { this.canvas.style.display = v ? "block" : "none"; }
-  dispose() { this.renderer.dispose(); this.canvas.remove(); }
+  dispose() {
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
+    window.removeEventListener("blur", this.onWindowBlur);
+    this.renderer.dispose();
+    this.canvas.remove();
+  }
 }
 
 let singleton: SeaDioramaEngine | null = null;
@@ -485,7 +563,7 @@ function ensureToggleButton(): HTMLButtonElement | null {
   toggleBtn.className = "uw2-sea-3d-toggle";
   const on = isSea3dEnabled();
   toggleBtn.textContent = on ? "3D" : "2.5D";
-  toggleBtn.title = "切换 3D 沙盘 / 2.5D 渲染（右键拖动旋转视角，滚轮缩放）";
+  toggleBtn.title = "切换 3D / 2.5D（拖动鼠标旋转与升降视角，滚轮缩放，R/F 或 PgUp/PgDn 升降，Q/E 旋转，0 重置）";
   toggleBtn.classList.toggle("is-3d-on", on);
   toggleBtn.addEventListener("click", e => { e.stopPropagation(); setSea3dEnabled(!isSea3dEnabled()); });
   host.appendChild(toggleBtn);
