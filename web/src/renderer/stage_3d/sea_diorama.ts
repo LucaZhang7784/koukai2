@@ -4,6 +4,7 @@ import { SEA_WORLD_W, SEA_WORLD_H } from "../../data/sea_map.ts";
 import { PortRegion } from "../../model/flags.ts";
 import type { WorldModel } from "../../model/schema_views.ts";
 import { WorldConst } from "../../model/world_helpers.ts";
+import { buildDetailedCaravel3D, type CaravelRig } from "./caravel_3d.ts";
 
 export interface SeaDioramaNpc {
   id: number;
@@ -61,15 +62,7 @@ function buildToonRamp(): THREE.DataTexture {
   return tex;
 }
 
-// Fine sepia dip-pen edge lines + backface outline (exact MOONTOWN ink #463a30)
-function addDipPenLines(mesh: THREE.Mesh, color = 0x463a30, outlineScale = 1.04): void {
-  const outline = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }));
-  outline.scale.setScalar(outlineScale);
-  mesh.add(outline);
-  const edges = new THREE.EdgesGeometry(mesh.geometry, 28);
-  const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.68 }));
-  mesh.add(line);
-}
+// Ship builders moved to ./caravel_3d.ts for clean modularity.
 
 function loadTiledTexture(url: string, rx: number, ry: number): THREE.Texture {
   const tex = new THREE.TextureLoader().load(url);
@@ -149,139 +142,7 @@ function getPortLandmarkTex(id: number): THREE.Texture {
   return t;
 }
 
-interface ShipRig {
-  root: THREE.Group;
-  hull: THREE.Group;
-  pennant: THREE.Mesh;
-  lantern: THREE.PointLight | null;
-  wake: THREE.Mesh;
-  yaw: number;
-  bank: number;
-}
-
-function buildCaravel3D(isHero: boolean, isEnemy = false): ShipRig {
-  const a = getAssets();
-  const root = new THREE.Group();
-  const hull = new THREE.Group();
-  root.add(hull);
-
-  // Use real MOONTOWN faceted paper mosaic texture tinted in approved warm Morandi oak!
-  const hullMat = new THREE.MeshToonMaterial({
-    color: isHero ? 0xb59168 : isEnemy ? 0x8e6b5e : 0x99836a,
-    map: a.paperMosaic,
-    gradientMap: a.toonRamp,
-  });
-  const deckMat = new THREE.MeshToonMaterial({
-    color: isHero ? 0xd2b894 : 0xbca78a,
-    map: a.paperMosaic,
-    gradientMap: a.toonRamp,
-  });
-  const mastMat = new THREE.MeshToonMaterial({ color: 0x6e533b, gradientMap: a.toonRamp });
-
-  // Tapered hull body (bow points -Z)
-  const hullGeo = new THREE.BoxGeometry(0.96, 0.48, 2.15, 1, 1, 4);
-  const pos = hullGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
-    if (z < -0.75) pos.setX(i, x * 0.22);
-    else if (z < -0.25) pos.setX(i, x * 0.78);
-    if (z > 0.75 && y < 0) pos.setX(i, x * 0.74);
-    if (y < 0) pos.setX(i, pos.getX(i) * 0.62);
-  }
-  hullGeo.computeVertexNormals();
-  const hullMesh = new THREE.Mesh(hullGeo, hullMat);
-  hullMesh.position.y = 0.22;
-  hullMesh.castShadow = true; hullMesh.receiveShadow = true;
-  addDipPenLines(hullMesh, 0x463a30, 1.04);
-  hull.add(hullMesh);
-
-  // Raised quarterdeck
-  const poop = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.34, 0.7), deckMat);
-  poop.position.set(0, 0.56, 0.66);
-  poop.castShadow = true;
-  addDipPenLines(poop, 0x463a30, 1.04);
-  hull.add(poop);
-
-  // Bowsprit (-Z)
-  const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.048, 1.02, 6), mastMat);
-  bowsprit.rotation.x = Math.PI * 0.38;
-  bowsprit.position.set(0, 0.62, -1.3);
-  hull.add(bowsprit);
-
-  // 3 masts with MOONTOWN billowing cream linen sails
-  const masts: [number, number, number][] = [
-    [-0.6, 1.54, 0.6],
-    [0.04, 2.12, 0.92],
-    [0.66, 1.3, 0.5],
-  ];
-  for (let idx = 0; idx < masts.length; idx++) {
-    const [mz, mh, sw] = masts[idx];
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.046, mh, 6), mastMat);
-    mast.position.set(0, 0.38 + mh / 2, mz);
-    mast.castShadow = true;
-    hull.add(mast);
-
-    const sh = mh * 0.58;
-    const sGeo = new THREE.PlaneGeometry(sw, sh, 5, 5);
-    const sp = sGeo.attributes.position;
-    for (let i = 0; i < sp.count; i++) {
-      const sx = sp.getX(i) / (sw * 0.5);
-      const sy = sp.getY(i) / (sh * 0.5);
-      sp.setZ(i, -(1 - sx * sx * 0.4) * (1 - sy * sy * 0.65) * 0.25);
-    }
-    sGeo.computeVertexNormals();
-    const sTex = idx === 1 && isHero ? a.heroMainSail : isHero ? a.creamSail : a.npcSail;
-    const sail = new THREE.Mesh(
-      sGeo,
-      new THREE.MeshToonMaterial({ map: sTex, gradientMap: a.toonRamp, side: THREE.DoubleSide }),
-    );
-    sail.position.set(0, 0.52 + mh * 0.54, mz - 0.07);
-    sail.castShadow = true;
-    hull.add(sail);
-  }
-
-  // Terracotta pennant flag
-  const penGeo = new THREE.PlaneGeometry(0.58, 0.14, 3, 1);
-  penGeo.translate(0.29, 0, 0);
-  const pennant = new THREE.Mesh(
-    penGeo,
-    new THREE.MeshBasicMaterial({ color: isHero ? 0xa46a5a : isEnemy ? 0x7c443c : 0x607382, side: THREE.DoubleSide }),
-  );
-  pennant.position.set(0, 2.48, 0.04);
-  hull.add(pennant);
-
-  // Subtle warm stern lantern
-  const lanternGlow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: 0xf4c878 }));
-  lanternGlow.position.set(0, 0.8, 1.04);
-  hull.add(lanternGlow);
-  let lantern: THREE.PointLight | null = null;
-  if (isHero) {
-    lantern = new THREE.PointLight(0xffcb7a, 0.0, 10.0, 1.4);
-    lantern.position.set(0, 1.2, 1.15);
-    hull.add(lantern);
-  }
-
-  // Soft parchment V-shaped wake
-  const wakeGeo = new THREE.PlaneGeometry(1.5, 2.4);
-  wakeGeo.rotateX(-Math.PI / 2);
-  const wCanvas = document.createElement("canvas"); wCanvas.width = 64; wCanvas.height = 64;
-  const wctx = wCanvas.getContext("2d")!;
-  const grad = wctx.createLinearGradient(0, 0, 0, 64);
-  grad.addColorStop(0, "rgba(245,238,219,0.52)");
-  grad.addColorStop(1, "rgba(245,238,219,0.0)");
-  wctx.strokeStyle = grad; wctx.lineWidth = 4;
-  wctx.beginPath(); wctx.moveTo(32, 2); wctx.lineTo(5, 62); wctx.stroke();
-  wctx.beginPath(); wctx.moveTo(32, 2); wctx.lineTo(59, 62); wctx.stroke();
-  const wake = new THREE.Mesh(
-    wakeGeo,
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wCanvas), transparent: true, depthWrite: false, opacity: 0.78 }),
-  );
-  wake.position.set(0, 0.05, 1.95);
-  root.add(wake);
-
-  root.scale.setScalar(isHero ? 1.2 : 0.96);
-  return { root, hull, pennant, lantern, wake, yaw: 0, bank: 0 };
-}
+// Detailed ship rig builder lives in ./caravel_3d.ts.
 
 class SeaDioramaEngine {
   canvas: HTMLCanvasElement;
@@ -296,8 +157,8 @@ class SeaDioramaEngine {
   terrainGroup: THREE.Group;
   portsGroup: THREE.Group;
   npcsGroup: THREE.Group;
-  heroRig: ShipRig;
-  npcRigs = new Map<number, ShipRig>();
+  heroRig: CaravelRig;
+  npcRigs = new Map<number, CaravelRig>();
   lastPatchKey = "";
   lastAnchorX = 0;
   lastAnchorY = 0;
@@ -366,7 +227,7 @@ class SeaDioramaEngine {
     this.npcsGroup = new THREE.Group();
     this.scene.add(this.terrainGroup, this.portsGroup, this.npcsGroup);
 
-    this.heroRig = buildCaravel3D(true);
+    this.heroRig = buildDetailedCaravel3D(a, true);
     this.scene.add(this.heroRig.root);
 
     this.canvas.addEventListener("contextmenu", e => e.preventDefault());
@@ -566,7 +427,9 @@ class SeaDioramaEngine {
     this.heroRig.hull.rotation.x = Math.cos(t * 1.25) * 0.03;
     this.heroRig.hull.position.y = Math.sin(t * 1.4) * 0.05;
     this.heroRig.wake.visible = !frame.heroStopped;
-    this.heroRig.pennant.rotation.y = Math.sin(t * 5.5) * 0.22 + (frame.windDir * 0.18 - this.heroRig.yaw * 0.3);
+    for (let pi = 0; pi < this.heroRig.pennants.length; pi++) {
+      this.heroRig.pennants[pi].rotation.y = Math.sin(t * 5.2 + pi * 0.9) * 0.22 + (frame.windDir * 0.18 - this.heroRig.yaw * 0.3);
+    }
 
     // NPC ships (strictly skip land tiles!)
     const aliveIds = new Set<number>();
@@ -574,7 +437,7 @@ class SeaDioramaEngine {
       if (frame.isLand(Math.floor(nf.wx), Math.floor(nf.wy))) continue;
       aliveIds.add(nf.id);
       let rig = this.npcRigs.get(nf.id);
-      if (!rig) { rig = buildCaravel3D(false, nf.isEnemy); this.npcRigs.set(nf.id, rig); this.npcsGroup.add(rig.root); }
+      if (!rig) { rig = buildDetailedCaravel3D(a, false, nf.isEnemy); this.npcRigs.set(nf.id, rig); this.npcsGroup.add(rig.root); }
       const dx = wrapDelta(nf.wx - this.lastAnchorX, SEA_WORLD_W);
       const dz = nf.wy - this.lastAnchorY;
       rig.root.position.set(dx * TILE_SIZE, 0.04, dz * TILE_SIZE);
