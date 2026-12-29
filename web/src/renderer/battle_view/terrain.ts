@@ -177,8 +177,8 @@ export function drawTerrainAndHexGrid(
     ctx.restore();
   }
   ctx.save();
-  ctx.strokeStyle = mode === "night" ? "rgba(208,225,215,0.31)" : "rgba(252,245,212,0.38)";
-  ctx.lineWidth = Math.max(0.8, scale * 0.8);
+  ctx.strokeStyle = mode === "night" ? "rgba(208,225,215,0.12)" : "rgba(244,236,214,0.15)";
+  ctx.lineWidth = Math.max(0.6, scale * 0.55);
   for (let gy = minGy; gy <= maxGy; gy++) for (let gx = minGx; gx <= maxGx; gx++) {
     const [sx, sy] = hexCenter(gx, gy, ox, oy, vp, scale);
     traceHex(ctx, sx, sy, scale, 0.99); ctx.stroke();

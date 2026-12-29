@@ -81,9 +81,22 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       const sx = Math.round(nx * TILE) - camPxX;
       const sy = Math.round(ny * TILE) - camPxY;
       if (!onScreen(project(sx + TILE, sy + TILE * 2).x, project(sx + TILE, sy + TILE * 2).y, 128)) continue;
-      const anim = i >= 4 ? (portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1)) : (((n.x + n.y) & 1) === 0 ? 1 : 0);
-      const localIdx = i >= 4 ? (n.d + 12) * 2 + anim : ((i & 1) * 4 + n.d + 4) * 2 + anim;
-      const globalIdx = 48 + Math.max(0, Math.min(23, localIdx - 8));
+      let globalIdx: number;
+      if (i < 4) {
+        // 城镇行走 NPC（0/2=帽女 Row 6 -> atlas 21..22; 1/3=胡子水手 Row 7 -> atlas 23..24）：
+        // 统一使用新版 MOONTOWN v2 四帧四向图集（168..199），彻底告别旧版圆润高光图块！
+        const npcCharRow = 6 + (i & 1);
+        const npcMoving = nTw.elapsed < nTw.dur || Math.hypot(nx - n.x, ny - n.y) > 0.02;
+        const nProg = nTw.dur > 0 ? Math.min(1, Math.max(0, nTw.elapsed / nTw.dur)) : 0;
+        const nParity = ((n.x + n.y) & 1);
+        const nIsPassing = !npcMoving || nProg >= 0.60;
+        const nFrame = npcMoving ? (nIsPassing ? (nParity === 0 ? 1 : 3) : (nParity === 0 ? 0 : 2)) : 1;
+        globalIdx = 72 + npcCharRow * 16 + n.d * 4 + nFrame;
+      } else {
+        const anim = portScene._npcFrames?.[i - 4] ?? ((portScene.toggle ^ i) & 1);
+        const localIdx = (n.d + 12) * 2 + anim;
+        globalIdx = 48 + Math.max(0, Math.min(23, localIdx - 8));
+      }
       visibleSprites.push({ spriteIdx: globalIdx, ...upright(sx + TILE, sy + TILE * 2, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
     }
   } else {
@@ -91,6 +104,15 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
   }
 
   const hDir = portScene._lastDir ?? 2;
+  const heroMoving = heroTw.elapsed < heroTw.dur || Math.hypot(visHeroX - heroWX, visHeroY - heroWY) > 0.02;
+  const pState = portScene as any;
+  const tileKey = `${heroWX},${heroWY}`;
+  if (pState._heroLastTileKey !== tileKey) {
+    pState._heroLastTileKey = tileKey;
+    pState._heroStepCount = ((pState._heroStepCount ?? 0) + 1) | 0;
+  }
+  const stepProg = heroTw.dur > 0 ? Math.min(1, Math.max(0, heroTw.elapsed / heroTw.dur)) : 0;
+  const stepParity = (pState._heroStepCount ?? 0) & 1;
   const hPhase = portScene.phase ? 1 : 0;
   const isMirandaDisguised = isMirandaOttomanDisguised(portScene.m);
   const heroSpriteRow =
@@ -99,9 +121,30 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
       : isMirandaDisguised
         ? 6
         : portScene.m.globals.hero;
-  const heroSpriteIdx = heroSpriteRow * 8 + hDir * 2 + hPhase;
-  const hxPx = Math.round(visHeroX * TILE) - camPxX;
-  const hyPx = Math.round(visHeroY * TILE) - camPxY;
+  // 全 8 名主角/角色 4 帧完整步行周期（Row 9–24，globalIdx 72..199）：全 4 方向 W/A/S/D 全面启用！
+  // 严格贴地（heroBob = 0，彻底禁止垂直跳动），仅靠水平 60/40 步态节拍与轻快 1/3 ease-out 落脚表现节奏感。
+  let heroSpriteIdx: number;
+  let drawHeroX = visHeroX;
+  let drawHeroY = visHeroY;
+  if (heroSpriteRow >= 0 && heroSpriteRow <= 7) {
+    const dirBase = 72 + heroSpriteRow * 16 + hDir * 4;
+    const isPassing = !heroMoving || stepProg >= 0.60;
+    const frameOffset = heroMoving
+      ? (isPassing ? (stepParity === 0 ? 1 : 3) : (stepParity === 0 ? 0 : 2))
+      : 1;
+    heroSpriteIdx = dirBase + frameOffset;
+    if (heroMoving) {
+      // 保留线性基准位移的 2/3，仅叠加原 ease-out 前蹿增量的 1/3（轻盈不窜跳）
+      const easedPunch = 1 - Math.pow(1 - stepProg, 1.85);
+      const eased = stepProg + (easedPunch - stepProg) / 3;
+      drawHeroX = heroTw.fromX + (heroTw.toX - heroTw.fromX) * eased;
+      drawHeroY = heroTw.fromY + (heroTw.toY - heroTw.fromY) * eased;
+    }
+  } else {
+    heroSpriteIdx = heroSpriteRow * 8 + hDir * 2 + hPhase;
+  }
+  const hxPx = Math.round(drawHeroX * TILE) - camPxX;
+  const hyPx = Math.round(drawHeroY * TILE) - camPxY;
   if (!portScene._hideHeroSprite) {
     visibleSprites.push({ spriteIdx: heroSpriteIdx, ...upright(hxPx + TILE, hyPx + TILE * 2, TILE * 2, TILE * 2), w: TILE * 2, h: TILE * 2 });
   }
@@ -147,16 +190,20 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
         const bottom = project(bx + bw, by + bh);
         const isoW = right.x - left.x;
         const isoH = isoW * (bh / Math.max(1, bw));
-        const xPx = left.x;
-        const yPx = bottom.y - isoH - spriteYShift;
-        if (xPx + isoW < -128 || xPx > vw + 128 || bottom.y < -128 || yPx > vh + 128) continue;
-        visibleBuildings.push({ xPx, yPx, sortY: project(bx + bw * 0.5, by + bh * 0.5).y, w: isoW, h: isoH, isoX0: bx, isoY0: by, isoX1: bx + bw, isoY1: by + bh, uvRect: b.uvRect });
+        const w = isoW * 1.25;
+        const h = isoH * 1.25;
+        const xPx = left.x + (isoW - w) * 0.5;
+        const yPx = bottom.y - spriteYShift - h;
+        if (xPx + w < -128 || xPx > vw + 128 || yPx + h < -128 || yPx > vh + 128) continue;
+        visibleBuildings.push({ xPx, yPx, sortY: project(bx + bw * 0.5, by + bh * 0.5).y, w, h, isoX0: bx, isoY0: by, isoX1: bx + bw, isoY1: by + bh, uvRect: b.uvRect });
       } else {
         if (!onScreen(project(bx + bw * 0.5, by + bh).x, project(bx + bw * 0.5, by + bh).y, Math.max(128, bw, bh))) continue;
+        const w = bw * 1.25;
+        const h = bh * 1.25;
         visibleBuildings.push({
-          ...upright(bx + bw * 0.5, by + bh - spriteYShift, bw, bh),
-          w: bw,
-          h: bh,
+          ...upright(bx + bw * 0.5, by + bh - spriteYShift, w, h),
+          w,
+          h,
           uvRect: b.uvRect,
         });
       }
@@ -172,7 +219,7 @@ export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portS
     const spPadU = 0.5 / Math.max(1, scols * 128);
     const spPadV = 0.5 / Math.max(1, srows * 128);
     for (const sh of portLayout.ships) {
-      const sw = Math.round(sh.size * TILE);
+      const sw = Math.round(sh.size * TILE * 1.20);
       const shPx = sw;
       const bob = Math.sin(tNow * 0.0022 + sh.x * 0.7 + sh.y * 0.5) * 1.4;
       if (!onScreen(project(sh.x * TILE - camPxX, sh.y * TILE - camPxY).x, project(sh.x * TILE - camPxX, sh.y * TILE - camPxY).y, Math.max(128, sw))) continue;

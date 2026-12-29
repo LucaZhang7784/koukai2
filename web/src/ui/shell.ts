@@ -32,7 +32,7 @@ export class Shell {
   readonly runtime: GameRuntime;
   readonly saveModal: SaveModal;
   readonly overlay: HTMLElement;
-  private pauseBadge: HTMLElement;
+  private pauseBadge: HTMLButtonElement;
   private expeditionBtn: HTMLButtonElement | null = null;
   private titleBtn: HTMLButtonElement | null = null;
   private expeditionEnabled = false;
@@ -57,9 +57,17 @@ export class Shell {
       onToast: msg => this.showToast(msg),
     });
 
-    this.pauseBadge = document.createElement("div");
+    this.pauseBadge = document.createElement("button");
+    this.pauseBadge.type = "button";
     this.pauseBadge.className = "uw2-pause-badge";
-    this.pauseBadge.textContent = "已暂停";
+    this.pauseBadge.textContent = "已暂停 · 点击继续";
+    this.pauseBadge.title = "点击恢复运行 (Alt+P)";
+    this.pauseBadge.setAttribute("aria-label", "已暂停，点击恢复运行");
+    this.pauseBadge.addEventListener("click", e => {
+      e.stopPropagation();
+      this.runtime.togglePause();
+      (e.currentTarget as HTMLElement | null)?.blur?.();
+    });
     this.pauseBadge.style.display = "none";
     document.getElementById("uw2-stage")?.appendChild(this.pauseBadge);
 
@@ -233,6 +241,22 @@ export class Shell {
       const glyph = toggle.querySelector(".uw2-topbar-toggle-glyph");
       if (glyph) glyph.textContent = expanded ? "×" : "☰";
     });
+    // Hover-to-expand with 200ms leave grace period so moving from toggle to bar stays smooth.
+    let barHoverTimer = 0;
+    const setBarHover = (open: boolean) => {
+      window.clearTimeout(barHoverTimer);
+      if (open) {
+        document.documentElement.classList.add("uw2-topbar-hover");
+      } else {
+        barHoverTimer = window.setTimeout(() => {
+          document.documentElement.classList.remove("uw2-topbar-hover");
+        }, 200);
+      }
+    };
+    toggle.addEventListener("pointerenter", () => setBarHover(true));
+    toggle.addEventListener("pointerleave", () => setBarHover(false));
+    bar.addEventListener("pointerenter", () => setBarHover(true));
+    bar.addEventListener("pointerleave", () => setBarHover(false));
     (document.getElementById("uw2-stage") ?? document.body).appendChild(toggle);
 
     this.runtime.subscribe(s => {
