@@ -8,9 +8,11 @@ dist/
 www/
 release_exe/
 release_exe_legacy/
+release_moontown_v1/
 release_mac/
 release_linux/
 release_android/
+Screenshot/*.mp4
 android/.gradle/
 android/build/
 android/app/build/
