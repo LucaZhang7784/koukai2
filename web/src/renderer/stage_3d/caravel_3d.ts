@@ -225,24 +225,37 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
       .catch(err => console.warn("[caravel_3d] load failed:", err));
   };
 
-  loadGlbModel("/assets/art/3d/glb/ship_caravel_v2_final.glb", isHero ? 2.65 : 2.15, true)
+  loadGlbModel("/assets/art/3d/glb/ship_caravel_blender.glb", isHero ? 2.85 : 2.30, true)
     .then(glb => {
       if (!glb) { fallback(); return; }
-      // Align sculpted caravel bow toward -Z (matches dirToYaw)
+      // Align Blender caravel bow (+X) toward -Z (matches dirToYaw)
       glb.rotation.y = Math.PI / 2;
       glb.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
-          obj.material = new THREE.MeshStandardMaterial({
-            vertexColors: true,
-            color: isHero ? 0xb4afa7 : isEnemy ? 0xa59388 : 0xada79e,
-            roughness: 0.90,
-            metalness: 0.0,
-            flatShading: true,
-            envMapIntensity: 0.12,
-          });
-          // Crisp delicate warm-sepia pen crease lines eliminate any soft melted look!
-          const edges = new THREE.EdgesGeometry(obj.geometry, 38);
-          obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.30 })));
+          const srcMat = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as THREE.MeshStandardMaterial;
+          if (srcMat?.map) {
+            srcMat.map.colorSpace = THREE.SRGBColorSpace;
+            srcMat.map.anisotropy = 4;
+          }
+          // Match exact MOONTOWN dead-matte gouache gamma (NO shiny PBR / IBL white washout!)
+          const isSail = Boolean(srcMat?.name?.includes("Sail"));
+          const isGlow = Boolean(srcMat?.name?.includes("LanternGlow"));
+          if (!isGlow) {
+            const baseCol = srcMat?.color ? srcMat.color.clone() : new THREE.Color(0xffffff);
+            // Pull sRGB mid-tones slightly deeper/warmer like MOONTOWN illustrated wood & cream linen
+            baseCol.multiplyScalar(isSail ? 0.86 : 0.80);
+            obj.material = new THREE.MeshToonMaterial({
+              name: srcMat?.name || "",
+              color: baseCol,
+              map: srcMat?.map || null,
+              gradientMap: a.toonRamp,
+              side: isSail ? THREE.DoubleSide : THREE.FrontSide,
+            });
+          }
+          const edges = new THREE.EdgesGeometry(obj.geometry, 42);
+          if (edges.attributes.position && edges.attributes.position.count > 0 && edges.attributes.position.count < 800) {
+            obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.34 })));
+          }
         }
       });
       hull.add(glb);

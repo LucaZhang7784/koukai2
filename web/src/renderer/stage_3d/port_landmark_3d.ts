@@ -95,16 +95,10 @@ export function buildPortLandmark3D(
     side: THREE.DoubleSide,
   });
 
-  // For Lisbon (portId === 0): swap procedural keep with sculpted Hunyuan3D-2 Belém Tower .glb!
+  // For Lisbon (portId === 0): load crisp hard-surface Blender Belém Tower .glb with embedded 1024px textures!
   if (portId === 0) {
     const glbGroup = new THREE.Group();
-    glbGroup.position.set(0, -0.35, 0);
-    // Keep a deep limestone foundation skirt underneath so it never floats on coastal slopes
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 2.10, 1.48, 8), stoneMat);
-    skirt.position.set(0, -0.68, 0);
-    skirt.rotation.y = Math.PI / 8;
-    skirt.receiveShadow = true;
-    glbGroup.add(skirt);
+    glbGroup.position.set(0, -0.58, 0);
 
     const beaconMat = new THREE.MeshStandardMaterial({ color: 0xf7d882, emissive: 0xffb84c, emissiveIntensity: 0.25, roughness: 0.35 });
     const beaconLight = new THREE.PointLight(0xffcb7a, 0.0, 11.0, 1.4);
@@ -116,22 +110,31 @@ export function buildPortLandmark3D(
     pennant.visible = false;
     glbGroup.add(pennant);
 
-    loadGlbModel("/assets/art/3d/glb/port_000_belem_v2_final.glb", 4.15, true).then(glb => {
+    loadGlbModel("/assets/art/3d/glb/port_000_belem_blender.glb", 4.65, true).then(glb => {
       if (!glb) return;
-      glb.rotation.y = Math.PI * 0.15;
       glb.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
-          obj.material = new THREE.MeshStandardMaterial({
-            vertexColors: true,
-            color: 0xb4afa7,
-            roughness: 0.92,
-            metalness: 0.0,
-            flatShading: true,
-            envMapIntensity: 0.10,
+          const srcMat = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as THREE.MeshStandardMaterial;
+          if (srcMat?.map) {
+            srcMat.map.colorSpace = THREE.SRGBColorSpace;
+            srcMat.map.anisotropy = 4;
+          }
+          // Match exact MOONTOWN dead-matte gouache gamma & warm Morandi mid-tones (reference: bell tower screenshot!)
+          const baseCol = srcMat?.color ? srcMat.color.clone() : new THREE.Color(0xffffff);
+          const nm = srcMat?.name || "";
+          if (nm.includes("Terracotta")) baseCol.multiplyScalar(0.80);
+          else if (nm.includes("Limestone")) baseCol.multiplyScalar(0.76);
+          else baseCol.multiplyScalar(0.84);
+          obj.material = new THREE.MeshToonMaterial({
+            name: nm,
+            color: baseCol,
+            map: srcMat?.map || null,
+            gradientMap: toonRamp,
           });
-          // Crisp delicate warm-sepia pen crease lines give Belém Tower razor-sharp carved edges!
-          const edges = new THREE.EdgesGeometry(obj.geometry, 36);
-          obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.32 })));
+          const edges = new THREE.EdgesGeometry(obj.geometry, 40);
+          if (edges.attributes.position && edges.attributes.position.count > 0 && edges.attributes.position.count < 600) {
+            obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.34 })));
+          }
         }
       });
       glbGroup.add(glb);

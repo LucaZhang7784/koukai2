@@ -1,6 +1,5 @@
 // renderer/stage_3d/sea_diorama.ts — 航海 3D 微缩海图沙盘 (严格对齐 MOONTOWN 配色、贴图与钢笔排线)
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SEA_WORLD_W, SEA_WORLD_H } from "../../data/sea_map.ts";
 import { PortRegion } from "../../model/flags.ts";
 import type { WorldModel } from "../../model/schema_views.ts";
@@ -50,12 +49,12 @@ function dirToYaw(dir: number): number {
   return -(((dir % 8) + 8) % 8) * (Math.PI / 4);
 }
 
-// 3-step matte Morandi gouache toon ramp (luminous floor prevents murky grey shadows!)
+// 3-step matte Morandi gouache toon ramp (matches MOONTOWN warm sepia shadow contrast!)
 function buildToonRamp(): THREE.DataTexture {
   const data = new Uint8Array([
-    218, 218, 218, 255,
-    240, 240, 240, 255,
-    255, 255, 255, 255,
+    168, 162, 154, 255,
+    218, 214, 206, 255,
+    252, 248, 240, 255,
   ]);
   const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
   tex.minFilter = THREE.NearestFilter;
@@ -192,21 +191,16 @@ class SeaDioramaEngine {
     a.landMap.anisotropy = maxAniso;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x5d899d);
-    this.scene.fog = new THREE.FogExp2(0x5d899d, 0.0085);
-
-    // Soft PBR IBL environment so loaded .glb MeshStandardMaterial assets read rich & tactile
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    this.scene.background = new THREE.Color(0x6e93a6);
+    this.scene.fog = new THREE.FogExp2(0x6e93a6, 0.0085);
 
     this.camera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 240);
 
-    // Bright warm parchment skylight so shadows stay soft & sunlit (MOONTOWN red line!)
-    this.hemiLight = new THREE.HemisphereLight(0xfbf4e4, 0x8ea0ab, 1.05);
+    // Soft sunlit Morandi daylight without whitewash (remove RoomEnvironment IBL blowout!)
+    this.hemiLight = new THREE.HemisphereLight(0xf6eedf, 0x7e8a8d, 0.85);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4df, 0.92);
+    this.sunLight = new THREE.DirectionalLight(0xfff1d8, 0.78);
     this.sunLight.position.set(20, 26, 16);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
