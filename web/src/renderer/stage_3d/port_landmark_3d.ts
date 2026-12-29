@@ -95,14 +95,14 @@ export function buildPortLandmark3D(
     side: THREE.DoubleSide,
   });
 
-  // For Lisbon (portId === 0): load crisp hard-surface Blender Belém Tower .glb with embedded 1024px textures!
+  // For Lisbon (portId === 0): load the full storybook Lisbon Coastal Village diorama GLB!
   if (portId === 0) {
     const glbGroup = new THREE.Group();
-    glbGroup.position.set(0, -0.58, 0);
+    glbGroup.position.set(0, -0.52, 0);
 
     const beaconMat = new THREE.MeshStandardMaterial({ color: 0xf7d882, emissive: 0xffb84c, emissiveIntensity: 0.25, roughness: 0.35 });
-    const beaconLight = new THREE.PointLight(0xffcb7a, 0.0, 11.0, 1.4);
-    beaconLight.position.set(0, 2.2, 1.6);
+    const beaconLight = new THREE.PointLight(0xffcb7a, 0.0, 12.0, 1.4);
+    beaconLight.position.set(-1.2, 1.8, 1.6);
     glbGroup.add(beaconLight);
 
     const flagGeo = new THREE.PlaneGeometry(0.01, 0.01);
@@ -110,7 +110,7 @@ export function buildPortLandmark3D(
     pennant.visible = false;
     glbGroup.add(pennant);
 
-    loadGlbModel("/assets/art/3d/glb/port_000_belem_blender.glb", 4.65, true).then(glb => {
+    loadGlbModel("/assets/art/3d/glb/port_000_lisbon_village.glb", 7.8, true).then(glb => {
       if (!glb) return;
       glb.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
@@ -119,21 +119,22 @@ export function buildPortLandmark3D(
             srcMat.map.colorSpace = THREE.SRGBColorSpace;
             srcMat.map.anisotropy = 4;
           }
-          // Match exact MOONTOWN dead-matte gouache gamma & warm Morandi mid-tones (reference: bell tower screenshot!)
           const baseCol = srcMat?.color ? srcMat.color.clone() : new THREE.Color(0xffffff);
           const nm = srcMat?.name || "";
-          if (nm.includes("Terracotta")) baseCol.multiplyScalar(0.80);
-          else if (nm.includes("Limestone")) baseCol.multiplyScalar(0.76);
-          else baseCol.multiplyScalar(0.84);
+          // Soft sunlit MOONTOWN gouache mid-tones matching Behance screenshots!
+          if (nm.includes("Terracotta")) baseCol.multiplyScalar(0.92);
+          else if (nm.includes("Limestone") || nm.includes("Plaster")) baseCol.multiplyScalar(0.88);
+          else if (nm.includes("Cypress") || nm.includes("Bush")) baseCol.multiplyScalar(0.92);
+          else baseCol.multiplyScalar(0.90);
           obj.material = new THREE.MeshToonMaterial({
             name: nm,
             color: baseCol,
             map: srcMat?.map || null,
             gradientMap: toonRamp,
           });
-          const edges = new THREE.EdgesGeometry(obj.geometry, 40);
-          if (edges.attributes.position && edges.attributes.position.count > 0 && edges.attributes.position.count < 600) {
-            obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.34 })));
+          const edges = new THREE.EdgesGeometry(obj.geometry, 42);
+          if (edges.attributes.position && edges.attributes.position.count > 0 && edges.attributes.position.count < 360) {
+            obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.28 })));
           }
         }
       });

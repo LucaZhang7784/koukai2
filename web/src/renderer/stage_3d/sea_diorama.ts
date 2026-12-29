@@ -120,7 +120,7 @@ function getAssets(): SharedAssets {
   sharedAssets = {
     toonRamp: buildToonRamp(),
     seaMap: loadTiledTexture("/assets/art/3d/sea_3d_tex.png", 13, 13),
-    landMap: loadTiledTexture("/assets/art/3d/land_3d_tex.png", 4, 4),
+    landMap: loadTiledTexture("/assets/art/3d/mt_meadow_real.png", 6, 6),
     paperMosaic: loadTiledTexture("/assets/art/ui/mt_mosaic_light.png", 2, 2),
     heroMainSail: buildCrossSailTexture("#f2ead6", true),
     creamSail: buildCrossSailTexture("#ece3cc", false),
@@ -364,20 +364,19 @@ class SeaDioramaEngine {
   }
 
   applyAtmosphere(mode: SeaDioramaFrame["timeMode"]) {
-    // Daylight-washed MOONTOWN hues across ALL times — keep ocean luminous slate-cerulean, NEVER olive-grey!
-    let sky = 0x5d899d; let seaTint = 0x8cc2dc; let hemiSky = 0xfefaf0; let hemiGnd = 0x8daab8;
-    let sunCol = 0xfff8ea; let sunInt = 0.90; let sunPos: [number, number, number] = [20, 26, 16];
-    let fogDens = 0.0085; let lanternInt = 0.0;
+    // High-key powdery sunlit cream-cerulean sky & aerial-perspective fog matching MOONTOWN screenshots!
+    let sky = 0xb8cdd4; let seaTint = 0x9ec8da; let hemiSky = 0xfefaf0; let hemiGnd = 0x9eb2b4;
+    let sunCol = 0xfff6e4; let sunInt = 0.86; let sunPos: [number, number, number] = [20, 26, 16];
+    let fogDens = 0.011; let lanternInt = 0.0;
 
     if (mode === "dawn") {
-      sky = 0xb9b0a8; seaTint = 0x8ec0d6; hemiSky = 0xfff0e2; sunCol = 0xffe4cc; sunInt = 0.86; sunPos = [28, 16, 12]; fogDens = 0.010; lanternInt = 0.9;
+      sky = 0xd8c8be; seaTint = 0x9ec6d8; hemiSky = 0xfff2e4; sunCol = 0xffe4cc; sunInt = 0.84; sunPos = [28, 16, 12]; fogDens = 0.012; lanternInt = 0.9;
     } else if (mode === "dusk") {
-      sky = 0xa99690; seaTint = 0x80b2ca; hemiSky = 0xfde2cf; sunCol = 0xffcfa8; sunInt = 0.84; sunPos = [-28, 14, 12]; fogDens = 0.010; lanternInt = 1.4;
+      sky = 0xcbb5ac; seaTint = 0x90b9cc; hemiSky = 0xfde2cf; sunCol = 0xffcfa8; sunInt = 0.82; sunPos = [-28, 14, 12]; fogDens = 0.012; lanternInt = 1.4;
     } else if (mode === "night") {
-      // Soft dusty twilight slate-blue — readable like an illuminated night atlas, NEVER pitch black!
-      sky = 0x456078; seaTint = 0x729ab8; hemiSky = 0xa9bfd4; hemiGnd = 0x52687c; sunCol = 0xcadbee; sunInt = 0.58; sunPos = [-14, 24, -12]; fogDens = 0.011; lanternInt = 2.8;
+      sky = 0x4f6b82; seaTint = 0x7ba2be; hemiSky = 0xa9bfd4; hemiGnd = 0x52687c; sunCol = 0xcadbee; sunInt = 0.58; sunPos = [-14, 24, -12]; fogDens = 0.012; lanternInt = 2.8;
     } else if (mode === "storm" || mode === "overcast") {
-      sky = 0x6b8390; seaTint = 0x8ab0c4; hemiSky = 0xe4eaed; sunCol = 0xf0f4f6; sunInt = 0.68; fogDens = 0.014; lanternInt = 1.2;
+      sky = 0x8ea3ad; seaTint = 0x92b4c6; hemiSky = 0xe8edf0; sunCol = 0xf0f4f6; sunInt = 0.68; fogDens = 0.015; lanternInt = 1.2;
     }
     (this.scene.background as THREE.Color).setHex(sky);
     (this.scene.fog as THREE.FogExp2).color.setHex(sky);
@@ -507,8 +506,9 @@ class SeaDioramaEngine {
       const isCap = (id === 0 || id === 1 || id === 2 || id === 28 || id === 80);
       const rig = buildPortLandmark3D(id, a.toonRamp, seaAngle, isCap);
       // Set castle slightly inland from the water's edge so docked hero ship clears the quay cleanly!
-      const px = dx - ndx * 1.15;
-      const pz = dy - ndz * 1.15;
+      const inlandShift = id === 0 ? 2.45 : 1.15;
+      const px = dx - ndx * inlandShift;
+      const pz = dy - ndz * inlandShift;
       const py = this.heightSampler ? this.heightSampler(px, pz) : 0.45;
       rig.group.position.set(px * TILE_SIZE, Math.max(0.22, py * 0.88), pz * TILE_SIZE);
       this.portsGroup.add(rig.group);
