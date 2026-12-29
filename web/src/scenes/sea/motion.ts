@@ -92,9 +92,9 @@ export const motionMethods = {
     return this._seaInterp!;
   },
 
-  /** 海上单个逻辑步的基准时长（ms），倍速由 sys.timeScale 控制 */
+  /** 海上单个逻辑步的基准时长（ms），参考 1993 版节奏加入延时（约 166ms/步），倍速由 sys.timeScale 控制 */
   calcSeaStepMs(): number {
-    const DEFAULT_SEA_STEP_MS = TICK_MS * 3;
+    const DEFAULT_SEA_STEP_MS = TICK_MS * 10;
     return DEFAULT_SEA_STEP_MS;
   },
 
