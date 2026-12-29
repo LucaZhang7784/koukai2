@@ -431,14 +431,14 @@ def bake_export_2k_ink(all_objs, out_glb: Path, out_atlas: Path, preview_png: Pa
     ao_mix = ao_tint + (1.0 - ao_tint) * np.clip(ao ** 0.90, 0.0, 1.0)
     out_rgb = np.clip(diff * ao_mix, 0.0, 1.0)
 
-    # Fine MOONTOWN sepia-ink edge linework from baked AO + normal gradient!
+    # Fine MOONTOWN sepia-ink edge linework (crisp on architectural corners, soft & unified on roof tiles!)
     dx_ao = np.abs(np.diff(ao[:, :, 0], axis=1, append=ao[:, -1:, 0]))
     dy_ao = np.abs(np.diff(ao[:, :, 0], axis=0, append=ao[-1:, :, 0]))
     dx_n = np.linalg.norm(np.diff(nrm, axis=1, append=nrm[:, -1:, :]), axis=2)
     dy_n = np.linalg.norm(np.diff(nrm, axis=0, append=nrm[-1:, :, :]), axis=2)
-    edge = np.clip((dx_ao + dy_ao) * 4.5 + (dx_n + dy_n) * 0.85 - 0.30, 0.0, 1.0)
-    edge = (edge ** 1.6)[..., None] * 0.42
-    ink_col = np.array([0.16, 0.12, 0.10], dtype=np.float32).reshape((1, 1, 3))
+    edge = np.clip((dx_ao + dy_ao) * 4.0 + (dx_n + dy_n) * 0.44 - 0.38, 0.0, 1.0)
+    edge = (edge ** 1.7)[..., None] * 0.30
+    ink_col = np.array([0.20, 0.15, 0.12], dtype=np.float32).reshape((1, 1, 3))
     out_rgb = out_rgb * (1.0 - edge) + ink_col * edge
 
     # Crisp slight contrast stretch + gentle cotton-paper tooth

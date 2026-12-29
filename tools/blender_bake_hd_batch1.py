@@ -31,11 +31,19 @@ PREVIEW_DIR = Path(r"C:\Users\zhang.luca\.gemini\antigravity\brain\452fbfc0-68eb
 
 def _mats():
     m = s3.make_crisp_mats()
-    m["red_wood"] = lb.make_tex_mat("RedWood", "mt_limestone_real.png", tint=(0.76, 0.28, 0.22), roughness=1.0, nrm_str=0.0, sat=0.72, val=0.84)
-    m["yellow_wood"] = lb.make_tex_mat("YellowWood", "mt_limestone_real.png", tint=(0.94, 0.78, 0.42), roughness=1.0, nrm_str=0.0, sat=0.68, val=0.96)
+    # REAL wood-grain materials for carved timber & totem pole (ZERO stone brick lines!)
+    m["red_wood"] = lb.make_tex_mat("RedWood", "ship_oak.png", tint=(0.82, 0.30, 0.22), roughness=1.0, nrm_str=0.0, sat=0.78, val=0.88)
+    m["yellow_wood"] = lb.make_tex_mat("YellowWood", "ship_oak.png", tint=(0.98, 0.82, 0.44), roughness=1.0, nrm_str=0.0, sat=0.70, val=0.96)
+    m["totem_teal"] = lb.make_tex_mat("TotemTeal", "ship_oak.png", tint=(0.32, 0.62, 0.58), roughness=1.0, nrm_str=0.0, sat=0.58, val=0.82)
+    m["totem_wood"] = lb.make_tex_mat("TotemWood", "ship_oak.png", tint=(0.76, 0.56, 0.38), roughness=1.0, nrm_str=0.0, sat=0.78, val=0.88)
     m["brick_red"] = lb.make_tex_mat("BrickRed", "mt_limestone_real.png", tint=(0.82, 0.38, 0.28), roughness=1.0, nrm_str=0.0, sat=0.72, val=0.86)
-    m["totem_teal"] = lb.make_tex_mat("TotemTeal", "mt_limestone_real.png", tint=(0.32, 0.56, 0.54), roughness=1.0, nrm_str=0.0, sat=0.48, val=0.76)
-    m["flag_red"] = lb.make_solid_mat("FlagRed", (0.76, 0.22, 0.18), roughness=0.88)
+    m["flag_red"] = lb.make_tex_mat("FlagRed", "mt_limestone_real.png", tint=(0.74, 0.22, 0.18), roughness=1.0, nrm_str=0.0, sat=0.82, val=0.82)
+    # Textured antique bronze dome (ZERO flat solid-color gold plastic ball!)
+    m["dome_bronze"] = lb.make_tex_mat("DomeBronze", "mt_dome_real.png", tint=(1.04, 0.84, 0.46), roughness=0.78, nrm_str=0.0, sat=0.76, val=0.96)
+    # EXACT approved Lisbon golden Morandi terracotta roof trio!
+    m["lisbon_sienna"] = lb.make_tex_mat("RoofSienna", "mt_terracotta_real.png", tint=(0.98, 0.80, 0.68), roughness=1.0, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.08, sat=0.62, val=0.90)
+    m["lisbon_clay"] = lb.make_tex_mat("RoofClay", "mt_terracotta_real.png", tint=(0.90, 0.74, 0.62), roughness=1.0, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.08, sat=0.58, val=0.88)
+    m["lisbon_rose"] = lb.make_tex_mat("RoofRose", "mt_terracotta_real.png", tint=(0.96, 0.74, 0.68), roughness=1.0, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.08, sat=0.60, val=0.89)
     return m
 
 
@@ -73,7 +81,7 @@ def _setup_med_village(m_roofs=None):
     objs += lb.add_hillside_terrain(m["meadow"], m["cobble"])
     objs += lb.add_pier_and_quay(m["stone"], m["drystone"], m["wood"], m["trim"], m["lantern"])
     plasters = [m["cream_wall"], m["peach_wall"], m["white_wall"]]
-    roofs = m_roofs or [m["roof_red"], m["roof_clay"], m["roof_red"]]
+    roofs = m_roofs or [m["lisbon_sienna"], m["lisbon_clay"], m["lisbon_rose"]]
     house_specs = [
         ("h1", (1.22, -0.58), 0.16, 1.26, 0.96, 0.84, 0, 0),
         ("h2", (2.35, 0.08), -0.26, 1.12, 0.88, 0.78, 1, 1),
@@ -98,10 +106,17 @@ def _add_lh(objs, prefix, x, y, bz, r0, r1, h, mat_body, mat_trim, mat_dark, mat
     objs.append(lb.add_cyl(f"{prefix}_tw", r0, r1, h, 10, (x, y, bz + h * 0.5), mat_body))
     objs.append(lb.add_cyl(f"{prefix}_gl", r1 * 1.24, r1 * 1.24, 0.14, 14, (x, y, bz + h + 0.07), mat_trim))
     objs.append(lb.add_cyl(f"{prefix}_lr", r1 * 0.80, r1 * 0.80, 0.52, 14, (x, y, bz + h + 0.40), mat_dark))
-    objs.append(b3.add_round_dome(f"{prefix}_dm", r1 * 0.88, (x, y, bz + h + 0.66), mat_dome, stretch_z=0.72, segs=18))
+    dm_r = r1 * 0.88
+    dm_z = bz + h + 0.66
+    objs.append(b3.add_round_dome(f"{prefix}_dm", dm_r, (x, y, dm_z), mat_dome, stretch_z=0.72, segs=18))
     if mat_snow is not None:
-        objs.append(b3.add_round_dome(f"{prefix}_sn", r1 * 0.74, (x, y, bz + h + 0.80), mat_snow, stretch_z=0.58, segs=16))
-    objs.append(lb.add_cyl(f"{prefix}_fn", 0.035, 0.015, 0.36, 8, (x, y, bz + h + 1.40), mat_trim))
+        objs.append(b3.add_round_dome(f"{prefix}_sn", r1 * 0.74, (x, y, dm_z + 0.14), mat_snow, stretch_z=0.58, segs=16))
+        crown_z = dm_z + 0.14 + (r1 * 0.74 * 0.58)
+    else:
+        crown_z = dm_z + dm_r * 0.72
+    # Seat finial base firmly INTO the dome crown (ZERO floating gap!)
+    objs.append(lb.add_cyl(f"{prefix}_fb", 0.075, 0.055, 0.09, 10, (x, y, crown_z + 0.01), mat_trim))
+    objs.append(lb.add_cyl(f"{prefix}_fn", 0.036, 0.012, 0.34, 8, (x, y, crown_z + 0.18), mat_trim))
 
 
 def build_100():
@@ -188,10 +203,11 @@ def build_120():
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.25, 2.35, m["drystone_cool"], 1.65)
     tx, ty = ox - 1.28, oy - 0.42
     objs.append(lb.add_cyl("tt_b", 0.40, 0.34, 0.34, 12, (tx, ty, bz + 0.17), m["drystone_cool"]))
-    objs.append(lb.add_cyl("tt_s", 0.22, 0.19, 3.25, 14, (tx, ty, bz + 1.92), m["wood"]))
+    objs.append(lb.add_cyl("tt_s", 0.22, 0.19, 3.25, 14, (tx, ty, bz + 1.92), m["totem_wood"]))
     objs.append(lb.add_box("tt_1", (0.46, 0.42, 0.36), (tx, ty, bz + 1.28), m["totem_teal"], bevel_w=0.018))
     objs.append(lb.add_box("tt_2", (0.48, 0.44, 0.36), (tx, ty, bz + 2.25), m["red_wood"], bevel_w=0.018))
     objs.append(lb.add_box("tt_w", (1.28, 0.16, 0.46), (tx, ty - 0.04, bz + 2.98), m["red_wood"], bevel_w=0.018))
+    objs.append(lb.add_box("tt_bk", (0.14, 0.22, 0.16), (tx, ty - 0.24, bz + 3.04), m["yellow_wood"], bevel_w=0.014))
     s3.add_shingled_slate_house_hd(objs, "lh", (ox + 0.28, oy, bz), 2.15, 1.75, 1.18, m["wood"], m["slate_flat"], m["totem_teal"], m["dark"], rot_z=0.0, chimney=False, mat_snow=m["snow"])
     s3.bake_export_2k_ink(objs, OUT_DIR / "port_120.glb", TEX_DIR / "port_120_atlas.png", PREVIEW_DIR / "hd1_120.png")
 
@@ -209,7 +225,41 @@ def build_127():
         objs.append(lb.add_box(f"cr_{k}", (0.26, 0.18, 0.28), (cx, cy, bz + 2.76), m["stone_cool"], rot=(0, 0, ang), bevel_w=0.015))
         objs.append(lb.add_box(f"cs_{k}", (0.24, 0.16, 0.08), (cx, cy, bz + 2.93), m["snow"], rot=(0, 0, ang), bevel_w=0.02))
     objs.append(lb.add_cyl("fp", 0.04, 0.025, 1.85, 8, (ox, oy, bz + 3.55), m["trim"]))
-    objs.append(lb.add_box("fl", (0.76, 0.04, 0.42), (ox + 0.38, oy, bz + 4.22), m["flag_red"], bevel_w=0.006))
+    # Diagonal nautical guy-wire stays anchoring flagpole to parapet rim
+    for k in range(3):
+        ang = k * (2 * math.pi / 3) + 0.4
+        rx, ry = ox + math.cos(ang) * 0.42, oy + math.sin(ang) * 0.42
+        objs.append(lb.add_cyl(f"stay_{k}", 0.012, 0.012, 1.32, 6, (rx, ry, bz + 3.22), m["trim"], rot=(math.sin(ang) * -0.58, math.cos(ang) * 0.58, 0.0)))
+    # Natural rippling waving cloth flag mesh (NO stiff plastic plank!)
+    import bmesh
+    bm_f = bmesh.new()
+    nx, nz = 8, 4
+    fw, fh = 0.86, 0.46
+    grid_f = []
+    for j in range(nz + 1):
+        v = j / nz
+        row = []
+        for i in range(nx + 1):
+            u = i / nx
+            px = u * fw
+            py = math.sin(u * math.pi * 2.1 + 0.3) * (0.045 + 0.065 * u)
+            pz = (v - 0.5) * fh - (u ** 1.4) * 0.06 + math.cos(u * math.pi * 2.4) * 0.018
+            row.append(bm_f.verts.new((px, py, pz)))
+        grid_f.append(row)
+    for j in range(nz):
+        for i in range(nx):
+            f = bm_f.faces.new((grid_f[j][i], grid_f[j][i + 1], grid_f[j + 1][i + 1], grid_f[j + 1][i]))
+            f.smooth = True
+    bmesh.ops.solidify(bm_f, geom=list(bm_f.faces), thickness=0.018)
+    mf = bpy.data.meshes.new("flag_m")
+    bm_f.to_mesh(mf)
+    bm_f.free()
+    fo = bpy.data.objects.new("fl_cloth", mf)
+    fo.location = (ox + 0.02, oy, bz + 4.18)
+    bpy.context.collection.objects.link(fo)
+    fo.data.materials.append(m["flag_red"])
+    lb.box_uv(fo, 1.0)
+    objs.append(fo)
     s3.bake_export_2k_ink(objs, OUT_DIR / "port_127.glb", TEX_DIR / "port_127_atlas.png", PREVIEW_DIR / "hd1_127.png")
 
 
@@ -236,8 +286,8 @@ def build_001():
     for wx in (-0.34, 0.34):
         objs.append(lb.add_box(f"bw_{wx:.2f}", (0.28, 0.08, 0.56), (ox + wx, oy - 0.69, bz + 4.38), m["dark"], bevel_w=0.006))
     objs.append(lb.add_box("btop", (0.86, 0.86, 0.58), (ox, oy, bz + 5.12), m["peach_wall"], bevel_w=0.018))
-    objs.append(b3.add_round_dome("bdm", 0.38, (ox, oy, bz + 5.42), m["gold"], stretch_z=0.95, segs=18))
-    objs.append(lb.add_cyl("bfn", 0.035, 0.015, 0.62, 8, (ox, oy, bz + 5.98), m["gold"]))
+    objs.append(b3.add_round_dome("bdm", 0.40, (ox, oy, bz + 5.40), m["dome_bronze"], stretch_z=0.95, segs=24))
+    objs.append(lb.add_cyl("bfn", 0.032, 0.012, 0.56, 8, (ox, oy, bz + 5.96), m["dome_bronze"]))
     s3.bake_export_2k_ink(objs, OUT_DIR / "port_001_seville.glb", TEX_DIR / "port_001_seville_atlas.png", PREVIEW_DIR / "hd1_001.png")
 
 
