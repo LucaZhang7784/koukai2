@@ -457,21 +457,9 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
     box_uv(roof, 0.52)
     place(roof, 0, 0, h + 0.06)
 
-    # Individual rounded ridge-cap tiles running along the roof peak!
-    n_ridge = max(6, int((hw * 2.0) / 0.22))
-    r_step = (hw * 2.02) / n_ridge
-    for ri in range(n_ridge):
-        rx = -hw * 1.01 + (ri + 0.5) * r_step
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.068, depth=r_step * 1.08, location=(0, 0, 0), rotation=(0, math.pi * 0.5, 0))
-        rc = bpy.context.active_object
-        rc.name = f"{name}_rcap_{ri}"
-        rc.scale = (1.0, 1.0, 0.85)
-        bpy.ops.object.transform_apply(scale=True)
-        for p in rc.data.polygons:
-            p.use_smooth = True
-        rc.data.materials.append(mat_roof)
-        box_uv(rc, 0.85)
-        place(rc, rx, 0, h + 0.08 + rh + 0.015, (0, math.pi * 0.5, 0))
+    # Clean continuous terracotta ridge beam running smoothly along roof peak (ZERO crenellation/pegs!)
+    ridge = add_box(f"{name}_ridge", (hw * 2.04, 0.11, 0.095), (0, 0, 0), mat_roof, uv_scale=0.65, bevel_w=0.028)
+    place(ridge, 0, 0, h + 0.06 + rh + 0.015)
 
     # Warm gable bargeboards
     for sx in (-hw + 0.02, hw - 0.02):

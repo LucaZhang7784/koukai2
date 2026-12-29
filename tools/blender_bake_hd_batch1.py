@@ -37,7 +37,7 @@ def _mats():
     m["totem_teal"] = lb.make_tex_mat("TotemTeal", "ship_oak.png", tint=(0.32, 0.62, 0.58), roughness=1.0, nrm_str=0.0, sat=0.58, val=0.82)
     m["totem_wood"] = lb.make_tex_mat("TotemWood", "ship_oak.png", tint=(0.76, 0.56, 0.38), roughness=1.0, nrm_str=0.0, sat=0.78, val=0.88)
     m["brick_red"] = lb.make_tex_mat("BrickRed", "mt_limestone_real.png", tint=(0.82, 0.38, 0.28), roughness=1.0, nrm_str=0.0, sat=0.72, val=0.86)
-    m["flag_red"] = lb.make_tex_mat("FlagRed", "mt_limestone_real.png", tint=(0.74, 0.22, 0.18), roughness=1.0, nrm_str=0.0, sat=0.82, val=0.82)
+    m["flag_red"] = lb.make_solid_mat("FlagRed", (0.72, 0.22, 0.18), roughness=0.92)
     # Textured antique bronze dome (ZERO flat solid-color gold plastic ball!)
     m["dome_bronze"] = lb.make_tex_mat("DomeBronze", "mt_dome_real.png", tint=(1.04, 0.84, 0.46), roughness=0.78, nrm_str=0.0, sat=0.76, val=0.96)
     # EXACT approved Lisbon golden Morandi terracotta roof trio!
