@@ -271,12 +271,78 @@ def add_hipped_roof(name, w, d, h, loc, mat_roof, uv_scale=0.65):
 
 
 def add_stepped_gable_house(objs, name, loc, rot_z, w, d, h, mat_wall, mat_roof, mat_trim, mat_glass, mat_sill):
-    """Authentic Northern European narrow tall stepped-gable brick canal house."""
+    """bld_style_1 (Northern Europe / Baltic): deep red-brick narrow tall stepped-gable canal house w/ steep slate roof."""
     objs += rp.add_pitched_house(name, loc, rot_z, w, d, h, mat_wall, mat_roof, mat_trim, mat_glass, corrugated=True)
     ox, oy, oz = loc
     for si in range(3):
         objs.append(rp.add_box(f"{name}_gs{si}", (w * (0.90 - si * 0.28), 0.14, 0.22), (ox, oy - d * 0.50, oz + h + 0.16 + si * 0.18), mat_wall, rot=(0, 0, rot_z)))
     ip.add_windows_on_box(objs, f"{name}_nw", ox, oy, oz + 0.12, w, d, h - 0.15, 2, 2, mat_trim, mat_glass, mat_sill)
+
+
+def add_islamic_aux_house(objs, name, loc, rot_z, w, d, h, mat_wall, mat_dome, mat_trim, mat_glass, mat_sill):
+    """bld_style_2 (Islamic / Ottoman / Middle East): sand-limestone crenellated flat house w/ merlons, small textured roof dome & awning."""
+    objs += rp.add_flat_house(name, loc, rot_z, w, d, h, mat_wall, mat_trim, mat_glass, mat_sill)
+    ox, oy, oz = loc
+    from mathutils import Matrix
+    rm = Matrix.Rotation(rot_z, 4, "Z")
+    def place(o, lx, ly, lz):
+        o.location = Vector((ox, oy, oz)) + (rm @ Vector((lx, ly, lz)))
+        o.rotation_euler = (0, 0, rot_z)
+        objs.append(o)
+    # Crenellated battlements (merlons) around parapet!
+    for mi in range(4):
+        mx = -w * 0.36 + mi * (w * 0.24)
+        place(rp.add_box(f"{name}_mf{mi}", (0.14, 0.10, 0.18), (0, 0, 0), mat_wall), mx, -d * 0.48, h + 0.24)
+        place(rp.add_box(f"{name}_mb{mi}", (0.14, 0.10, 0.18), (0, 0, 0), mat_wall), mx, d * 0.48, h + 0.24)
+    # Small blue-patina ribbed dome sitting on flat roof
+    place(rp.add_dome(f"{name}_rd", 0.24, (0, 0, 0), mat_dome, stretch_z=0.92, segs=12), w * 0.16, 0.0, h + 0.18)
+    # Front wooden sun-awning overhang
+    place(rp.add_box(f"{name}_awn", (w * 0.88, 0.28, 0.05), (0, 0, 0), mat_trim, rot=(0.25, 0, 0)), 0, -d * 0.62, h * 0.56)
+
+
+def add_india_aux_house(objs, name, loc, rot_z, w, d, h, mat_wall, mat_dome, mat_trim, mat_glass, mat_sill):
+    """bld_style_6 (India / Spice Coast): red-brick flat-roofed house w/ carved parapet & open 4-pillar chhatri domed pavilion!"""
+    objs += rp.add_flat_house(name, loc, rot_z, w, d, h, mat_wall, mat_trim, mat_glass, mat_sill)
+    ox, oy, oz = loc
+    from mathutils import Matrix
+    rm = Matrix.Rotation(rot_z, 4, "Z")
+    def place(o, lx, ly, lz):
+        o.location = Vector((ox, oy, oz)) + (rm @ Vector((lx, ly, lz)))
+        o.rotation_euler = (0, 0, rot_z)
+        objs.append(o)
+    # Open 4-pillar chhatri kiosk on the rooftop!
+    cx, cy = w * 0.16, 0.0
+    cz = h + 0.18
+    for px in (-0.18, 0.18):
+        for py in (-0.18, 0.18):
+            place(rp.add_cyl(f"{name}_cp_{px:.1f}_{py:.1f}", 0.032, 0.030, 0.34, 6, (0, 0, 0), mat_sill), cx + px, cy + py, cz + 0.17)
+    place(rp.add_box(f"{name}_ce", (0.48, 0.48, 0.06), (0, 0, 0), mat_sill), cx, cy, cz + 0.36)
+    place(rp.add_dome(f"{name}_cd", 0.22, (0, 0, 0), mat_dome, stretch_z=0.95, segs=12), cx, cy, cz + 0.38)
+    # Shaded front porch veranda posts
+    for vx in (-w * 0.32, w * 0.32):
+        place(rp.add_cyl(f"{name}_vp_{vx:.1f}", 0.04, 0.038, h * 0.72, 6, (0, 0, 0), mat_trim), vx, -d * 0.58, h * 0.38)
+    place(rp.add_box(f"{name}_vr", (w * 0.84, 0.28, 0.06), (0, 0, 0), mat_sill), 0, -d * 0.58, h * 0.76)
+
+
+def add_chinese_aux_house(objs, name, loc, rot_z, w, d, h, mat_wall, mat_roof, mat_trim, mat_glass, mat_sill):
+    """bld_style_4 (China / East Asia): white-plaster/stone walls, dark-grey upturned flying-eave roof & stepped horse-head gables (马头墙)!"""
+    objs += rp.add_pitched_house(name, loc, rot_z, w, d, h, mat_wall, mat_roof, mat_trim, mat_glass, corrugated=True, upturned=True)
+    ox, oy, oz = loc
+    from mathutils import Matrix
+    rm = Matrix.Rotation(rot_z, 4, "Z")
+    def place(o, lx, ly, lz):
+        o.location = Vector((ox, oy, oz)) + (rm @ Vector((lx, ly, lz)))
+        o.rotation_euler = (0, 0, rot_z)
+        objs.append(o)
+    # Iconic stepped whitewashed horse-head gable walls (马头墙) flanking left & right ends!
+    for sx in (-w * 0.52, w * 0.52):
+        place(rp.add_box(f"{name}_mh1_{sx:.1f}", (0.10, d * 1.12, h + 0.52), (0, 0, 0), mat_wall), sx, 0.0, h * 0.5 + 0.22)
+        place(rp.add_box(f"{name}_mh2_{sx:.1f}", (0.10, d * 0.68, 0.36), (0, 0, 0), mat_wall), sx, 0.0, h + 0.58)
+        place(rp.add_box(f"{name}_mc1_{sx:.1f}", (0.15, d * 1.16, 0.06), (0, 0, 0), mat_roof), sx, 0.0, h + 0.52)
+        place(rp.add_box(f"{name}_mc2_{sx:.1f}", (0.15, d * 0.72, 0.06), (0, 0, 0), mat_roof), sx, 0.0, h + 0.78)
+    # Front timber colonnade posts under flying eave
+    for px in (-w * 0.36, 0.0, w * 0.36):
+        place(rp.add_cyl(f"{name}_tp_{px:.1f}", 0.04, 0.036, h * 0.92, 6, (0, 0, 0), mat_trim), px, -d * 0.58, h * 0.46)
 
 
 def build_001_seville():
@@ -312,9 +378,9 @@ def build_002_istanbul():
     rp.setup_cycles(sun_col=(1.0, 0.90, 0.72), sky_col=(0.62, 0.70, 0.80))
     m = mats()
     objs = rp.add_terrain_and_pier(m["sand"], m["cobble"], m["stone"], m["drystone"], m["wood"], m["trim"], m["lantern"])
-    # Ottoman flat-roofed stone courtyard houses
+    # bld_style_2: Ottoman crenellated flat-roofed courtyard houses w/ roof dome & awning
     for i, (hx, hy, rz) in enumerate([(1.95, -0.35, 0.12), (2.05, 1.25, -0.18)]):
-        objs += rp.add_flat_house(f"h{i}", (hx, hy, rp.hill_height(hx, hy) - 0.08), rz, 1.18, 0.92, 0.78, m["stone"], m["trim"], m["glass"], m["sill"])
+        add_islamic_aux_house(objs, f"h{i}", (hx, hy, rp.hill_height(hx, hy) - 0.08), rz, 1.18, 0.92, 0.78, m["stone"], m["dome_patina"], m["trim"], m["glass"], m["sill"])
     objs += rp.add_palm("p0", (3.1, 0.2, rp.hill_height(3.1, 0.2) - 0.05), 1.8, m["fol"], m["trim"])
     objs += rp.add_cypress("c0", (-3.1, -0.2, rp.hill_height(-3.1, -0.2) - 0.05), 2.3, m["fol"], m["trim"])
 
@@ -475,8 +541,9 @@ def build_018_alexandria():
     rp.setup_cycles(sun_col=(1.0, 0.90, 0.72), sky_col=(0.62, 0.70, 0.80))
     m = mats()
     objs = rp.add_terrain_and_pier(m["sand"], m["cobble"], m["stone"], m["drystone"], m["wood"], m["trim"], m["lantern"])
+    # bld_style_2: Mamluk crenellated flat-roofed courtyard houses w/ small dome & awning
     for i, (hx, hy, rz) in enumerate([(1.95, -0.35, 0.14), (1.85, 1.35, -0.18)]):
-        objs += rp.add_flat_house(f"h{i}", (hx, hy, rp.hill_height(hx, hy) - 0.08), rz, 1.18, 0.90, 0.80, m["stone"], m["trim"], m["glass"], m["sill"])
+        add_islamic_aux_house(objs, f"h{i}", (hx, hy, rp.hill_height(hx, hy) - 0.08), rz, 1.18, 0.90, 0.80, m["stone"], m["dome_patina"], m["trim"], m["glass"], m["sill"])
     objs += rp.add_palm("p0", (-3.1, -0.1, rp.hill_height(-3.1, -0.1) - 0.05), 1.85, m["fol"], m["trim"])
     objs += rp.add_palm("p1", (3.1, 0.2, rp.hill_height(3.1, 0.2) - 0.05), 1.95, m["fol"], m["trim"])
 
@@ -565,8 +632,9 @@ def build_085_goa():
     rp.setup_cycles()
     m = mats()
     objs = rp.add_terrain_and_pier(m["grass"], m["cobble"], m["stone"], m["drystone"], m["wood"], m["trim"], m["lantern"])
+    # bld_style_6 (India): red-brick flat-roofed houses w/ open 4-pillar chhatri domed rooftop pavilion!
     for i, (hx, hy, rz) in enumerate([(2.15, -0.45, -0.18), (1.95, 1.35, 0.12)]):
-        objs += rp.add_pitched_house(f"h{i}", (hx, hy, rp.hill_height(hx, hy) - 0.08), rz, 1.18, 0.90, 0.80, m["plaster"], m["roof_red"], m["red_brick"], m["glass"], corrugated=True)
+        add_india_aux_house(objs, f"h{i}", (hx, hy, rp.hill_height(hx, hy) - 0.08), rz, 1.18, 0.90, 0.80, m["red_brick"], m["roof_red"], m["trim"], m["glass"], m["sill"])
     objs += rp.add_palm("p0", (-3.1, -0.2, rp.hill_height(-3.1, -0.2) - 0.05), 1.95, m["fol"], m["trim"])
     objs += rp.add_palm("p1", (3.1, 0.1, rp.hill_height(3.1, 0.1) - 0.05), 1.85, m["fol"], m["trim"])
 
@@ -609,9 +677,9 @@ def build_097_changan():
     rp.setup_cycles()
     m = mats()
     objs = rp.add_terrain_and_pier(m["grass"], m["cobble"], m["stone"], m["drystone"], m["wood"], m["trim"], m["lantern"])
-    # Authentic Tang-dynasty dark-grey tiled courtyard side pavilions (NOT red European cottages!)
+    # bld_style_4 (China): white-plaster courtyard side pavilions w/ dark-grey upturned eaves & stepped horse-head gables (马头墙)!
     for i, (hx, hy, rz) in enumerate([(1.78, -0.45, 0.08), (2.25, 0.95, -0.14)]):
-        objs += rp.add_pitched_house(f"h{i}", (hx, hy, rp.hill_height(hx, hy) - 0.08), rz, 1.32, 0.92, 0.76, m["ochre_brick"], m["roof_dark"], m["trim"], m["glass"], corrugated=True, upturned=True)
+        add_chinese_aux_house(objs, f"h{i}", (hx, hy, rp.hill_height(hx, hy) - 0.08), rz, 1.32, 0.92, 0.76, m["plaster"], m["roof_dark"], m["trim"], m["glass"], m["sill"])
     objs += rp.add_cypress("c0", (-3.1, -0.2, rp.hill_height(-3.1, -0.2) - 0.05), 2.2, m["fol"], m["trim"])
     objs += rp.add_olive("o0", (3.1, 0.2, rp.hill_height(3.1, 0.2) - 0.05), 0.92, m["fol"], m["trim"])
 
@@ -645,9 +713,11 @@ def build_097_changan():
         objs.append(rp.add_box(f"dy_e{ti}", (w_t + 0.34, w_t + 0.34, 0.11), (ox, oy, y_cur + h_t + 0.04), m["stone"]))
         objs.append(rp.add_box(f"dy_e2{ti}", (w_t + 0.18, w_t + 0.18, 0.07), (ox, oy, y_cur + h_t - 0.03), m["ochre_brick"]))
         y_cur += h_t + 0.09
-    objs.append(rp.add_cyl("dy_cap", 0.96, 0.22, 0.52, 4, (ox, oy, y_cur + 0.26), m["stone"], rot=(0, 0, math.pi / 4)))
-    objs.append(rp.add_dome("dy_g1", 0.18, (ox, oy, y_cur + 0.52), m["gold"], stretch_z=1.1, segs=10))
-    objs.append(rp.add_dome("dy_g2", 0.11, (ox, oy, y_cur + 0.78), m["gold"], stretch_z=1.25, segs=10))
+    # Authentic low, flat-topped dark-grey Tang brick pagoda cap (攒尖顶砖刹 — NOT a tall European spire roof!)
+    objs.append(rp.add_cyl("dy_cap", 0.98, 0.44, 0.24, 4, (ox, oy, y_cur + 0.12), m["roof_dark"], rot=(0, 0, math.pi / 4)))
+    objs.append(rp.add_box("dy_crown", (0.58, 0.58, 0.08), (ox, oy, y_cur + 0.25), m["roof_dark"]))
+    objs.append(rp.add_cyl("dy_g0", 0.16, 0.14, 0.12, 10, (ox, oy, y_cur + 0.34), m["gold"]))
+    objs.append(rp.add_dome("dy_g1", 0.13, (ox, oy, y_cur + 0.40), m["gold"], stretch_z=1.1, segs=10))
     export_named(objs, "port_097.glb")
 
 
