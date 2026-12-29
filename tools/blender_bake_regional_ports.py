@@ -181,16 +181,72 @@ def add_cyl(name, r1, r2, h, segs, loc, mat, rot=(0, 0, 0), uv_scale=0.65):
 
 
 def add_dome(name, r, loc, mat, stretch_z=1.0, segs=16, rings=10):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=segs, ring_count=rings, radius=r, location=loc)
-    o = bpy.context.active_object
-    o.name = name
-    o.scale = (1.0, 1.0, stretch_z)
-    bpy.ops.object.transform_apply(scale=True)
-    for p in o.data.polygons:
-        p.use_smooth = True
+    """Authentic pointed ogee/Mughal-Ottoman dome profile (NEVER a plain smooth sphere!)."""
+    ox, oy, oz = loc
+    bm = bmesh.new()
+    # Lathe profile from base (t=0) up to pointed ogive apex (t=1)
+    profile = [
+        (0.00, 0.90),  # seated collar on drum
+        (0.18, 1.02),  # gentle Mughal bulge
+        (0.42, 0.98),
+        (0.64, 0.80),
+        (0.82, 0.50),
+        (0.94, 0.20),
+        (1.00, 0.00),  # crisp pointed apex
+    ]
+    rings_v = []
+    for t, rad in profile[:-1]:
+        ring = []
+        z = t * r * 1.28 * stretch_z
+        for i in range(segs):
+            ang = (i / segs) * math.pi * 2.0
+            # Subtle vertical architectural stone rib (gadrooning) every segment
+            rib = 1.0 + 0.045 * (1.0 if i % 2 == 0 else -0.6) * (1.0 - t * 0.65)
+            rr = r * rad * rib
+            ring.append(bm.verts.new((math.cos(ang) * rr, math.sin(ang) * rr, z)))
+        rings_v.append(ring)
+    apex = bm.verts.new((0.0, 0.0, r * 1.34 * stretch_z))
+    for k in range(len(rings_v) - 1):
+        for i in range(segs):
+            ni = (i + 1) % segs
+            f = bm.faces.new((rings_v[k][i], rings_v[k][ni], rings_v[k + 1][ni], rings_v[k + 1][i]))
+            f.smooth = False  # faceted ribbed gouache look matching port_002.png!
+    top_r = rings_v[-1]
+    for i in range(segs):
+        ni = (i + 1) % segs
+        f = bm.faces.new((top_r[i], top_r[ni], apex))
+        f.smooth = False
+    mesh = bpy.data.meshes.new(name + "_m")
+    bm.to_mesh(mesh)
+    bm.free()
+    o = bpy.data.objects.new(name, mesh)
+    o.location = (ox, oy, oz)
+    bpy.context.collection.objects.link(o)
     o.data.materials.append(mat)
     box_uv(o, 0.72)
     return o
+
+
+def add_islamic_dome_assembly(objs, name, r, loc, mat_dome, mat_stone, mat_glass, mat_gold):
+    """Complete authentic Islamic/Mughal dome assembly: windowed cylindrical drum + ribbed pointed dome + lotus finial."""
+    ox, oy, oz = loc
+    drum_h = r * 0.42
+    drum_r = r * 0.90
+    objs.append(add_cyl(f"{name}_drum", drum_r, drum_r, drum_h, 12, (ox, oy, oz + drum_h * 0.5), mat_stone))
+    objs.append(add_cyl(f"{name}_corn", drum_r * 1.07, drum_r * 1.07, 0.08, 12, (ox, oy, oz + drum_h + 0.02), mat_stone))
+    # Ring of recessed dark clerestory arched windows around the drum!
+    for i in range(8):
+        ang = i * (math.pi * 2.0 / 8.0)
+        wx = ox + math.cos(ang) * (drum_r + 0.01)
+        wy = oy + math.sin(ang) * (drum_r + 0.01)
+        objs.append(add_box(f"{name}_dw_{i}", (0.06, 0.14, drum_h * 0.56), (wx, wy, oz + drum_h * 0.46), mat_glass, rot=(0, 0, ang), bevel_w=0.004))
+    dome_z = oz + drum_h + 0.04
+    objs.append(add_dome(f"{name}_d", r, (ox, oy, dome_z), mat_dome, stretch_z=1.0, segs=16))
+    apex_z = dome_z + r * 1.32
+    # Stepped brass finial (alam)
+    objs.append(add_cyl(f"{name}_fb", 0.12, 0.06, 0.14, 8, (ox, oy, apex_z + 0.05), mat_gold))
+    objs.append(add_cyl(f"{name}_fs", 0.032, 0.012, 0.42, 8, (ox, oy, apex_z + 0.30), mat_gold))
+    return objs
 
 
 def add_terrain_and_pier(mat_meadow, mat_cobble, mat_stone, mat_drystone, mat_wood, mat_trim, mat_lantern):

@@ -224,9 +224,11 @@ def build_port(pid: int) -> None:
         fol = rp.make_tex_mat("Fol", "mt_olive_real.png", tint=jitter((0.74, 0.86, 0.58), 0.05), sat=0.72)
     elif biome == "india":
         ground = rp.make_tex_mat("Meadow", "mt_meadow_real.png", tint=jitter((0.48, 0.54, 0.34), 0.05), sat=0.74)
-        stone = rp.make_tex_mat("Stone", "mt_limestone_real.png", tint=jitter((1.00, 0.84, 0.68), 0.05), sat=0.68)
-        wall = rp.make_tex_mat("Wall", "mt_limestone_real.png", tint=jitter((0.98, 0.88, 0.76), 0.05), sat=0.58)
-        roof = rp.make_solid_mat("Roof", jitter((0.76, 0.48, 0.38), 0.06))
+        stone = rp.make_tex_mat("Stone", "mt_limestone_real.png", tint=jitter((0.98, 0.86, 0.70), 0.05), sat=0.64)
+        wall = rp.make_tex_mat("Wall", "mt_limestone_real.png", tint=jitter((0.96, 0.88, 0.76), 0.05), sat=0.56)
+        # Authentic muted sage-copper / aged ivory dome (NEVER pastel pink!)
+        dome_pal = (0.44, 0.58, 0.54) if pid % 2 == 1 else (0.82, 0.76, 0.66)
+        roof = rp.make_solid_mat("Roof", jitter(dome_pal, 0.04))
         fol = rp.make_tex_mat("Fol", "mt_olive_real.png", tint=jitter((0.64, 0.84, 0.52), 0.05), sat=0.78)
     elif biome == "east_asia":
         ground = rp.make_tex_mat("Meadow", "mt_meadow_real.png", tint=jitter((0.48, 0.52, 0.36), 0.04), sat=0.70)
@@ -279,11 +281,22 @@ def build_port(pid: int) -> None:
     elif biome in ("islamic", "india"):
         objs.append(rp.add_box("lm_hall", (2.25, 2.05, 2.15), (hx_l, hy_l, bz + 0.92), stone))
         ip.add_windows_on_box(objs, "lm_w", hx_l, hy_l, bz + 0.5, 2.25, 2.05, 1.35, 2, 2, trim, glass, sill)
-        objs.append(rp.add_dome("lm_dome", r.uniform(0.78, 1.05), (hx_l, hy_l, bz + 2.15), roof, stretch_z=r.uniform(0.85, 1.18)))
-        objs.append(rp.add_cyl("lm_fin", 0.035, 0.01, 0.60, 8, (hx_l, hy_l, bz + 3.25), gold))
+        # Crenellated roof parapet framing the dome base
+        objs.append(rp.add_box("lm_para", (2.34, 2.14, 0.14), (hx_l, hy_l, bz + 2.02), stone))
+        for ci in range(4):
+            cx = hx_l - 0.88 + ci * 0.58
+            objs.append(rp.add_box(f"lm_mf_{ci}", (0.20, 0.14, 0.22), (cx, hy_l - 0.98, bz + 2.18), stone))
+            objs.append(rp.add_box(f"lm_mb_{ci}", (0.20, 0.14, 0.22), (cx, hy_l + 0.98, bz + 2.18), stone))
+        # Authentic ribbed pointed Islamic/Mughal dome on windowed cylindrical drum!
+        rp.add_islamic_dome_assembly(objs, "lm_dome", r.uniform(0.76, 0.92), (hx_l, hy_l, bz + 2.08), roof, stone, glass, gold)
         if biome == "islamic" or arch == 0:
             objs.append(rp.add_cyl("lm_min", 0.24, 0.18, h_tower + 1.1, 10, (hx_l - 1.15, hy_l - 0.55, bz + (h_tower + 1.1) * 0.48), stone))
             objs.append(rp.add_cyl("lm_mc", 0.26, 0.02, 0.85, 10, (hx_l - 1.15, hy_l - 0.55, bz + h_tower + 1.35), roof))
+        else:
+            # Corner chhatri pavilions for Mughal/Indian balance
+            for qx, qy in [(-0.88, -0.78), (0.88, -0.78), (-0.88, 0.78), (0.88, 0.78)]:
+                objs.append(rp.add_cyl(f"ch_{qx:.1f}_{qy:.1f}", 0.20, 0.20, 0.48, 8, (hx_l + qx, hy_l + qy, bz + 2.32), stone))
+                objs.append(rp.add_dome(f"chd_{qx:.1f}_{qy:.1f}", 0.24, (hx_l + qx, hy_l + qy, bz + 2.56), roof, stretch_z=0.95, segs=12))
     elif arch == 0:  # Fortified square keep / clock tower
         w_k = r.uniform(1.32, 1.72)
         objs.append(rp.add_box("lm_base", (w_k + 0.42, w_k + 0.36, 1.18), (hx_l, hy_l, bz + 0.40), stone))
