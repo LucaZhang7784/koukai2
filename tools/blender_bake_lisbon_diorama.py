@@ -395,11 +395,11 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
     bm.faces.new((v1, v2, v5))
     bm.faces.new((v3, v2, v1, v0))
 
-    # Build true 3D curved barrel-tile ridges running down BOTH slopes (2 stepped overlapping courses!)
+    # Build true 3D curved barrel-tile ridges running down BOTH slopes (5 stepped overlapping courses — >=45k Lisbon gold!)
     slope_len = math.hypot(hd, rh)
     slope_ang = math.atan2(rh, hd)
-    n_cols = max(8, int((hw * 2.0) / 0.16))
-    n_courses = 4
+    n_cols = max(11, int((hw * 2.0) / 0.12))
+    n_courses = 6
     rib_w = (hw * 2.0) / n_cols
     rib_r = rib_w * 0.34
     for side in (-1.0, 1.0):

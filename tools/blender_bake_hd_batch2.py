@@ -90,7 +90,7 @@ def _add_village(region: str):
         elif region == "india":
             objs += lb.add_house(name, (hx, hy, hz), rz, w, d, h, m["brick_red"] if i % 2 == 0 else m["cream_wall"], med_roofs[i % 3], m["trim"], m["dark"])
         elif region == "islamic":
-            s3.add_ottoman_house_hd(objs, name, (hx, hy, hz), w, d, h, plasters[i % 3], m["trim"], m["dome_patina"], m["dark"], rot_z=rz, with_dome=(i % 2 == 0))
+            s3.add_ottoman_house_hd(objs, name, (hx, hy, hz), w, d, h, plasters[i % 3], m["trim"], m["dome_patina"], m["dark"], rot_z=rz, with_dome=True)
         elif region == "north":
             s3.add_shingled_slate_house_hd(objs, name, (hx, hy, hz), w, d, h, m["brick_red"] if i % 2 == 0 else m["cream_wall"], m["slate_flat"], m["trim"], m["dark"], rot_z=rz, chimney=True, mat_snow=None)
         elif region == "china":

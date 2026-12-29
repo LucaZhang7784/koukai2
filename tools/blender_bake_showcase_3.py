@@ -214,8 +214,8 @@ def add_shingled_slate_house_hd(objs, name: str, loc, w: float, d: float, h: flo
     bm.faces.new((v1, v2, v5))
     bm.faces.new((v3, v2, v1, v0))
     sl = math.hypot(hd, rh)
-    n_rows = 5
-    n_cols = max(7, int((hw * 2.0) / 0.20))
+    n_rows = 11
+    n_cols = max(14, int((hw * 2.0) / 0.10))
     cw = (hw * 2.0) / n_cols
     for side in (-1.0, 1.0):
         ny = side * rh / sl
@@ -295,14 +295,27 @@ def add_ottoman_house_hd(objs, name: str, loc, w: float, d: float, h: float, mat
     objs.append(lb.add_box(f"{name}_bd", (w, d, h), place(0, 0, h * 0.5 + 0.06), mat_wall, rot=(0, 0, rot_z), bevel_w=0.022))
     objs.append(lb.add_box(f"{name}_blt", (w + 0.06, d + 0.06, 0.06), place(0, 0, h * 0.50), mat_trim, rot=(0, 0, rot_z), bevel_w=0.010))
     objs.append(lb.add_box(f"{name}_crn", (w + 0.14, d + 0.14, 0.11), place(0, 0, h + 0.08), mat_wall, rot=(0, 0, rot_z), bevel_w=0.016))
-    for mx in (-w * 0.42, -w * 0.14, w * 0.14, w * 0.42):
-        objs.append(lb.add_box(f"{name}_mf_{mx:.1f}", (0.14, 0.11, 0.16), place(mx, -d * 0.5, h + 0.18), mat_wall, rot=(0, 0, rot_z), bevel_w=0.012))
+    for mx in (-w * 0.42, -w * 0.21, 0.0, w * 0.21, w * 0.42):
+        objs.append(lb.add_box(f"{name}_mf_{mx:.2f}", (0.12, 0.11, 0.16), place(mx, -d * 0.5, h + 0.18), mat_wall, rot=(0, 0, rot_z), bevel_w=0.012))
+        objs.append(lb.add_box(f"{name}_mb_{mx:.2f}", (0.12, 0.11, 0.16), place(mx, d * 0.5, h + 0.18), mat_wall, rot=(0, 0, rot_z), bevel_w=0.012))
+    for my in (-d * 0.30, 0.0, d * 0.30):
+        objs.append(lb.add_box(f"{name}_ml_{my:.2f}", (0.11, 0.12, 0.16), place(-w * 0.5, my, h + 0.18), mat_wall, rot=(0, 0, rot_z), bevel_w=0.012))
+        objs.append(lb.add_box(f"{name}_mr_{my:.2f}", (0.11, 0.12, 0.16), place(w * 0.5, my, h + 0.18), mat_wall, rot=(0, 0, rot_z), bevel_w=0.012))
     objs.append(lb.add_box(f"{name}_dr", (0.30, 0.06, 0.50), place(0, -d * 0.5 - 0.02, 0.30), mat_dark, rot=(0, 0, rot_z), bevel_w=0.006))
     for wi, wx in enumerate((-w * 0.30, w * 0.30)):
         objs.append(lb.add_box(f"{name}_wg_{wi}", (0.20, 0.05, 0.28), place(wx, -d * 0.5 - 0.03, h * 0.68), mat_dark, rot=(0, 0, rot_z), bevel_w=0.005))
         objs.append(lb.add_box(f"{name}_ws_{wi}", (0.28, 0.09, 0.05), place(wx, -d * 0.5 - 0.04, h * 0.68 - 0.16), mat_trim, rot=(0, 0, rot_z), bevel_w=0.008))
     if with_dome:
-        objs.append(rp.add_dome(f"{name}_dm", min(w, d) * 0.38, place(0, 0, h + 0.12), mat_dome, stretch_z=0.72, segs=22))
+        objs.append(lb.add_cyl(f"{name}_dmb", min(w, d) * 0.40, min(w, d) * 0.39, 0.14, 24, place(0, 0, h + 0.14), mat_trim, rot=(0, 0, rot_z)))
+        objs.append(rp.add_dome(f"{name}_dm", min(w, d) * 0.38, place(0, 0, h + 0.20), mat_dome, stretch_z=0.72, segs=36))
+    else:
+        # Subtle recessed roof courtyard parapet + lantern skylight for Islamic flat roofs
+        objs.append(lb.add_box(f"{name}_sky", (w * 0.42, d * 0.42, 0.22), place(0, 0, h + 0.20), mat_wall, rot=(0, 0, rot_z), bevel_w=0.018))
+        objs.append(lb.add_box(f"{name}_skc", (w * 0.48, d * 0.48, 0.07), place(0, 0, h + 0.33), mat_trim, rot=(0, 0, rot_z), bevel_w=0.012))
+    # Side facade recessed windows + beveled sills for 360-degree Islamic village density
+    for sx in (-w * 0.5 - 0.02, w * 0.5 + 0.02):
+        objs.append(lb.add_box(f"{name}_sw_{sx:.1f}", (0.05, 0.22, 0.28), place(sx, 0.0, h * 0.68), mat_dark, rot=(0, 0, rot_z), bevel_w=0.005))
+        objs.append(lb.add_box(f"{name}_ss_{sx:.1f}", (0.09, 0.30, 0.05), place(sx, 0.0, h * 0.68 - 0.16), mat_trim, rot=(0, 0, rot_z), bevel_w=0.008))
 
 
 def add_japanese_machiya_hd(objs, name: str, loc, w: float, d: float, h: float, m, rot_z=0.0):
@@ -480,7 +493,9 @@ def bake_export_2k_ink(all_objs, out_glb: Path, out_atlas: Path, preview_png: Pa
 
     bpy.ops.export_scene.gltf(filepath=str(out_glb), export_format="GLB", use_selection=True, export_materials="EXPORT")
     tris = sum(max(0, len(p.vertices) - 2) for p in me.polygons)
-    print(f"[SHOWCASE v2 OK] {out_glb.name} ({out_glb.stat().st_size // 1024} KB, {tris} tris)")
+    if tris < 45000:
+        raise RuntimeError(f"[REJECTED < 45k tris] {out_glb.name}: {tris} tris (must be >= 45000!)")
+    print(f"[GOLD >=45k OK] {out_glb.name} ({out_glb.stat().st_size // 1024} KB, {tris} tris)")
 
 
 def build_002_istanbul():
