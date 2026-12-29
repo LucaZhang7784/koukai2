@@ -112,6 +112,9 @@ export function buildPortLandmark3D(
 
     loadGlbModel("/assets/art/3d/glb/port_000_lisbon_baked.glb", 8.8, true).then(glb => {
       if (!glb) return;
+      glb.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(glb);
+
       glb.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
           const srcMat = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as THREE.MeshStandardMaterial;
@@ -119,27 +122,108 @@ export function buildPortLandmark3D(
             srcMat.map.colorSpace = THREE.SRGBColorSpace;
             srcMat.map.anisotropy = 8;
           }
-          // Preserve exact Blender Cycles GI + sky bounce + AO lighting untouched!
-          obj.material = new THREE.MeshBasicMaterial({
-            name: "LisbonBakedUnlit",
-            map: srcMat?.map || null,
-            toneMapped: false,
-          });
+          // Compute bounding box strictly in mesh-local space so feathering is invariant to port world position/rotation!
+          obj.geometry.computeBoundingBox();
+          const lbox = obj.geometry.boundingBox ?? box;
+          const lCenter = new THREE.Vector3();
+          const lSize = new THREE.Vector3();
+          lbox.getCenter(lCenter);
+          lbox.getSize(lSize);
+          const lHalfX = Math.max(0.5, lSize.x * 0.5);
+          const lHalfZ = Math.max(0.5, lSize.z * 0.5);
+
+          // Preserve exact Blender Cycles GI + AO lighting AND radially feather ONLY the low outer grass apron
+          // so the rectangular terrain skirt dissolves seamlessly into the coastline with ZERO visible seam!
+          if (srcMat?.map) {
+            obj.material = new THREE.ShaderMaterial({
+              name: "LisbonBakedFeathered",
+              uniforms: {
+                uMap: { value: srcMat.map },
+                uCenter: { value: lCenter },
+                uHalfSize: { value: new THREE.Vector2(lHalfX, lHalfZ) },
+                uBaseY: { value: lbox.min.y },
+                uHeight: { value: Math.max(1.0, lSize.y) },
+              },
+              vertexShader: /* glsl */ `
+                varying vec2 vUv;
+                varying vec3 vObjPos;
+                void main() {
+                  vUv = uv;
+                  vObjPos = position;
+                  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+              `,
+              fragmentShader: /* glsl */ `
+                uniform sampler2D uMap;
+                uniform vec3 uCenter;
+                uniform vec2 uHalfSize;
+                uniform float uBaseY;
+                uniform float uHeight;
+                varying vec2 vUv;
+                varying vec3 vObjPos;
+                void main() {
+                  vec4 tex = texture2D(uMap, vUv);
+                  vec2 rel = (vObjPos.xz - uCenter.xz) / uHalfSize;
+                  float ang = atan(rel.y, rel.x);
+                  float wobble = 0.06 * sin(ang * 5.0 + 0.4) + 0.04 * cos(ang * 3.0 - 0.5);
+                  // Soft elliptical + organic edge distance in [-1, 1] normalized patch space
+                  float rectDist = max(abs(rel.x), abs(rel.y));
+                  float radDist = length(rel);
+                  float edgeDist = mix(radDist, rectDist, 0.35) + wobble;
+                  float radialAlpha = 1.0 - smoothstep(0.60, 0.90, edgeDist);
+                  // Only fade the low ground skirt so Belém Tower, houses, pier & trees stay 100% solid!
+                  float ny = (vObjPos.y - uBaseY) / uHeight;
+                  float lowMask = 1.0 - smoothstep(0.16, 0.32, ny);
+                  float alpha = mix(1.0, radialAlpha, lowMask);
+                  if (alpha < 0.02) discard;
+                  gl_FragColor = vec4(tex.rgb, alpha);
+                  #include <colorspace_fragment>
+                }
+              `,
+              transparent: true,
+              depthWrite: true,
+              toneMapped: false,
+            });
+          } else {
+            obj.material = new THREE.MeshBasicMaterial({ name: "LisbonBakedUnlit", color: 0xffffff, toneMapped: false });
+          }
           obj.castShadow = false;
           obj.receiveShadow = false;
           // Crisp, unmistakable MOONTOWN warm-sepia pen-and-ink linework!
-          // 34deg draws architectural creases, eaves & tile-course lips cleanly while keeping smooth trees/hills spotless.
-          const edges = new THREE.EdgesGeometry(obj.geometry, 34);
-          if (edges.attributes.position && edges.attributes.position.count > 0) {
-            obj.add(new THREE.LineSegments(
-              edges,
-              new THREE.LineBasicMaterial({
-                color: 0x3a2a20,
-                transparent: true,
-                opacity: 0.56,
-                depthWrite: false,
-              }),
-            ));
+          // 34deg draws architectural creases, eaves & tile-course lips cleanly, and filters out the feathered skirt edge!
+          const rawEdges = new THREE.EdgesGeometry(obj.geometry, 34);
+          const posAttr = rawEdges.attributes.position;
+          if (posAttr && posAttr.count > 0) {
+            const kept: number[] = [];
+            const lh = Math.max(1.0, lSize.y);
+            for (let i = 0; i < posAttr.count; i += 2) {
+              const mx = (posAttr.getX(i) + posAttr.getX(i + 1)) * 0.5;
+              const my = (posAttr.getY(i) + posAttr.getY(i + 1)) * 0.5;
+              const mz = (posAttr.getZ(i) + posAttr.getZ(i + 1)) * 0.5;
+              const rx = (mx - lCenter.x) / lHalfX;
+              const rz = (mz - lCenter.z) / lHalfZ;
+              const ny = (my - lbox.min.y) / lh;
+              // Skip open outer terrain skirt edges that were alpha-feathered away
+              if (ny < 0.30 && Math.max(Math.abs(rx), Math.abs(rz)) > 0.66) continue;
+              kept.push(
+                posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i),
+                posAttr.getX(i + 1), posAttr.getY(i + 1), posAttr.getZ(i + 1),
+              );
+            }
+            if (kept.length > 0) {
+              const filteredGeo = new THREE.BufferGeometry();
+              filteredGeo.setAttribute("position", new THREE.Float32BufferAttribute(kept, 3));
+              obj.add(new THREE.LineSegments(
+                filteredGeo,
+                new THREE.LineBasicMaterial({
+                  color: 0x3a2a20,
+                  transparent: true,
+                  opacity: 0.56,
+                  depthWrite: false,
+                }),
+              ));
+            }
+            rawEdges.dispose();
           }
         }
       });
