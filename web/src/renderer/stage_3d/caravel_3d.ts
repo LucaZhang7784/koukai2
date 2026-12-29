@@ -237,26 +237,34 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
             srcMat.map.colorSpace = THREE.SRGBColorSpace;
             srcMat.map.anisotropy = 4;
           }
-          // Match exact MOONTOWN dead-matte gouache gamma (NO shiny PBR / IBL white washout!)
+          // Match exact MOONTOWN matte Morandi gouache + warm sepia pen-and-ink style (same hand as Lisbon village!)
           const isSail = Boolean(srcMat?.name?.includes("Sail"));
           const isGlow = Boolean(srcMat?.name?.includes("LanternGlow"));
-          if (!isGlow) {
+          if (isGlow) {
+            obj.material = new THREE.MeshBasicMaterial({
+              name: "LanternGlowMatte",
+              color: 0xe6cfa0,
+            });
+          } else {
             const baseCol = srcMat?.color ? srcMat.color.clone() : new THREE.Color(0xffffff);
-            // Bright airy sunlit oak & crisp ivory linen sails matching MOONTOWN daylight
-            baseCol.multiplyScalar(isSail ? 1.02 : 0.98);
+            // Soft dusty Morandi parchment-ivory sails & warm matte weathered oak (no glossy yellow blowout!)
+            baseCol.multiplyScalar(isSail ? 0.90 : 0.86);
+            if (!isSail) baseCol.lerp(new THREE.Color(0x9b8064), 0.14);
+            else baseCol.lerp(new THREE.Color(0xe6dcc8), 0.12);
             obj.material = new THREE.MeshToonMaterial({
               name: srcMat?.name || "",
               color: baseCol,
               map: srcMat?.map || null,
               normalMap: srcMat?.normalMap || null,
-              normalScale: new THREE.Vector2(1.15, 1.15),
+              normalScale: new THREE.Vector2(0.18, 0.18),
               gradientMap: a.toonRamp,
               side: isSail ? THREE.DoubleSide : THREE.FrontSide,
             });
           }
-          const edges = new THREE.EdgesGeometry(obj.geometry, 42);
-          if (edges.attributes.position && edges.attributes.position.count > 0 && edges.attributes.position.count < 800) {
-            obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.34 })));
+          // Crisp warm-sepia fountain-pen ink linework matching Belém Tower & village!
+          const edges = new THREE.EdgesGeometry(obj.geometry, 34);
+          if (edges.attributes.position && edges.attributes.position.count > 0 && edges.attributes.position.count < 4000) {
+            obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x3a2a20, transparent: true, opacity: 0.50, depthWrite: false })));
           }
         }
       });

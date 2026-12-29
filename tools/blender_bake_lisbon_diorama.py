@@ -152,19 +152,21 @@ def hill_height(x: float, y: float) -> float:
     h = base_h * (1.0 - terrace_w * 0.78) + 0.36 * (terrace_w * 0.78)
     # Organic ripples
     h += 0.08 * math.sin(x * 0.9 + 0.4) * math.cos(y * 0.8 - 0.3)
-    # Match Three.js surrounding shore mid-tone & drop outer apron earlier so ZERO square seam!
-    rx = x / 4.2
-    ry = (y - 0.65) / 3.6
+    # Organic rounded apron drop-off (NO square green sticker edge!)
+    ang = math.atan2(y - 0.65, x)
+    wobble = 1.0 + 0.08 * math.sin(ang * 5.0 + 0.6) + 0.05 * math.cos(ang * 3.0 - 0.4)
+    rx = x / (3.95 * wobble)
+    ry = (y - 0.72) / (3.40 * wobble)
     r = math.hypot(rx, ry)
-    if r > 0.56:
-        t = min(1.0, (r - 0.56) / 0.34)
+    if r > 0.58:
+        t = min(1.0, (r - 0.58) / 0.28)
         s = t * t * (3.0 - 2.0 * t)
-        h = h * (1.0 - s) + (-0.95) * s
+        h = h * (1.0 - s) + (-1.05) * s
     # Extra soft slope into ocean along front harbor (-Y)
-    if y < -1.35:
-        ft = min(1.0, (-1.35 - y) / 1.35)
+    if y < -1.25:
+        ft = min(1.0, (-1.25 - y) / 1.15)
         fs = ft * ft * (3.0 - 2.0 * ft)
-        h = h * (1.0 - fs) + (-0.75) * fs
+        h = h * (1.0 - fs) + (-0.95) * fs
     return h
 
 
@@ -290,61 +292,64 @@ def add_pier_and_quay(mat_stone, mat_drystone, mat_wood, mat_trim, mat_lantern) 
 def add_belem_tower(loc, mat_stone, mat_cobble, mat_trim, mat_dark, mat_gold, mat_banner) -> list[bpy.types.Object]:
     objs = []
     ox, oy, oz = loc
-    # Battered lower limestone skirt grounded deeply into the terrace
-    objs.append(add_box("bt_skirt", (2.06, 1.92, 0.92), (ox, oy - 0.15, oz + 0.08), mat_stone, uv_scale=0.52, bevel_w=0.03))
-    objs.append(add_box("bt_lower", (1.84, 1.72, 0.62), (ox, oy - 0.10, oz + 0.78), mat_stone, uv_scale=0.54, bevel_w=0.025))
-    objs.append(add_box("bt_keep", (1.36, 1.30, 2.38), (ox, oy + 0.56, oz + 1.54), mat_stone, uv_scale=0.54, bevel_w=0.024))
-    objs.append(add_box("bt_mid_cornice", (1.48, 1.42, 0.12), (ox, oy + 0.56, oz + 2.15), mat_stone, uv_scale=0.62, bevel_w=0.018))
-    objs.append(add_box("bt_gallery", (1.58, 1.52, 0.22), (ox, oy + 0.56, oz + 2.76), mat_stone, uv_scale=0.56, bevel_w=0.020))
+    # Hero monument scale: taller, bolder Belém Tower clearly crowning the Lisbon skyline!
+    S = 1.24
+    H = 1.36
+    objs.append(add_box("bt_skirt", (2.08 * S, 1.92 * S, 0.96), (ox, oy - 0.15 * S, oz + 0.06), mat_stone, uv_scale=0.50, bevel_w=0.032))
+    objs.append(add_box("bt_lower", (1.86 * S, 1.72 * S, 0.66 * 1.15), (ox, oy - 0.10 * S, oz + 0.80), mat_stone, uv_scale=0.52, bevel_w=0.026))
+    objs.append(add_box("bt_keep", (1.38 * S, 1.32 * S, 2.48 * H), (ox, oy + 0.56 * S, oz + 0.42 + 1.24 * H), mat_stone, uv_scale=0.50, bevel_w=0.026))
+    objs.append(add_box("bt_mid_cornice", (1.52 * S, 1.44 * S, 0.14), (ox, oy + 0.56 * S, oz + 2.38 * H), mat_stone, uv_scale=0.58, bevel_w=0.018))
+    objs.append(add_box("bt_gallery", (1.64 * S, 1.56 * S, 0.24), (ox, oy + 0.56 * S, oz + 2.94 * H), mat_stone, uv_scale=0.52, bevel_w=0.020))
     # Authentic FLAT recessed cobblestone roof terrace (NO red pyramid!)
-    objs.append(add_box("bt_terrace", (1.30, 1.24, 0.08), (ox, oy + 0.56, oz + 2.88), mat_cobble, uv_scale=0.65, bevel_w=0.01))
+    top_z = oz + 3.06 * H
+    objs.append(add_box("bt_terrace", (1.34 * S, 1.26 * S, 0.09), (ox, oy + 0.56 * S, top_z), mat_cobble, uv_scale=0.62, bevel_w=0.01))
     # Merlons
     for i in range(5):
-        mx = ox - 0.62 + i * 0.31
-        objs.append(add_box(f"bt_mf_{i}", (0.17, 0.12, 0.22), (mx, oy - 0.14, oz + 2.98), mat_stone, bevel_w=0.015))
-        objs.append(add_box(f"bt_mb_{i}", (0.17, 0.12, 0.22), (mx, oy + 1.26, oz + 2.98), mat_stone, bevel_w=0.015))
+        mx = ox + (-0.64 + i * 0.32) * S
+        objs.append(add_box(f"bt_mf_{i}", (0.18 * S, 0.13 * S, 0.26), (mx, oy - 0.14 * S, top_z + 0.12), mat_stone, bevel_w=0.015))
+        objs.append(add_box(f"bt_mb_{i}", (0.18 * S, 0.13 * S, 0.26), (mx, oy + 1.26 * S, top_z + 0.12), mat_stone, bevel_w=0.015))
     for i in range(4):
-        my = oy + 0.10 + i * 0.31
-        objs.append(add_box(f"bt_ml_{i}", (0.12, 0.17, 0.22), (ox - 0.73, my, oz + 2.98), mat_stone, bevel_w=0.015))
-        objs.append(add_box(f"bt_mr_{i}", (0.12, 0.17, 0.22), (ox + 0.73, my, oz + 2.98), mat_stone, bevel_w=0.015))
+        my = oy + (0.10 + i * 0.31) * S
+        objs.append(add_box(f"bt_ml_{i}", (0.13 * S, 0.18 * S, 0.26), (ox - 0.75 * S, my, top_z + 0.12), mat_stone, bevel_w=0.015))
+        objs.append(add_box(f"bt_mr_{i}", (0.13 * S, 0.18 * S, 0.26), (ox + 0.75 * S, my, top_z + 0.12), mat_stone, bevel_w=0.015))
     for i in range(5):
-        mx = ox - 0.74 + i * 0.37
-        objs.append(add_box(f"bt_bmf_{i}", (0.18, 0.12, 0.18), (mx, oy - 0.90, oz + 1.18), mat_stone, bevel_w=0.015))
+        mx = ox + (-0.76 + i * 0.38) * S
+        objs.append(add_box(f"bt_bmf_{i}", (0.19 * S, 0.12 * S, 0.22), (mx, oy - 0.90 * S, oz + 1.28), mat_stone, bevel_w=0.015))
     # Manueline loggia balcony
-    objs.append(add_box("bt_loggia", (0.94, 0.34, 0.11), (ox, oy - 0.16, oz + 1.56), mat_stone, bevel_w=0.016))
-    objs.append(add_box("bt_loggia_rail", (0.94, 0.08, 0.20), (ox, oy - 0.30, oz + 1.70), mat_stone, bevel_w=0.012))
-    for lx in (ox - 0.38, ox, ox + 0.38):
-        objs.append(add_cyl(f"bt_lcol_{lx:.2f}", 0.036, 0.032, 0.44, 10, (lx, oy - 0.28, oz + 1.88), mat_stone))
+    objs.append(add_box("bt_loggia", (0.98 * S, 0.36 * S, 0.13), (ox, oy - 0.16 * S, oz + 1.68 * 1.18), mat_stone, bevel_w=0.016))
+    objs.append(add_box("bt_loggia_rail", (0.98 * S, 0.09 * S, 0.22), (ox, oy - 0.30 * S, oz + 1.84 * 1.18), mat_stone, bevel_w=0.012))
+    for lx in (ox - 0.38 * S, ox, ox + 0.38 * S):
+        objs.append(add_cyl(f"bt_lcol_{lx:.2f}", 0.038 * S, 0.034 * S, 0.50, 10, (lx, oy - 0.28 * S, oz + 2.04 * 1.18), mat_stone))
     # 6 Stone bartizan watchtowers with rounded stone cupolas
     def bart(name, bx, by, bz, s):
         objs.append(add_cyl(f"{name}_corb", 0.07 * s, 0.21 * s, 0.22 * s, 16, (bx, by, bz - 0.12 * s), mat_trim))
-        objs.append(add_cyl(f"{name}_body", 0.21 * s, 0.21 * s, 0.50 * s, 16, (bx, by, bz + 0.22 * s), mat_stone))
-        objs.append(add_cyl(f"{name}_rim", 0.25 * s, 0.25 * s, 0.06 * s, 16, (bx, by, bz + 0.47 * s), mat_stone))
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.23 * s, location=(bx, by, bz + 0.50 * s))
+        objs.append(add_cyl(f"{name}_body", 0.21 * s, 0.21 * s, 0.52 * s, 16, (bx, by, bz + 0.22 * s), mat_stone))
+        objs.append(add_cyl(f"{name}_rim", 0.25 * s, 0.25 * s, 0.07 * s, 16, (bx, by, bz + 0.48 * s), mat_stone))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.23 * s, location=(bx, by, bz + 0.52 * s))
         cup = bpy.context.active_object
         cup.name = f"{name}_cupola"
-        cup.scale = (1.0, 1.0, 1.15)
+        cup.scale = (1.0, 1.0, 1.18)
         bpy.ops.object.transform_apply(scale=True)
         for p in cup.data.polygons:
             p.use_smooth = True
         cup.data.materials.append(mat_stone)
-        box_uv(cup, 0.75)
+        box_uv(cup, 0.72)
         objs.append(cup)
-        objs.append(add_cyl(f"{name}_fin", 0.025 * s, 0.008 * s, 0.16 * s, 8, (bx, by, bz + 0.80 * s), mat_gold))
+        objs.append(add_cyl(f"{name}_fin", 0.026 * s, 0.009 * s, 0.18 * s, 8, (bx, by, bz + 0.84 * s), mat_gold))
 
-    bart("bt_t1", ox - 0.88, oy - 0.90, oz + 1.02, 0.72)
-    bart("bt_t2", ox + 0.88, oy - 0.90, oz + 1.02, 0.72)
-    bart("bt_t3", ox - 0.72, oy - 0.14, oz + 2.66, 0.56)
-    bart("bt_t4", ox + 0.72, oy - 0.14, oz + 2.66, 0.56)
-    bart("bt_t5", ox - 0.72, oy + 1.26, oz + 2.66, 0.56)
-    bart("bt_t6", ox + 0.72, oy + 1.26, oz + 2.66, 0.56)
+    bart("bt_t1", ox - 0.90 * S, oy - 0.90 * S, oz + 1.08, 0.84)
+    bart("bt_t2", ox + 0.90 * S, oy - 0.90 * S, oz + 1.08, 0.84)
+    bart("bt_t3", ox - 0.74 * S, oy - 0.14 * S, oz + 2.82 * H, 0.68)
+    bart("bt_t4", ox + 0.74 * S, oy - 0.14 * S, oz + 2.82 * H, 0.68)
+    bart("bt_t5", ox - 0.74 * S, oy + 1.26 * S, oz + 2.82 * H, 0.68)
+    bart("bt_t6", ox + 0.74 * S, oy + 1.26 * S, oz + 2.82 * H, 0.68)
     # Recessed dark windows & arched door
-    for wx in (ox - 0.28, ox + 0.28):
-        objs.append(add_box(f"bt_win_{wx:.2f}", (0.17, 0.06, 0.34), (wx, oy - 0.10, oz + 2.38), mat_dark, bevel_w=0.006))
-    objs.append(add_box("bt_door", (0.28, 0.08, 0.48), (ox, oy - 0.96, oz + 0.62), mat_dark, bevel_w=0.006))
+    for wx in (ox - 0.29 * S, ox + 0.29 * S):
+        objs.append(add_box(f"bt_win_{wx:.2f}", (0.20, 0.07, 0.42), (wx, oy - 0.10 * S, oz + 2.58 * H), mat_dark, bevel_w=0.006))
+    objs.append(add_box("bt_door", (0.34, 0.09, 0.56), (ox, oy - 0.96 * S, oz + 0.66), mat_dark, bevel_w=0.006))
     # Flagpole & warm terracotta Portuguese pennant on flat roof
-    objs.append(add_cyl("bt_pole", 0.026, 0.018, 0.95, 8, (ox, oy + 0.56, oz + 3.38), mat_gold))
-    objs.append(add_box("bt_banner", (0.56, 0.028, 0.20), (ox + 0.28, oy + 0.56, oz + 3.72), mat_banner, bevel_w=0.005))
+    objs.append(add_cyl("bt_pole", 0.032, 0.022, 1.25, 8, (ox, oy + 0.56 * S, top_z + 0.64), mat_gold))
+    objs.append(add_box("bt_banner", (0.72, 0.032, 0.26), (ox + 0.36, oy + 0.56 * S, top_z + 1.08), mat_banner, bevel_w=0.005))
     return objs
 
 
@@ -790,7 +795,7 @@ def build_lisbon_diorama() -> None:
     clear_scene()
     setup_cycles_lighting()
 
-    mat_meadow = make_tex_mat("Meadow", "mt_meadow_real.png", tint=(0.56, 0.56, 0.40), roughness=1.0, nrm_str=0.0, sat=0.82, val=0.95)
+    mat_meadow = make_tex_mat("Meadow", "mt_meadow_real.png", tint=(0.48, 0.50, 0.34), roughness=1.0, nrm_str=0.0, sat=0.72, val=0.92)
     mat_cobble = make_tex_mat("Cobble", "mt_cobble_real.png", tint=(0.94, 0.88, 0.78), roughness=1.0, nrm_str=0.10, sat=0.84)
     mat_stone = make_tex_mat("Limestone", "mt_limestone_real.png", tint=(0.98, 0.93, 0.84), roughness=1.0, nrm_filename="mt_limestone_nrm.png", nrm_str=0.14, sat=0.80)
     mat_drystone = make_tex_mat("DryStone", "mt_drystone_real.png", tint=(0.90, 0.86, 0.78), roughness=1.0, nrm_filename="mt_drystone_nrm.png", nrm_str=0.18, sat=0.82)
