@@ -37,8 +37,30 @@ def _mats():
     m["clock"] = lb.make_tex_mat("Clock", "mt_clock_real.png", tint=(1.0, 1.0, 1.0), roughness=1.0, nrm_str=0.0, sat=1.0, val=1.0)
     m["rose"] = lb.make_tex_mat("Rose", "mt_window_rose_real.png", tint=(1.0, 1.0, 1.0), roughness=1.0, nrm_str=0.0, sat=1.0, val=1.0)
     m["dome_bronze"] = lb.make_tex_mat("DomeBronze", "mt_dome_real.png", tint=(1.04, 0.84, 0.46), roughness=0.78, nrm_str=0.0, sat=0.76, val=0.96)
+    m["glass"] = lb.make_tex_mat("WindowReal", "mt_window_real.png", tint=(1.0, 1.0, 1.0), roughness=1.0, nrm_str=0.0, sat=1.0, val=1.0)
+    m["door"] = lb.make_tex_mat("DoorReal", "mt_door_real.png", tint=(1.0, 1.0, 1.0), roughness=1.0, nrm_str=0.0, sat=1.0, val=1.0)
     m["flag_red"] = lb.make_solid_mat("FlagRed", (0.72, 0.22, 0.18), roughness=0.92)
     return m
+
+
+def _add_clean_hipped_house(objs, name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wall, mat_roof, mat_trim, mat_dark):
+    """Clean cohesive Mediterranean / Goan village house with smooth 4-slope hipped roof (NO clunky bargeboards or pegs!)."""
+    import blender_bake_batch1_bespoke as b1
+    ox, oy, oz = loc
+    rm = Matrix.Rotation(rot_z, 4, "Z")
+
+    def place(lx, ly, lz):
+        return Vector((ox, oy, oz)) + (rm @ Vector((lx, ly, lz)))
+
+    objs.append(lb.add_box(f"{name}_fnd", (w * 1.04, d * 1.04, 1.15), place(0, 0, -0.45), mat_trim, rot=(0, 0, rot_z), bevel_w=0.015))
+    objs.append(lb.add_box(f"{name}_bd", (w, d, h), place(0, 0, h * 0.5 + 0.06), mat_wall, rot=(0, 0, rot_z), bevel_w=0.02))
+    objs.append(lb.add_box(f"{name}_blt", (w + 0.08, d + 0.08, 0.08), place(0, 0, h + 0.06), mat_trim, rot=(0, 0, rot_z), bevel_w=0.012))
+    for wx in (-w * 0.25, w * 0.25):
+        objs.append(lb.add_box(f"{name}_wf_{wx:.1f}", (0.18, 0.06, 0.26), place(wx, -d * 0.5 - 0.02, h * 0.62), mat_dark, rot=(0, 0, rot_z), bevel_w=0.005))
+        objs.append(lb.add_box(f"{name}_ws_{wx:.1f}", (0.24, 0.10, 0.05), place(wx, -d * 0.5 - 0.03, h * 0.62 - 0.15), mat_trim, rot=(0, 0, rot_z), bevel_w=0.008))
+    rf = b1.add_hipped_roof(f"{name}_rf", w + 0.28, d + 0.28, max(0.42, d * 0.44), place(0, 0, h + 0.09), mat_roof)
+    rf.rotation_euler.z = rot_z
+    objs.append(rf)
 
 
 def _add_village(region: str):
@@ -64,7 +86,9 @@ def _add_village(region: str):
     for i, (name, (hx, hy), rz, w, d, h) in enumerate(house_specs):
         hz = lb.hill_height(hx, hy) - 0.08
         if region == "med":
-            objs += lb.add_house(name, (hx, hy, hz), rz, w, d, h, plasters[i % 3], med_roofs[i % 3], m["trim"], m["dark"])
+            _add_clean_hipped_house(objs, name, (hx, hy, hz), rz, w, d, h, plasters[i % 3], med_roofs[i % 3], m["trim"], m["dark"])
+        elif region == "india":
+            _add_clean_hipped_house(objs, name, (hx, hy, hz), rz, w, d, h, m["brick_red"] if i % 2 == 0 else m["cream_wall"], med_roofs[i % 3], m["trim"], m["dark"])
         elif region == "islamic":
             s3.add_ottoman_house_hd(objs, name, (hx, hy, hz), w, d, h, plasters[i % 3], m["trim"], m["dome_patina"], m["dark"], rot_z=rz, with_dome=(i % 2 == 0))
         elif region == "north":
@@ -145,9 +169,32 @@ def build_016():
     objs.append(lb.add_box("eb_b", (2.98, 0.28, 0.30), (ox, oy + 0.68, cz + 1.72), m["stone"], bevel_w=0.018))
     objs.append(lb.add_box("eb_l", (0.28, 1.62, 0.30), (ox - 1.32, oy, cz + 1.72), m["stone"], bevel_w=0.018))
     objs.append(lb.add_box("eb_r", (0.28, 1.62, 0.30), (ox + 1.32, oy, cz + 1.72), m["stone"], bevel_w=0.018))
-    # Front triangular ruined pediment frame
-    objs.append(lb.add_box("pd_l", (1.62, 0.24, 0.18), (ox - 0.68, oy - 0.68, cz + 2.12), m["stone"], rot=(0, 0.34, 0), bevel_w=0.014))
-    objs.append(lb.add_box("pd_r", (1.62, 0.24, 0.18), (ox + 0.68, oy - 0.68, cz + 2.12), m["stone"], rot=(0, -0.34, 0), bevel_w=0.014))
+    # Clean classical Greek marble triangular pediments (front & rear, NO crossed sticks, open ruined colonnade center!)
+    import bmesh
+    for py_s, tag in ((-0.68, "f"), (0.68, "b")):
+        bm_p = bmesh.new()
+        hw, hd, ph = 1.56, 0.16, 0.64
+        v0 = bm_p.verts.new((-hw, -hd, 0.0))
+        v1 = bm_p.verts.new((hw, -hd, 0.0))
+        v2 = bm_p.verts.new((0.0, -hd, ph))
+        v3 = bm_p.verts.new((-hw, hd, 0.0))
+        v4 = bm_p.verts.new((hw, hd, 0.0))
+        v5 = bm_p.verts.new((0.0, hd, ph))
+        bm_p.faces.new((v0, v1, v2))
+        bm_p.faces.new((v4, v3, v5))
+        bm_p.faces.new((v0, v2, v5, v3))
+        bm_p.faces.new((v1, v4, v5, v2))
+        bm_p.faces.new((v0, v3, v4, v1))
+        bmesh.ops.recalc_face_normals(bm_p, faces=bm_p.faces)
+        mp = bpy.data.meshes.new(f"pd_{tag}_m")
+        bm_p.to_mesh(mp)
+        bm_p.free()
+        po = bpy.data.objects.new(f"pd_{tag}", mp)
+        po.location = (ox, oy + py_s, cz + 1.87)
+        bpy.context.collection.objects.link(po)
+        po.data.materials.append(m["cream_wall"])
+        lb.box_uv(po, 0.60)
+        objs.append(po)
     s3.bake_export_2k_ink(objs, OUT_DIR / "port_016_athens.glb", TEX_DIR / "port_016_athens_atlas.png", PREVIEW_DIR / "hd2_016.png")
 
 
@@ -207,12 +254,12 @@ def build_075():
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.75, 2.85, m["drystone"], 1.75)
     objs.append(lb.add_box("cit", (3.55, 2.65, 1.48), (ox, oy, bz + 0.74), m["cream_wall"], bevel_w=0.026))
     for wx in (-1.22, -0.68, 0.68, 1.22):
-        objs.append(lb.add_box(f"cw_{wx:.2f}", (0.22, 0.06, 0.42), (ox + wx, oy - 1.34, bz + 0.88), m["dark"], bevel_w=0.006))
-        objs.append(lb.add_box(f"cs_{wx:.2f}", (0.30, 0.10, 0.06), (ox + wx, oy - 1.35, bz + 0.65), m["stone"], bevel_w=0.01))
+        objs.append(_fit_quad_unit_uv(lb.add_box(f"cw_{wx:.2f}", (0.26, 0.06, 0.44), (ox + wx, oy - 1.34, bz + 0.88), m["glass"], bevel_w=0.0)))
+        objs.append(lb.add_box(f"cs_{wx:.2f}", (0.34, 0.10, 0.06), (ox + wx, oy - 1.35, bz + 0.64), m["stone"], bevel_w=0.01))
     for i in range(7):
         mx = ox - 1.56 + i * 0.52
         objs.append(lb.add_box(f"cm_{i}", (0.22, 0.16, 0.22), (mx, oy - 1.30, bz + 1.58), m["stone"], bevel_w=0.012))
-    objs.append(lb.add_box("dr", (0.56, 0.08, 0.90), (ox, oy - 1.34, bz + 0.48), m["dark"], bevel_w=0.008))
+    objs.append(_fit_quad_unit_uv(lb.add_box("dr", (0.56, 0.08, 0.90), (ox, oy - 1.34, bz + 0.48), m["door"], bevel_w=0.0)))
     mz = bz + 1.48
     objs.append(lb.add_box("mq", (2.48, 1.98, 1.24), (ox, oy + 0.12, mz + 0.62), m["cream_wall"], bevel_w=0.02))
     objs.append(lb.add_cyl("dr_m", 0.86, 0.84, 0.52, 24, (ox, oy + 0.12, mz + 1.48), m["cream_wall"]))
@@ -227,7 +274,7 @@ def build_075():
 
 def build_085():
     """Goa: Basilica of Bom Jesus — red & cream Baroque facade w/ rose window & Lisbon terracotta nave."""
-    objs, m = _add_village("med"); ox, oy = -1.05, -0.35; bz = lb.hill_height(ox, oy)
+    objs, m = _add_village("india"); ox, oy = -1.05, -0.35; bz = lb.hill_height(ox, oy)
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.35, 2.75, m["drystone"], 1.65)
     objs.append(lb.add_box("nv", (2.68, 2.15, 1.98), (ox, oy + 0.22, bz + 0.99), m["brick_red"], bevel_w=0.024))
     objs.append(lb.add_box("fac", (2.82, 0.36, 2.88), (ox, oy - 0.88, bz + 1.44), m["cream_wall"], bevel_w=0.022))
@@ -263,7 +310,7 @@ def build_094():
 
 def build_095():
     """Macao: Ruins of St. Paul's — wide ornate 3-tier granite Baroque facade atop broad front stairs!"""
-    objs, m = _add_village("med"); ox, oy = -1.05, -0.35; bz = lb.hill_height(ox, oy)
+    objs, m = _add_village("china"); ox, oy = -1.05, -0.35; bz = lb.hill_height(ox, oy)
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.65, 2.35, m["drystone"], 1.65)
     for si in range(5):
         objs.append(lb.add_box(f"st_{si}", (3.25, 0.28, 0.18 + si * 0.14), (ox, oy - 1.15 + si * 0.24, bz + 0.09 + si * 0.07), m["stone"], bevel_w=0.012))
