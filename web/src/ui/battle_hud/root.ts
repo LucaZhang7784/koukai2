@@ -2,6 +2,7 @@
 import { getWebUiScale } from "../../platform/ui_scale.ts";
 import type { NavalBattle } from "../../scenes/battle.ts";
 import { hideDomWorldHud } from "../world_hud.ts";
+import { hideSeaDiorama3D } from "../../renderer/stage_3d/sea_diorama.ts";
 import { cleanText } from "../../text/text_util.ts";
 import { shipSlotByRef, getSeaEnv } from "../../model/world_helpers.ts";
 import type { WorldModel } from "../../model/schema_views.ts";
@@ -465,6 +466,7 @@ export function bindBattleCanvasPick(
 }
 
 export function syncDomBattleHud(battle: NavalBattle) {
+  hideSeaDiorama3D();
   hideDomWorldHud();
   const root = ensureBattleRoot();
   if (!root || !statusCard || !msgCard) return;

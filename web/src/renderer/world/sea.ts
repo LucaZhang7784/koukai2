@@ -7,6 +7,7 @@ import type { Screen } from "../screen.ts";
 import type { FleetView, WorldModel } from "../../model/schema_views.ts";
 import type { SeaScene } from "../../scenes/sea.ts";
 import { getSharedStageRenderer } from "../stage_gl.ts";
+import { renderSeaDiorama3D, type SeaDioramaNpc } from "../stage_3d/sea_diorama.ts";
 import type { StageSprite } from "../stage_gl/types.ts";
 import { seaChunkWmRefBox, seaChunkCache, seaChunkTmpBox, seaVisBiasSceneBox, seaVisClampBias, seaChunkDiscSigBox, seaBufKeyBox, seaBufCacheBox, lastSeaReadyBox, seaWaitStartMsBox, drawFloatingHud, getWideStageCtx, wideStageCanvasBox } from "./stage.ts";
 import { wrapMod, clamp, wrapSignedDelta, nowMs, TILE, resolveGlTex, portModeFromTime, calcFadeFactor, evictUploadedGlImages, drawSheetTileDirect, applyAtmosphereTint } from "./tiles.ts";
@@ -646,6 +647,36 @@ export function renderWideSea(ctx: CanvasRenderingContext2D, scr: Screen, seaSce
       }
       const seaTime = typeof seaScene.time === "number" ? seaScene.time : (m.globals.time ?? 30);
       const weatherMode = scr?.lightingMode || (w === 1 ? "night" : w === 3 ? "overcast" : portModeFromTime(seaTime));
+      const { windDir, windStr } = getSeaEnv(m);
+      const npcFleets: SeaDioramaNpc[] = [];
+      for (let i = 0; i < WorldConst.TOTAL_FLEETS; i++) {
+        const fl = m.fleet(i);
+        if (fl.ref === F || (fl.flags & FleetFlag.IN_PORT) || !(fl.flags & FleetFlag.AT_SEA)) continue;
+        const [nwx, nwy] = evalSmoothSeaFleetPos(seaScene, fl, stepAlpha, tNow, speedScale);
+        npcFleets.push({
+          id: i,
+          wx: nwx,
+          wy: nwy,
+          dir: fl.dir ?? 0,
+          isEnemy: false,
+        });
+      }
+      if (renderSeaDiorama3D({
+        model: m,
+        heroWX: heroSmooth.wx,
+        heroWY: heroSmooth.wy,
+        heroDir: heroFl.dir ?? 8,
+        heroStopped,
+        windDir,
+        windStr,
+        timeMode: weatherMode as "day" | "dawn" | "dusk" | "night" | "storm" | "overcast",
+        timeSec: tNow * 0.001,
+        npcFleets,
+        isLand: (wx, wy) => isGlobalSeaTileLand(seaScene, wx, wy),
+      })) {
+        drawFloatingHud(seaScene, true);
+        return;
+      }
       const { mode, fade } = calcFadeFactor(scr, weatherMode);
       let heroMoveDir: [number, number] = [0, 0];
       if (!heroStopped) {

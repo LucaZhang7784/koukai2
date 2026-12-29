@@ -35,11 +35,13 @@
     "test:gaiden": "node tools/emu/gaiden_tests.mjs && node tools/emu/gaiden_combat_story_regressions.mjs && node tools/emu/gaiden_voyage_tests.mjs && node tools/emu/gaiden_stage_regressions.mjs"
   },
   "devDependencies": {
+    "@types/three": "^0.188.0",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
+    "opencc-js": "^1.4.2",
+    "three": "^0.188.0",
     "typescript": "^5.8.2",
-    "vite": "^6.2.0",
-    "opencc-js": "^1.4.2"
+    "vite": "^6.2.0"
   },
   "build": {
     "appId": "xyz.coldshine.unchartedwaters2",

@@ -5,6 +5,7 @@ import { VIEW_W, VIEW_H } from "../../platform/view.ts";
 import type { Screen } from "../screen.ts";
 import type { PortScene } from "../../scenes/port.ts";
 import { getSharedStageRenderer } from "../stage_gl.ts";
+import { hideSeaDiorama3D } from "../stage_3d/sea_diorama.ts";
 import type { StageBuilding, StageSprite } from "../stage_gl/types.ts";
 import { TILE, nowMs, clamp, portModeFromTime, resolveGlTex, calcFadeFactor, evictUploadedGlImages, readyImg, drawSheetTileDirect, applyAtmosphereTint } from "./tiles.ts";
 import { portSmoothBox, stepGridTween, evalGridTween, lastPortIdBox, lastPortWBox, lastPortHBox, portWaitStartMsBox, drawFloatingHud, getWideStageCtx, wideStageCanvasBox } from "./stage.ts";
@@ -12,6 +13,7 @@ import { P_MAP_W, PORT_NPC_HIDDEN, PORT_WALK_TICKS } from "../../scenes/port/uti
 
 /** 16:9 全屏港口渲染器（60fps 平滑角色/NPC 移动与锁定居中镜头） */
 export function renderWidePort(ctx: CanvasRenderingContext2D, scr: Screen, portScene: PortScene) {
+  hideSeaDiorama3D();
   const art = portScene.c.art;
   const M = portScene.map;
   if (!M || !art) return;

@@ -1105,3 +1105,40 @@ html body .uw2-modal-backdrop > .uw2-card.uw2-modal :is(.uw2-good-row, .uw2-list
   padding-bottom: 6px !important;
   min-height: 0 !important;
 }
+
+/* 3D Diorama Toggle Pill (Sea scene only, beside top-right ☰) */
+#uw2-stage .uw2-sea-3d-toggle {
+  position: fixed !important;
+  top: 14px !important;
+  right: 62px !important;
+  height: 38px !important;
+  min-width: 48px !important;
+  padding: 0 12px !important;
+  display: none;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 999px !important;
+  background-color: var(--mt-umber-lo) !important;
+  background-image: linear-gradient(180deg, rgba(138, 124, 108, 0.72), rgba(74, 64, 54, 0.90)), var(--mt-mosaic-dark) !important;
+  background-size: cover, 120px 120px !important;
+  border: 2px solid var(--mt-cream) !important;
+  box-shadow: 0 0 0 1px var(--mt-ink), 0 3px 9px rgba(18, 14, 10, 0.42) !important;
+  color: var(--mt-ivory) !important;
+  font-family: var(--mt-font-num) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  cursor: pointer !important;
+  z-index: 95 !important;
+  pointer-events: auto !important;
+  transition: transform 160ms ease, border-color 160ms ease !important;
+}
+#uw2-stage .uw2-sea-3d-toggle.is-3d-on {
+  background-color: var(--mt-slate-lo) !important;
+  background-image: linear-gradient(180deg, rgba(112, 134, 150, 0.78), rgba(58, 72, 84, 0.94)), var(--mt-mosaic-dark) !important;
+  color: var(--mt-amber) !important;
+}
+#uw2-stage .uw2-sea-3d-toggle:hover {
+  transform: translateY(-1px) !important;
+  border-color: #fff6e0 !important;
+}
