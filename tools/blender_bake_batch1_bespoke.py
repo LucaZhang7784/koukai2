@@ -26,7 +26,58 @@ import blender_bake_iconic_ports as ip
 OUT_DIR = rp.ROOT / "web" / "assets" / "art" / "3d" / "glb"
 
 
+def fit_unit_uv(obj, mode: str = "box"):
+    """Map every face of a window/door/clock/rose mesh cleanly to [0, 1] x [0, 1] upright (+Z -> v=1)."""
+    me = obj.data
+    if not me.polygons:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.normal_update()
+    uv_layer = bm.loops.layers.uv.get("UVMap") or bm.loops.layers.uv.new("UVMap")
+    xs = [v.co.x for v in bm.verts]
+    ys = [v.co.y for v in bm.verts]
+    zs = [v.co.z for v in bm.verts]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+    min_z, max_z = min(zs), max(zs)
+    dx = max(1e-5, max_x - min_x)
+    dy = max(1e-5, max_y - min_y)
+    dz = max(1e-5, max_z - min_z)
+    for f in bm.faces:
+        n = f.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for loop in f.loops:
+            co = loop.vert.co
+            if mode == "rose" and az >= ax and az >= ay:
+                # Local cylinder axis is Z before rot=(pi/2, 0, 0)
+                u = (co.x - min_x) / dx
+                v = (co.y - min_y) / dy
+            elif ay >= ax and ay >= az:
+                u = (co.x - min_x) / dx
+                v = (co.z - min_z) / dz
+            elif ax >= ay and ax >= az:
+                u = (co.y - min_y) / dy
+                v = (co.z - min_z) / dz
+            else:
+                u = (co.x - min_x) / dx
+                v = (co.y - min_y) / dy
+            loop[uv_layer].uv = (u, v)
+    bm.to_mesh(me)
+    bm.free()
+
+
 def export_named(all_objs, out_filename: str, res: int = 1536):
+    # Ensure EVERY window/door/clock/rose mesh maps the FULL [0,1]x[0,1] hand-painted texture cleanly!
+    for o in all_objs:
+        if o.type != "MESH" or not o.data.materials:
+            continue
+        mname = o.data.materials[0].name if o.data.materials[0] else ""
+        if mname.startswith("WindowGlass") or mname.startswith("DoorWood") or mname.startswith("ClockFace"):
+            fit_unit_uv(o, "box")
+        elif mname.startswith("RoseGlass"):
+            fit_unit_uv(o, "rose")
+
     scene = bpy.context.scene
     bpy.ops.object.select_all(action="DESELECT")
     for o in all_objs:
@@ -179,10 +230,12 @@ def mats():
         "dome_patina": rp.make_tex_mat("DomePatina", "mt_dome_real.png", tint=(0.74, 0.84, 0.78), sat=0.45, val=0.84),
         "dome_slate": rp.make_tex_mat("DomeSlate", "mt_dome_real.png", tint=(0.64, 0.68, 0.72), sat=0.22, val=0.76),
         "dome_copper": rp.make_tex_mat("DomeCopper", "mt_dome_real.png", tint=(0.68, 0.82, 0.74), sat=0.52, val=0.82),
-        "clock_face": rp.make_solid_mat("ClockFace", (0.16, 0.20, 0.24)),
+        "clock_face": rp.make_tex_mat("ClockFace", "mt_clock_real.png", tint=(1.0, 1.0, 1.0), sat=0.92, val=0.96),
         "fol": rp.make_tex_mat("Fol", "mt_olive_real.png", tint=(0.78, 0.88, 0.66), sat=0.74),
         "trim": rp.make_solid_mat("Trim", (0.34, 0.25, 0.18)),
-        "glass": rp.make_solid_mat("Glass", (0.08, 0.07, 0.08)),
+        "glass": rp.make_tex_mat("WindowGlass", "mt_window_real.png", tint=(1.0, 1.0, 1.0), sat=0.88, val=0.96),
+        "rose": rp.make_tex_mat("RoseGlass", "mt_window_rose_real.png", tint=(1.0, 1.0, 1.0), sat=0.86, val=0.96),
+        "door": rp.make_tex_mat("DoorWood", "mt_door_real.png", tint=(1.0, 1.0, 1.0), sat=0.86, val=0.94),
         "sill": rp.make_solid_mat("Sill", (0.90, 0.84, 0.74)),
         "gold": rp.make_solid_mat("Gold", (0.82, 0.66, 0.28), metallic=0.35),
         "lantern": rp.make_solid_mat("Lantern", (1.0, 0.88, 0.54)),
@@ -312,7 +365,7 @@ def build_009_pisa():
     bz = rp.hill_height(ox, oy)
     tower_parts = []
     tower_parts.append(rp.add_cyl("ps_base", 1.12, 1.08, 0.95, 18, (0, 0, 0.48), m["marble"]))
-    tower_parts.append(rp.add_box("ps_door", (0.32, 0.12, 0.52), (0, -1.08, 0.30), m["glass"]))
+    tower_parts.append(rp.add_box("ps_door", (0.34, 0.12, 0.54), (0, -1.08, 0.30), m["door"]))
     for ti in range(6):
         tz = 0.96 + ti * 0.72
         rad = 1.02 - ti * 0.015
@@ -430,7 +483,7 @@ def build_018_alexandria():
     ox, oy = -0.82, -0.25
     bz = rp.hill_height(ox, oy)
     objs.append(rp.add_box("qb_wall", (2.82, 2.62, 1.65), (ox, oy, bz + 0.75), m["stone"]))
-    objs.append(rp.add_box("qb_door", (0.48, 0.16, 0.78), (ox, oy - 1.34, bz + 0.42), m["glass"]))
+    objs.append(rp.add_box("qb_door", (0.48, 0.16, 0.78), (ox, oy - 1.34, bz + 0.42), m["door"]))
     for ci in range(6):
         mx = ox - 1.15 + ci * 0.46
         objs.append(rp.add_box(f"qm_f{ci}", (0.20, 0.16, 0.24), (mx, oy - 1.28, bz + 1.68), m["stone"]))
@@ -461,7 +514,7 @@ def build_029_london():
     objs.append(rp.add_box("wt_keep", (2.28, 2.08, 3.05), (ox, oy, bz + 1.45), m["marble"]))
     objs.append(add_hipped_roof("wt_roof", 2.08, 1.88, 0.36, (ox, oy, bz + 2.98), m["dome_slate"]))
     ip.add_windows_on_box(objs, "wt_w", ox, oy, bz + 0.65, 2.28, 2.08, 2.05, 2, 3, m["sill"], m["glass"], m["sill"])
-    objs.append(rp.add_box("wt_door", (0.38, 0.12, 0.62), (ox, oy - 1.06, bz + 0.42), m["glass"]))
+    objs.append(rp.add_box("wt_door", (0.40, 0.12, 0.64), (ox, oy - 1.06, bz + 0.42), m["door"]))
     for ci in range(5):
         mx = ox - 0.88 + ci * 0.44
         objs.append(rp.add_box(f"wm_f{ci}", (0.20, 0.16, 0.28), (mx, oy - 1.02, bz + 3.16), m["marble"]))
@@ -498,8 +551,7 @@ def build_033_amsterdam():
     objs.append(rp.add_box("am_corn", (1.68, 1.68, 0.18), (ox, oy, bz + 4.18), m["marble"]))
     objs.append(rp.add_box("am_clk", (1.36, 1.36, 0.92), (ox, oy, bz + 4.72), m["marble"]))
     for rot_z, dx, dy in [(0, 0, -0.68), (0, 0, 0.68), (math.pi * 0.5, -0.68, 0), (math.pi * 0.5, 0.68, 0)]:
-        objs.append(rp.add_box(f"cf_{dx:.1f}_{dy:.1f}", (0.62, 0.05, 0.62), (ox + dx, oy + dy, bz + 4.72), m["clock_face"], rot=(0, 0, rot_z)))
-        objs.append(rp.add_box(f"ch_{dx:.1f}_{dy:.1f}", (0.07, 0.07, 0.28), (ox + dx, oy + dy, bz + 4.82), m["gold"], rot=(0, 0, rot_z)))
+        objs.append(rp.add_box(f"cf_{dx:.1f}_{dy:.1f}", (0.64, 0.05, 0.64), (ox + dx, oy + dy, bz + 4.72), m["clock_face"], rot=(0, 0, rot_z)))
     objs.append(rp.add_cyl("am_belf", 0.52, 0.48, 0.72, 8, (ox, oy, bz + 5.52), m["marble"]))
     objs.append(rp.add_dome("am_onion", 0.54, (ox, oy, bz + 5.88), m["dome_copper"], stretch_z=1.32, segs=14))
     objs.append(rp.add_cyl("am_spire", 0.08, 0.015, 0.85, 8, (ox, oy, bz + 6.92), m["dome_copper"]))
@@ -531,13 +583,13 @@ def build_085_goa():
     objs.append(rp.add_box("gj_fac", (2.35, 0.42, 3.05), (ox, fy, bz + 1.48), m["marble"]))
     for px in (-1.06, -0.44, 0.44, 1.06):
         objs.append(rp.add_box(f"gj_pil_{px:.1f}", (0.24, 0.46, 3.12), (ox + px, fy, bz + 1.50), m["red_brick"]))
-    # Strictly flush/recessed doors, windows & rose window (NO bulging boxes/spheres!)
-    objs.append(rp.add_box("gj_door_c", (0.50, 0.04, 0.88), (ox, fy_face - 0.005, bz + 0.48), m["glass"], bevel_w=0.002))
+    # Strictly flush/recessed doors, windows & stained-glass rose window (NO bulging boxes/spheres!)
+    objs.append(rp.add_box("gj_door_c", (0.50, 0.04, 0.88), (ox, fy_face - 0.005, bz + 0.48), m["door"], bevel_w=0.002))
     for dx in (-0.75, 0.75):
-        objs.append(rp.add_box(f"gj_door_{dx:.1f}", (0.26, 0.04, 0.64), (ox + dx, fy_face - 0.005, bz + 0.38), m["glass"], bevel_w=0.002))
+        objs.append(rp.add_box(f"gj_door_{dx:.1f}", (0.26, 0.04, 0.64), (ox + dx, fy_face - 0.005, bz + 0.38), m["door"], bevel_w=0.002))
         objs.append(rp.add_box(f"gj_w2_{dx:.1f}", (0.24, 0.04, 0.44), (ox + dx, fy_face - 0.005, bz + 1.65), m["glass"], bevel_w=0.002))
-    objs.append(rp.add_cyl("gj_rose_f", 0.34, 0.34, 0.04, 16, (ox, fy_face - 0.002, bz + 1.72), m["sill"], rot=(math.pi * 0.5, 0, 0)))
-    objs.append(rp.add_cyl("gj_rose", 0.26, 0.26, 0.05, 16, (ox, fy_face - 0.006, bz + 1.72), m["glass"], rot=(math.pi * 0.5, 0, 0)))
+    objs.append(rp.add_cyl("gj_rose_f", 0.34, 0.34, 0.04, 24, (ox, fy_face - 0.002, bz + 1.72), m["sill"], rot=(math.pi * 0.5, 0, 0)))
+    objs.append(rp.add_cyl("gj_rose", 0.27, 0.27, 0.05, 24, (ox, fy_face - 0.006, bz + 1.72), m["rose"], rot=(math.pi * 0.5, 0, 0)))
     # Top baroque triangular gable pediment (real pitched textured terracotta!) + golden cross
     objs.append(rp.add_box("gj_gt", (1.28, 0.40, 0.98), (ox, fy, bz + 3.45), m["marble"]))
     objs.append(rp.add_box("gj_gw", (0.28, 0.04, 0.46), (ox, fy - 0.205, bz + 3.42), m["glass"], bevel_w=0.002))
@@ -585,10 +637,11 @@ def build_097_changan():
         if ti == 0:
             objs.append(rp.add_box("dy_df", (0.50, 0.08, 0.66), (ox, oy - w_t * 0.50 - 0.01, wz + 0.03), m["red_brick"]))
         d_off = 0.06 if ti == 0 else 0.01
-        objs.append(rp.add_box(f"dy_wf{ti}", (ww, 0.06, wh), (ox, oy - w_t * 0.50 - d_off, wz), m["glass"], bevel_w=0.008))
-        objs.append(rp.add_box(f"dy_wb{ti}", (ww, 0.06, wh), (ox, oy + w_t * 0.50 + 0.01, wz), m["glass"], bevel_w=0.008))
-        objs.append(rp.add_box(f"dy_wl{ti}", (0.06, ww, wh), (ox - w_t * 0.50 - 0.01, oy, wz), m["glass"], bevel_w=0.008))
-        objs.append(rp.add_box(f"dy_wr{ti}", (0.06, ww, wh), (ox + w_t * 0.50 + 0.01, oy, wz), m["glass"], bevel_w=0.008))
+        w_mat = m["door"] if ti == 0 else m["glass"]
+        objs.append(rp.add_box(f"dy_wf{ti}", (ww, 0.06, wh), (ox, oy - w_t * 0.50 - d_off, wz), w_mat, bevel_w=0.008))
+        objs.append(rp.add_box(f"dy_wb{ti}", (ww, 0.06, wh), (ox, oy + w_t * 0.50 + 0.01, wz), w_mat, bevel_w=0.008))
+        objs.append(rp.add_box(f"dy_wl{ti}", (0.06, ww, wh), (ox - w_t * 0.50 - 0.01, oy, wz), w_mat, bevel_w=0.008))
+        objs.append(rp.add_box(f"dy_wr{ti}", (0.06, ww, wh), (ox + w_t * 0.50 + 0.01, oy, wz), w_mat, bevel_w=0.008))
         objs.append(rp.add_box(f"dy_e{ti}", (w_t + 0.34, w_t + 0.34, 0.11), (ox, oy, y_cur + h_t + 0.04), m["stone"]))
         objs.append(rp.add_box(f"dy_e2{ti}", (w_t + 0.18, w_t + 0.18, 0.07), (ox, oy, y_cur + h_t - 0.03), m["ochre_brick"]))
         y_cur += h_t + 0.09
