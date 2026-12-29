@@ -225,7 +225,14 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
       .catch(err => console.warn("[caravel_3d] load failed:", err));
   };
 
-  loadGlbModel("/assets/art/3d/glb/ship_caravel_blender.glb", isHero ? 2.85 : 2.30, true)
+  const shipGlbUrl = isHero
+    ? "/assets/art/3d/glb/ship_caravel_blender.glb"
+    : isEnemy
+      ? "/assets/art/3d/glb/ship_galleon_blender.glb"
+      : "/assets/art/3d/glb/ship_carrack_blender.glb";
+  const targetLen = isHero ? 2.85 : isEnemy ? 2.65 : 2.38;
+
+  loadGlbModel(shipGlbUrl, targetLen, true)
     .then(glb => {
       if (!glb) { fallback(); return; }
       // Align Blender caravel bow (+X) toward -Z (matches dirToYaw)
@@ -258,7 +265,7 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
               normalMap: srcMat?.normalMap || null,
               normalScale: new THREE.Vector2(0.18, 0.18),
               gradientMap: a.toonRamp,
-              side: isSail ? THREE.DoubleSide : THREE.FrontSide,
+              side: THREE.DoubleSide,
             });
           }
           // Crisp warm-sepia fountain-pen ink linework matching Belém Tower & village!
