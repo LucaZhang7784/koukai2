@@ -146,10 +146,10 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
     # Subtle dark sepia timber cornice band
     attach(add_box(f"{name}_beam", (w + 0.06, d + 0.06, 0.07), (0, 0, h * 0.52), mat_trim, uv_scale=0.8))
 
-    # Crisp pitched gable roof (prism along X)
+    # Crisp pitched gable roof with REAL 3D barrel-tile ridges, ridge-cap spine & timber eaves!
     bm = bmesh.new()
     rh = max(0.46, d * 0.52)
-    oh = 0.14
+    oh = 0.16
     hw, hd = w * 0.5 + oh, d * 0.5 + oh
     z0 = h + 0.06
     v0 = bm.verts.new((-hw, -hd, z0))
@@ -169,8 +169,36 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
     roof = bpy.data.objects.new(f"{name}_roof", rm)
     bpy.context.collection.objects.link(roof)
     roof.data.materials.append(mat_roof)
-    box_uv(roof, 0.65)
+    box_uv(roof, 0.72)
     attach(roof)
+
+    # Thick sculpted ridge-cap spine beam along peak
+    attach(add_box(f"{name}_ridge", (hw * 2.02, 0.12, 0.10), (0, 0, z0 + rh + 0.03), mat_roof, uv_scale=0.8, bevel_w=0.02))
+    # Actual 3D overlapping barrel-tile ribs running down BOTH roof slopes!
+    slope_len = math.hypot(hd, rh)
+    slope_ang = math.atan2(rh, hd)
+    n_ribs = max(6, int((hw * 2.0) / 0.22))
+    for ri in range(n_ribs):
+        rx = -hw + (ri + 0.5) * (hw * 2.0 / n_ribs)
+        # Front slope (-Y)
+        attach(add_box(
+            f"{name}_trf_{ri}", (0.075, slope_len + 0.02, 0.065),
+            (rx, -hd * 0.5, z0 + rh * 0.5 + 0.025),
+            mat_roof, rot=(slope_ang, 0, 0), uv_scale=0.95, bevel_w=0.015,
+        ))
+        # Back slope (+Y)
+        attach(add_box(
+            f"{name}_trb_{ri}", (0.075, slope_len + 0.02, 0.065),
+            (rx, hd * 0.5, z0 + rh * 0.5 + 0.025),
+            mat_roof, rot=(-slope_ang, 0, 0), uv_scale=0.95, bevel_w=0.015,
+        ))
+    # Crisp dark-sepia gable bargeboards & corner timber posts (MOONTOWN fine ink framing!)
+    for sx in (-hw + 0.02, hw - 0.02):
+        attach(add_box(f"{name}_bgf_{sx:.2f}", (0.06, slope_len + 0.04, 0.08), (sx, -hd * 0.5, z0 + rh * 0.5), mat_trim, rot=(slope_ang, 0, 0), bevel_w=0.01))
+        attach(add_box(f"{name}_bgb_{sx:.2f}", (0.06, slope_len + 0.04, 0.08), (sx, hd * 0.5, z0 + rh * 0.5), mat_trim, rot=(-slope_ang, 0, 0), bevel_w=0.01))
+    for px in (-w * 0.49, w * 0.49):
+        for py in (-d * 0.49, d * 0.49):
+            attach(add_box(f"{name}_post_{px:.2f}_{py:.2f}", (0.07, 0.07, h + 0.02), (px, py, h * 0.5 + 0.08), mat_trim, bevel_w=0.008))
 
     # Small stone chimney
     attach(add_box(f"{name}_chim", (0.18, 0.18, 0.42), (w * 0.28, -d * 0.15, z0 + rh * 0.72), mat_trim, uv_scale=0.8))
@@ -256,20 +284,44 @@ def build_lisbon_village() -> None:
     add_box("wall_right", (0.26, 4.9, 0.44), (3.32, 0.6, 0.36), mat_drystone, uv_scale=0.55)
 
     # 2. Hero Belém Tower keep anchored at the front-left harbor side
-    add_box("bt_lower", (1.82, 1.68, 0.82), (-0.85, -0.45, 0.58), mat_stone, uv_scale=0.52)
-    add_box("bt_keep", (1.42, 1.36, 2.55), (-0.85, 0.68, 1.48), mat_stone, uv_scale=0.52)
-    add_box("bt_crown", (1.56, 1.50, 0.24), (-0.85, 0.68, 2.84), mat_stone, uv_scale=0.55)
-    add_cyl("bt_roof", 1.08, 0.05, 0.82, 4, (-0.85, 0.68, 3.36), mat_roof, rot=(0, 0, math.pi / 4), uv_scale=0.85)
-    add_cyl("bt_fin", 0.04, 0.01, 0.30, 6, (-0.85, 0.68, 3.84), mat_gold)
-    add_bartizan("bt_t1", (-1.72, -1.24, 0.94), mat_stone, mat_trim, mat_roof, mat_gold, mat_dark, 0.72)
-    add_bartizan("bt_t2", (0.02, -1.24, 0.94), mat_stone, mat_trim, mat_roof, mat_gold, mat_dark, 0.72)
-    add_bartizan("bt_t3", (-1.52, 0.02, 2.74), mat_stone, mat_trim, mat_roof, mat_gold, mat_dark, 0.58)
-    add_bartizan("bt_t4", (-0.18, 0.02, 2.74), mat_stone, mat_trim, mat_roof, mat_gold, mat_dark, 0.58)
-    add_bartizan("bt_t5", (-1.52, 1.34, 2.74), mat_stone, mat_trim, mat_roof, mat_gold, mat_dark, 0.58)
-    add_bartizan("bt_t6", (-0.18, 1.34, 2.74), mat_stone, mat_trim, mat_roof, mat_gold, mat_dark, 0.58)
+    #    Authentic FLAT crenellated stone terrace roof (NO red pyramid house roof!)
+    add_box("bt_lower", (1.88, 1.72, 0.84), (-0.85, -0.45, 0.58), mat_stone, uv_scale=0.52)
+    add_box("bt_keep", (1.42, 1.36, 2.58), (-0.85, 0.68, 1.50), mat_stone, uv_scale=0.52)
+    add_box("bt_mid_cornice", (1.52, 1.46, 0.12), (-0.85, 0.68, 2.18), mat_stone, uv_scale=0.60)
+    # Corbelled upper parapet & FLAT recessed limestone terrace deck
+    add_box("bt_gallery", (1.62, 1.56, 0.22), (-0.85, 0.68, 2.82), mat_stone, uv_scale=0.55)
+    add_box("bt_terrace_floor", (1.34, 1.28, 0.10), (-0.85, 0.68, 2.94), mat_cobble, uv_scale=0.60)
+    # Full ring of squared crenellated stone merlons around the flat upper roof!
+    for i in range(5):
+        mx = -1.48 + i * 0.315
+        add_box(f"bt_mf_{i}", (0.17, 0.13, 0.22), (mx, -0.04, 3.04), mat_stone, uv_scale=0.8, bevel_w=0.015)
+        add_box(f"bt_mb_{i}", (0.17, 0.13, 0.22), (mx, 1.40, 3.04), mat_stone, uv_scale=0.8, bevel_w=0.015)
+    for i in range(4):
+        my = 0.20 + i * 0.32
+        add_box(f"bt_ml_{i}", (0.13, 0.17, 0.22), (-1.60, my, 3.04), mat_stone, uv_scale=0.8, bevel_w=0.015)
+        add_box(f"bt_mr_{i}", (0.13, 0.17, 0.22), (-0.10, my, 3.04), mat_stone, uv_scale=0.8, bevel_w=0.015)
+    # Lower bastion merlons
+    for i in range(5):
+        mx = -1.62 + i * 0.38
+        add_box(f"bt_bmf_{i}", (0.19, 0.13, 0.20), (mx, -1.24, 1.08), mat_stone, uv_scale=0.8, bevel_w=0.015)
+    # Small flat-terrace central flagstaff & pennant (NO pyramid roof!)
+    add_cyl("bt_pole", 0.025, 0.018, 0.95, 8, (-0.85, 0.68, 3.44), mat_gold)
+    add_box("bt_flag", (0.52, 0.03, 0.18), (-0.58, 0.68, 3.78), mat_trim, bevel_w=0.005)
+    # Projecting Manueline loggia balcony on front keep facade
+    add_box("bt_loggia", (0.96, 0.34, 0.12), (-0.85, -0.06, 1.56), mat_stone, uv_scale=0.7)
+    add_box("bt_loggia_rail", (0.96, 0.08, 0.20), (-0.85, -0.20, 1.70), mat_stone, uv_scale=0.7)
+    for lx in (-1.24, -0.85, -0.46):
+        add_cyl(f"bt_lcol_{lx:.2f}", 0.035, 0.032, 0.44, 10, (lx, -0.18, 1.88), mat_stone)
+    # 6 Stone bartizan watchtowers with small stone cupolas (matches real Lisbon Belém Tower!)
+    add_bartizan("bt_t1", (-1.74, -1.24, 0.94), mat_stone, mat_trim, mat_stone, mat_gold, mat_dark, 0.72)
+    add_bartizan("bt_t2", (0.04, -1.24, 0.94), mat_stone, mat_trim, mat_stone, mat_gold, mat_dark, 0.72)
+    add_bartizan("bt_t3", (-1.58, -0.04, 2.74), mat_stone, mat_trim, mat_stone, mat_gold, mat_dark, 0.56)
+    add_bartizan("bt_t4", (-0.12, -0.04, 2.74), mat_stone, mat_trim, mat_stone, mat_gold, mat_dark, 0.56)
+    add_bartizan("bt_t5", (-1.58, 1.40, 2.74), mat_stone, mat_trim, mat_stone, mat_gold, mat_dark, 0.56)
+    add_bartizan("bt_t6", (-0.12, 1.40, 2.74), mat_stone, mat_trim, mat_stone, mat_gold, mat_dark, 0.56)
     for wx in (-1.15, -0.55):
-        add_box(f"bt_wf_{wx:.2f}", (0.18, 0.06, 0.32), (wx, -0.02, 2.18), mat_dark)
-    add_box("bt_door", (0.28, 0.06, 0.44), (-0.85, -1.30, 0.52), mat_dark)
+        add_box(f"bt_wf_{wx:.2f}", (0.18, 0.06, 0.34), (wx, -0.02, 2.42), mat_dark, bevel_w=0.006)
+    add_box("bt_door", (0.28, 0.06, 0.44), (-0.85, -1.30, 0.52), mat_dark, bevel_w=0.006)
 
     # 3. 8 varied European half-timbered red-roofed village houses clustered organically!
     houses = [

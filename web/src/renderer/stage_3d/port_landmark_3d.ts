@@ -134,9 +134,10 @@ export function buildPortLandmark3D(
             normalScale: new THREE.Vector2(1.35, 1.35),
             gradientMap: toonRamp,
           });
-          const edges = new THREE.EdgesGeometry(obj.geometry, 42);
-          if (edges.attributes.position && edges.attributes.position.count > 0 && edges.attributes.position.count < 360) {
-            obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.28 })));
+          // Fine delicate MOONTOWN sepia pen-and-ink linework on ALL roofs, ridges, merlons & timber frames!
+          const edges = new THREE.EdgesGeometry(obj.geometry, 32);
+          if (edges.attributes.position && edges.attributes.position.count > 0 && edges.attributes.position.count < 6000) {
+            obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.40 })));
           }
         }
       });
