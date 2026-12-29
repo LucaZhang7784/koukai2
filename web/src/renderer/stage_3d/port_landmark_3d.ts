@@ -121,11 +121,11 @@ export function buildPortLandmark3D(
           }
           const baseCol = srcMat?.color ? srcMat.color.clone() : new THREE.Color(0xffffff);
           const nm = srcMat?.name || "";
-          // Soft sunlit MOONTOWN gouache mid-tones matching Behance screenshots!
-          if (nm.includes("Terracotta")) baseCol.multiplyScalar(0.92);
-          else if (nm.includes("Limestone") || nm.includes("Plaster")) baseCol.multiplyScalar(0.88);
-          else if (nm.includes("Cypress") || nm.includes("Bush")) baseCol.multiplyScalar(0.92);
-          else baseCol.multiplyScalar(0.90);
+          // Bright airy sunlit MOONTOWN daylight mid-tones (crisp, luminous, translucent!)
+          if (nm.includes("Terracotta")) baseCol.multiplyScalar(1.04);
+          else if (nm.includes("Limestone") || nm.includes("Plaster")) baseCol.multiplyScalar(1.02);
+          else if (nm.includes("Cypress") || nm.includes("Bush")) baseCol.multiplyScalar(1.05);
+          else baseCol.multiplyScalar(1.0);
           obj.material = new THREE.MeshToonMaterial({
             name: nm,
             color: baseCol,

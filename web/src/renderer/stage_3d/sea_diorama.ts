@@ -49,12 +49,12 @@ function dirToYaw(dir: number): number {
   return -(((dir % 8) + 8) % 8) * (Math.PI / 4);
 }
 
-// 3-step matte Morandi gouache toon ramp (matches MOONTOWN warm sepia shadow contrast!)
+// 3-step airy sunlit Morandi gouache toon ramp (luminous pastel shadows, NEVER murky!)
 function buildToonRamp(): THREE.DataTexture {
   const data = new Uint8Array([
-    168, 162, 154, 255,
-    218, 214, 206, 255,
-    252, 248, 240, 255,
+    214, 210, 204, 255,
+    238, 236, 230, 255,
+    255, 255, 255, 255,
   ]);
   const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
   tex.minFilter = THREE.NearestFilter;
@@ -196,11 +196,11 @@ class SeaDioramaEngine {
 
     this.camera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 240);
 
-    // Soft sunlit Morandi daylight without whitewash (remove RoomEnvironment IBL blowout!)
-    this.hemiLight = new THREE.HemisphereLight(0xf6eedf, 0x7e8a8d, 0.85);
+    // Airy high-key sunlit Morandi daylight matching MOONTOWN storybook paintings
+    this.hemiLight = new THREE.HemisphereLight(0xfffdf5, 0xb8c8c4, 1.08);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff1d8, 0.78);
+    this.sunLight = new THREE.DirectionalLight(0xfff9ea, 0.95);
     this.sunLight.position.set(20, 26, 16);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
@@ -364,19 +364,19 @@ class SeaDioramaEngine {
   }
 
   applyAtmosphere(mode: SeaDioramaFrame["timeMode"]) {
-    // High-key powdery sunlit cream-cerulean sky & aerial-perspective fog matching MOONTOWN screenshots!
-    let sky = 0xb8cdd4; let seaTint = 0x9ec8da; let hemiSky = 0xfefaf0; let hemiGnd = 0x9eb2b4;
-    let sunCol = 0xfff6e4; let sunInt = 0.86; let sunPos: [number, number, number] = [20, 26, 16];
-    let fogDens = 0.011; let lanternInt = 0.0;
+    // High-key powdery sunlit cream-cerulean sky & bright luminous ocean matching MOONTOWN screenshots!
+    let sky = 0xcbe0e6; let seaTint = 0xb8e0ee; let hemiSky = 0xfffdf5; let hemiGnd = 0xb8c8c4;
+    let sunCol = 0xfff9ea; let sunInt = 0.95; let sunPos: [number, number, number] = [20, 26, 16];
+    let fogDens = 0.0085; let lanternInt = 0.0;
 
     if (mode === "dawn") {
-      sky = 0xd8c8be; seaTint = 0x9ec6d8; hemiSky = 0xfff2e4; sunCol = 0xffe4cc; sunInt = 0.84; sunPos = [28, 16, 12]; fogDens = 0.012; lanternInt = 0.9;
+      sky = 0xe2d4cc; seaTint = 0xb6dbe8; hemiSky = 0xfff6ec; sunCol = 0xffead6; sunInt = 0.92; sunPos = [28, 16, 12]; fogDens = 0.010; lanternInt = 0.7;
     } else if (mode === "dusk") {
-      sky = 0xcbb5ac; seaTint = 0x90b9cc; hemiSky = 0xfde2cf; sunCol = 0xffcfa8; sunInt = 0.82; sunPos = [-28, 14, 12]; fogDens = 0.012; lanternInt = 1.4;
+      sky = 0xd6c2b8; seaTint = 0xa8cedc; hemiSky = 0xffe8d8; sunCol = 0xffd7b4; sunInt = 0.90; sunPos = [-28, 14, 12]; fogDens = 0.010; lanternInt = 1.2;
     } else if (mode === "night") {
-      sky = 0x4f6b82; seaTint = 0x7ba2be; hemiSky = 0xa9bfd4; hemiGnd = 0x52687c; sunCol = 0xcadbee; sunInt = 0.58; sunPos = [-14, 24, -12]; fogDens = 0.012; lanternInt = 2.8;
+      sky = 0x5c7a92; seaTint = 0x8eb6cf; hemiSky = 0xbcd0e2; hemiGnd = 0x627a8e; sunCol = 0xd6e4f2; sunInt = 0.66; sunPos = [-14, 24, -12]; fogDens = 0.011; lanternInt = 2.8;
     } else if (mode === "storm" || mode === "overcast") {
-      sky = 0x8ea3ad; seaTint = 0x92b4c6; hemiSky = 0xe8edf0; sunCol = 0xf0f4f6; sunInt = 0.68; fogDens = 0.015; lanternInt = 1.2;
+      sky = 0x9fb3bc; seaTint = 0xa8c8d8; hemiSky = 0xf0f4f6; sunCol = 0xf6f8f9; sunInt = 0.78; fogDens = 0.013; lanternInt = 1.0;
     }
     (this.scene.background as THREE.Color).setHex(sky);
     (this.scene.fog as THREE.FogExp2).color.setHex(sky);

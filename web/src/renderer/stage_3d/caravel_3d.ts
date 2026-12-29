@@ -242,8 +242,8 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
           const isGlow = Boolean(srcMat?.name?.includes("LanternGlow"));
           if (!isGlow) {
             const baseCol = srcMat?.color ? srcMat.color.clone() : new THREE.Color(0xffffff);
-            // Pull sRGB mid-tones slightly deeper/warmer like MOONTOWN illustrated wood & cream linen
-            baseCol.multiplyScalar(isSail ? 0.86 : 0.80);
+            // Bright airy sunlit oak & crisp ivory linen sails matching MOONTOWN daylight
+            baseCol.multiplyScalar(isSail ? 1.02 : 0.98);
             obj.material = new THREE.MeshToonMaterial({
               name: srcMat?.name || "",
               color: baseCol,
