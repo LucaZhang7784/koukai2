@@ -1,5 +1,6 @@
-// renderer/stage_3d/port_landmark_3d.ts — 风格化 MOONTOWN 3D 港口地标模型（深基座防斜坡穿模，含码头灯塔与迎风旗帜）
+// renderer/stage_3d/port_landmark_3d.ts — 优先加载本地 Hunyuan3D-2 高精 sculpted .glb 港口地标 + 深基座防穿模
 import * as THREE from "three";
+import { loadGlbModel } from "./glb_loader.ts";
 
 export interface PortLandmarkRig {
   group: THREE.Group;
@@ -93,6 +94,48 @@ export function buildPortLandmark3D(
     gradientMap: toonRamp,
     side: THREE.DoubleSide,
   });
+
+  // For Lisbon (portId === 0): swap procedural keep with sculpted Hunyuan3D-2 Belém Tower .glb!
+  if (portId === 0) {
+    const glbGroup = new THREE.Group();
+    glbGroup.position.set(0, -0.35, 0);
+    // Keep a deep limestone foundation skirt underneath so it never floats on coastal slopes
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.92, 1.45, 8), stoneMat);
+    skirt.position.set(0, -0.68, 0);
+    skirt.rotation.y = Math.PI / 8;
+    skirt.receiveShadow = true;
+    glbGroup.add(skirt);
+
+    const beaconMat = new THREE.MeshStandardMaterial({ color: 0xf7d882, emissive: 0xffb84c, emissiveIntensity: 0.25, roughness: 0.35 });
+    const beaconLight = new THREE.PointLight(0xffcb7a, 0.0, 11.0, 1.4);
+    beaconLight.position.set(0, 2.2, 1.6);
+    glbGroup.add(beaconLight);
+
+    const flagGeo = new THREE.PlaneGeometry(0.01, 0.01);
+    const pennant = new THREE.Mesh(flagGeo, flagMat);
+    pennant.visible = false;
+    glbGroup.add(pennant);
+
+    loadGlbModel("/assets/art/3d/glb/port_000_belem_final.glb", 4.15, true).then(glb => {
+      if (!glb) return;
+      glb.rotation.y = Math.PI * 0.15;
+      glb.traverse(obj => {
+        if (obj instanceof THREE.Mesh) {
+          obj.material = new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            color: 0xaba69e,
+            roughness: 0.94,
+            metalness: 0.0,
+            envMapIntensity: 0.10,
+          });
+        }
+      });
+      glbGroup.add(glb);
+    });
+
+    glbGroup.rotation.y = seaAngleRad;
+    return { group: glbGroup, beaconLight, beaconMat, pennant };
+  }
 
   // 1. Deep beveled foundation bastion plinth (extends to y = -1.45 -> ZERO slope clipping!)
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.88, 1.85, 8), stoneMat);

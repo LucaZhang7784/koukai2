@@ -1,5 +1,6 @@
-// renderer/stage_3d/caravel_3d.ts — 直接加载并渲染 tools/model_3d_ship_moontown.py 导出的已验收 3D 船模与实装贴图
+// renderer/stage_3d/caravel_3d.ts — 优先加载本地 Hunyuan3D-2 高精 sculpted .glb 船模 + MOONTOWN 配色烘焙
 import * as THREE from "three";
+import { loadGlbModel } from "./glb_loader.ts";
 
 export interface CaravelAssets {
   toonRamp: THREE.DataTexture;
@@ -216,11 +217,33 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
   const hull = new THREE.Group();
   root.add(hull);
 
-  // Load the EXACT approved MOONTOWN 3D ship geometry & clean gouache textures
-  const url = isHero ? "/assets/art/3d/ship_caravel.json" : "/assets/art/3d/ship_carrack.json";
-  fetchShipJson(url)
-    .then(data => mountExportedShip(hull, data, a.toonRamp, isHero, isEnemy))
-    .catch(err => console.warn("[caravel_3d] load failed:", err));
+  // Load the high-detail locally-generated Hunyuan3D-2 + MOONTOWN-baked .glb ship (28k faces)!
+  const fallback = () => {
+    const url = isHero ? "/assets/art/3d/ship_caravel.json" : "/assets/art/3d/ship_carrack.json";
+    fetchShipJson(url)
+      .then(data => mountExportedShip(hull, data, a.toonRamp, isHero, isEnemy))
+      .catch(err => console.warn("[caravel_3d] load failed:", err));
+  };
+
+  loadGlbModel("/assets/art/3d/glb/ship_caravel_final.glb", isHero ? 2.65 : 2.15, true)
+    .then(glb => {
+      if (!glb) { fallback(); return; }
+      // Align sculpted caravel bow toward -Z (matches dirToYaw)
+      glb.rotation.y = Math.PI / 2;
+      glb.traverse(obj => {
+        if (obj instanceof THREE.Mesh) {
+          obj.material = new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            color: isHero ? 0xaba69e : isEnemy ? 0xa08e84 : 0xa59f96,
+            roughness: 0.92,
+            metalness: 0.0,
+            envMapIntensity: 0.12,
+          });
+        }
+      });
+      hull.add(glb);
+    })
+    .catch(() => fallback());
 
   // Crisp soft white foamy waterline meniscus hugging the submerged hull
   const foamGeo = new THREE.PlaneGeometry(1.35, 2.55);
