@@ -1,9 +1,9 @@
-// renderer/stage_3d/sea_diorama.ts — 航海 3D 微缩海图沙盘 (Three.js + MOONTOWN 实装贴图 & 钢笔水粉材质)
+// renderer/stage_3d/sea_diorama.ts — 航海 3D 微缩海图沙盘 (严格对齐 MOONTOWN 配色、贴图与钢笔排线)
 import * as THREE from "three";
 import { SEA_WORLD_W, SEA_WORLD_H } from "../../data/sea_map.ts";
 import { PortRegion } from "../../model/flags.ts";
-import { WorldConst } from "../../model/world_helpers.ts";
 import type { WorldModel } from "../../model/schema_views.ts";
+import { WorldConst } from "../../model/world_helpers.ts";
 
 export interface SeaDioramaNpc {
   id: number;
@@ -47,17 +47,32 @@ function dirToYaw(dir: number): number {
   return -(((dir % 8) + 8) % 8) * (Math.PI / 4);
 }
 
-function addInkOutline(mesh: THREE.Mesh, color = 0x3a2c20, scale = 1.04): THREE.Mesh {
-  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
-  const outline = new THREE.Mesh(mesh.geometry, mat);
-  outline.scale.setScalar(scale);
+// 3-step matte Morandi gouache toon ramp (keeps shadows warm & luminous — NEVER black!)
+function buildToonRamp(): THREE.DataTexture {
+  const data = new Uint8Array([
+    182, 182, 182, 255,
+    224, 224, 224, 255,
+    255, 255, 255, 255,
+  ]);
+  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Fine sepia dip-pen edge lines + backface outline (exact MOONTOWN ink #463a30)
+function addDipPenLines(mesh: THREE.Mesh, color = 0x463a30, outlineScale = 1.04): void {
+  const outline = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }));
+  outline.scale.setScalar(outlineScale);
   mesh.add(outline);
-  return outline;
+  const edges = new THREE.EdgesGeometry(mesh.geometry, 28);
+  const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.68 }));
+  mesh.add(line);
 }
 
 function loadTiledTexture(url: string, rx: number, ry: number): THREE.Texture {
-  const loader = new THREE.TextureLoader();
-  const tex = loader.load(url);
+  const tex = new THREE.TextureLoader().load(url);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(rx, ry);
@@ -66,136 +81,28 @@ function loadTiledTexture(url: string, rx: number, ry: number): THREE.Texture {
   return tex;
 }
 
-// Hand-painted MOONTOWN weathered oak wood planks texture + bump
-function buildWoodTexture(baseHex: string, seamHex: string): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
-  const size = 256;
-  const c = document.createElement("canvas"); c.width = size; c.height = size;
-  const b = document.createElement("canvas"); b.width = size; b.height = size;
-  const ctx = c.getContext("2d")!; const bctx = b.getContext("2d")!;
-  ctx.fillStyle = baseHex; ctx.fillRect(0, 0, size, size);
-  bctx.fillStyle = "#888"; bctx.fillRect(0, 0, size, size);
-
-  // Horizontal planks with fine sepia dip-pen seams & grain hatching
-  const rows = 8;
-  const rh = size / rows;
-  for (let r = 0; r < rows; r++) {
-    const y = r * rh;
-    // Subtle Morandi plank tonal shift
-    ctx.fillStyle = r % 2 === 0 ? "rgba(255,245,220,0.08)" : "rgba(40,26,14,0.08)";
-    ctx.fillRect(0, y, size, rh);
-    // Fine grain lines
-    ctx.strokeStyle = "rgba(58,40,24,0.18)";
-    ctx.lineWidth = 1;
-    for (let g = 0; g < 6; g++) {
-      const gy = y + 4 + ((r * 17 + g * 29) % (rh - 8));
-      ctx.beginPath(); ctx.moveTo(0, gy); ctx.bezierCurveTo(85, gy + 2, 170, gy - 2, size, gy); ctx.stroke();
-    }
-    // Plank joint seam
-    ctx.strokeStyle = seamHex; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
-    bctx.strokeStyle = "#222"; bctx.lineWidth = 3;
-    bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(size, y); bctx.stroke();
-    // Staggered vertical butt joints & tiny iron nails
-    const jx = ((r * 97 + 40) % (size - 40)) + 20;
-    ctx.beginPath(); ctx.moveTo(jx, y); ctx.lineTo(jx, y + rh); ctx.stroke();
-    ctx.fillStyle = "#3b2c20";
-    ctx.fillRect(jx - 6, y + 6, 3, 3); ctx.fillRect(jx + 3, y + rh - 9, 3, 3);
-  }
-  const map = new THREE.CanvasTexture(c);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace;
-  const bump = new THREE.CanvasTexture(b);
-  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
-  return { map, bump };
-}
-
-// Hand-painted MOONTOWN limestone ashlar masonry with subtle windows
-function buildStoneTexture(withWindows = true): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
-  const size = 256;
-  const c = document.createElement("canvas"); c.width = size; c.height = size;
-  const b = document.createElement("canvas"); b.width = size; b.height = size;
-  const ctx = c.getContext("2d")!; const bctx = b.getContext("2d")!;
-  ctx.fillStyle = "#e6dcc5"; ctx.fillRect(0, 0, size, size);
-  bctx.fillStyle = "#999"; bctx.fillRect(0, 0, size, size);
-
-  const rows = 10; const rh = size / rows;
-  for (let r = 0; r < rows; r++) {
-    const y = r * rh;
-    const cols = 4; const cw = size / cols;
-    const off = (r % 2) * (cw * 0.5);
-    for (let col = -1; col <= cols; col++) {
-      const x = col * cw + off;
-      const shade = ((r * 31 + col * 17) % 9) / 9;
-      ctx.fillStyle = shade > 0.5 ? `rgba(176,158,128,${(shade - 0.5) * 0.25})` : `rgba(255,250,236,${(0.5 - shade) * 0.22})`;
-      ctx.fillRect(x, y, cw, rh);
-      ctx.strokeStyle = "rgba(88,72,54,0.42)"; ctx.lineWidth = 1.4;
-      ctx.strokeRect(x, y, cw, rh);
-      bctx.strokeStyle = "#333"; bctx.lineWidth = 2.2;
-      bctx.strokeRect(x, y, cw, rh);
-    }
-  }
-  if (withWindows) {
-    for (const [wx, wy] of [[44, 70], [160, 70], [44, 158], [160, 158]]) {
-      ctx.fillStyle = "#f2c87a"; // warm window core (lights up at night!)
-      ctx.strokeStyle = "#4a3828"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.roundRect(wx, wy, 36, 48, [18, 18, 2, 2]); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(wx + 18, wy); ctx.lineTo(wx + 18, wy + 48); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(wx, wy + 24); ctx.lineTo(wx + 36, wy + 24); ctx.stroke();
-    }
-  }
-  const map = new THREE.CanvasTexture(c);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace;
-  const bump = new THREE.CanvasTexture(b);
-  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
-  return { map, bump };
-}
-
-// Hand-painted MOONTOWN terracotta barrel roof tiles
-function buildRoofTexture(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
-  const size = 256;
-  const c = document.createElement("canvas"); c.width = size; c.height = size;
-  const b = document.createElement("canvas"); b.width = size; b.height = size;
-  const ctx = c.getContext("2d")!; const bctx = b.getContext("2d")!;
-  ctx.fillStyle = "#ad6d55"; ctx.fillRect(0, 0, size, size);
-  bctx.fillStyle = "#777"; bctx.fillRect(0, 0, size, size);
-  const rows = 10; const cols = 10;
-  const rh = size / rows; const cw = size / cols;
-  for (let r = 0; r < rows; r++) {
-    for (let col = 0; col < cols; col++) {
-      const x = col * cw; const y = r * rh;
-      const v = ((r * 19 + col * 37) % 11) / 11;
-      ctx.fillStyle = v > 0.6 ? "#bc7c62" : v < 0.3 ? "#955943" : "#ad6d55";
-      ctx.beginPath(); ctx.roundRect(x + 1, y + 1, cw - 2, rh - 1, [2, 2, 8, 8]); ctx.fill();
-      ctx.strokeStyle = "#4d3023"; ctx.lineWidth = 1.4; ctx.stroke();
-      bctx.fillStyle = "#bbb";
-      bctx.beginPath(); bctx.roundRect(x + 2, y + 1, cw - 4, rh - 3, [2, 2, 8, 8]); bctx.fill();
-    }
-  }
-  const map = new THREE.CanvasTexture(c);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace;
-  const bump = new THREE.CanvasTexture(b);
-  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
-  return { map, bump };
-}
-
-// Hand-painted woven sailcloth linen texture (+ optional Order-of-Christ terracotta cross)
-function buildSailTexture(baseHex: string, withCross: boolean): THREE.CanvasTexture {
+// Subtle painted sail texture using MOONTOWN cream #efe6cf + muted terracotta cross #a46a5a + sepia ink border
+function buildCrossSailTexture(baseHex: string, withCross: boolean): THREE.CanvasTexture {
   const c = document.createElement("canvas"); c.width = 256; c.height = 256;
   const ctx = c.getContext("2d")!;
   ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 256, 256);
-  // Subtle vertical sail panel seams & stitching
-  ctx.strokeStyle = "rgba(88,68,48,0.28)"; ctx.lineWidth = 2;
-  for (let x = 32; x < 256; x += 32) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+  // Subtle gouache facet patches
+  for (let i = 0; i < 18; i++) {
+    ctx.fillStyle = i % 2 === 0 ? "rgba(255,252,242,0.22)" : "rgba(182,166,138,0.12)";
+    ctx.beginPath();
+    const x = (i * 53) % 256, y = (i * 89) % 256;
+    ctx.moveTo(x, y); ctx.lineTo(x + 48, y + 12); ctx.lineTo(x + 22, y + 54); ctx.closePath(); ctx.fill();
   }
-  ctx.strokeStyle = "rgba(70,58,48,0.52)"; ctx.lineWidth = 5;
-  ctx.strokeRect(2, 2, 252, 252);
+  ctx.strokeStyle = "rgba(70,58,48,0.24)"; ctx.lineWidth = 2;
+  for (let x = 42; x < 256; x += 42) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke(); }
+  ctx.strokeStyle = "#463a30"; ctx.lineWidth = 5; ctx.strokeRect(2, 2, 252, 252);
   if (withCross) {
     ctx.fillStyle = "#a46a5a"; ctx.strokeStyle = "#463a30"; ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(108, 44); ctx.lineTo(148, 44); ctx.lineTo(140, 108);
-    ctx.lineTo(204, 100); ctx.lineTo(204, 148); ctx.lineTo(140, 140);
-    ctx.lineTo(148, 208); ctx.lineTo(108, 208); ctx.lineTo(116, 140);
-    ctx.lineTo(52, 148); ctx.lineTo(52, 100); ctx.lineTo(116, 108);
+    ctx.moveTo(108, 42); ctx.lineTo(148, 42); ctx.lineTo(140, 108);
+    ctx.lineTo(206, 100); ctx.lineTo(206, 148); ctx.lineTo(140, 140);
+    ctx.lineTo(148, 210); ctx.lineTo(108, 210); ctx.lineTo(116, 140);
+    ctx.lineTo(50, 148); ctx.lineTo(50, 100); ctx.lineTo(116, 108);
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
@@ -203,37 +110,43 @@ function buildSailTexture(baseHex: string, withCross: boolean): THREE.CanvasText
   return tex;
 }
 
-interface SharedMaterials {
+interface SharedAssets {
+  toonRamp: THREE.DataTexture;
   seaMap: THREE.Texture;
   landMap: THREE.Texture;
-  coastMap: THREE.Texture;
-  heroWood: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture };
-  npcWood: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture };
+  paperMosaic: THREE.Texture;
   heroMainSail: THREE.CanvasTexture;
   creamSail: THREE.CanvasTexture;
   npcSail: THREE.CanvasTexture;
-  stoneWall: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture };
-  stonePlain: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture };
-  roofTile: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture };
+  portTexCache: Map<number, THREE.Texture>;
 }
 
-let sharedMats: SharedMaterials | null = null;
-function getSharedMaterials(): SharedMaterials {
-  if (sharedMats) return sharedMats;
-  sharedMats = {
+let sharedAssets: SharedAssets | null = null;
+function getAssets(): SharedAssets {
+  if (sharedAssets) return sharedAssets;
+  sharedAssets = {
+    toonRamp: buildToonRamp(),
     seaMap: loadTiledTexture("/assets/art/battle/sea_tex.png", 9, 9),
-    landMap: loadTiledTexture("/assets/art/battle/land_tex.png", 10, 10),
-    coastMap: loadTiledTexture("/assets/art/battle/coast_tex.png", 10, 10),
-    heroWood: buildWoodTexture("#8b6342", "#3a2718"),
-    npcWood: buildWoodTexture("#6b594b", "#32261e"),
-    heroMainSail: buildSailTexture("#f0e7d1", true),
-    creamSail: buildSailTexture("#ebe2cc", false),
-    npcSail: buildSailTexture("#d4cbb8", false),
-    stoneWall: buildStoneTexture(true),
-    stonePlain: buildStoneTexture(false),
-    roofTile: buildRoofTexture(),
+    landMap: loadTiledTexture("/assets/art/battle/land_tex.png", 9, 9),
+    paperMosaic: loadTiledTexture("/assets/art/ui/mt_mosaic_light.png", 2, 2),
+    heroMainSail: buildCrossSailTexture("#f2ead6", true),
+    creamSail: buildCrossSailTexture("#ece3cc", false),
+    npcSail: buildCrossSailTexture("#dfd7c4", false),
+    portTexCache: new Map(),
   };
-  return sharedMats;
+  return sharedAssets;
+}
+
+function getPortLandmarkTex(id: number): THREE.Texture {
+  const assets = getAssets();
+  let t = assets.portTexCache.get(id);
+  if (!t) {
+    t = new THREE.TextureLoader().load(`/assets/art/port_landmarks/port_${String(id).padStart(3, "0")}.png`);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    assets.portTexCache.set(id, t);
+  }
+  return t;
 }
 
 interface ShipRig {
@@ -247,23 +160,26 @@ interface ShipRig {
 }
 
 function buildCaravel3D(isHero: boolean, isEnemy = false): ShipRig {
-  const mats = getSharedMaterials();
+  const a = getAssets();
   const root = new THREE.Group();
   const hull = new THREE.Group();
   root.add(hull);
 
-  const wood = isHero ? mats.heroWood : mats.npcWood;
-  const hullMat = new THREE.MeshStandardMaterial({
-    map: wood.map, bumpMap: wood.bump, bumpScale: 0.04,
-    roughness: 0.9, metalness: 0.0, color: isEnemy ? 0xc2a89f : 0xffffff,
+  // Use real MOONTOWN faceted paper mosaic texture tinted in approved warm Morandi oak!
+  const hullMat = new THREE.MeshToonMaterial({
+    color: isHero ? 0xb59168 : isEnemy ? 0x8e6b5e : 0x99836a,
+    map: a.paperMosaic,
+    gradientMap: a.toonRamp,
   });
-  const deckMat = new THREE.MeshStandardMaterial({
-    map: wood.map, roughness: 0.92, metalness: 0.0, color: 0xcab08d,
+  const deckMat = new THREE.MeshToonMaterial({
+    color: isHero ? 0xd2b894 : 0xbca78a,
+    map: a.paperMosaic,
+    gradientMap: a.toonRamp,
   });
-  const mastMat = new THREE.MeshStandardMaterial({ color: 0x563c27, roughness: 0.95 });
+  const mastMat = new THREE.MeshToonMaterial({ color: 0x6e533b, gradientMap: a.toonRamp });
 
-  // Sculpted tapered hull body (bow points -Z)
-  const hullGeo = new THREE.BoxGeometry(0.96, 0.5, 2.15, 1, 1, 4);
+  // Tapered hull body (bow points -Z)
+  const hullGeo = new THREE.BoxGeometry(0.96, 0.48, 2.15, 1, 1, 4);
   const pos = hullGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
@@ -276,31 +192,31 @@ function buildCaravel3D(isHero: boolean, isEnemy = false): ShipRig {
   const hullMesh = new THREE.Mesh(hullGeo, hullMat);
   hullMesh.position.y = 0.22;
   hullMesh.castShadow = true; hullMesh.receiveShadow = true;
-  addInkOutline(hullMesh, 0x38281c, 1.045);
+  addDipPenLines(hullMesh, 0x463a30, 1.04);
   hull.add(hullMesh);
 
-  // Raised quarterdeck + forecastle
-  const poop = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.36, 0.72), deckMat);
+  // Raised quarterdeck
+  const poop = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.34, 0.7), deckMat);
   poop.position.set(0, 0.56, 0.66);
   poop.castShadow = true;
-  addInkOutline(poop, 0x38281c, 1.045);
+  addDipPenLines(poop, 0x463a30, 1.04);
   hull.add(poop);
 
   // Bowsprit (-Z)
-  const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.05, 1.05, 6), mastMat);
+  const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.048, 1.02, 6), mastMat);
   bowsprit.rotation.x = Math.PI * 0.38;
-  bowsprit.position.set(0, 0.64, -1.32);
+  bowsprit.position.set(0, 0.62, -1.3);
   hull.add(bowsprit);
 
-  // 3 masts with textured linen sails + fine sepia stays
+  // 3 masts with MOONTOWN billowing cream linen sails
   const masts: [number, number, number][] = [
-    [-0.62, 1.56, 0.6],
-    [0.04, 2.15, 0.92],
-    [0.68, 1.32, 0.5],
+    [-0.6, 1.54, 0.6],
+    [0.04, 2.12, 0.92],
+    [0.66, 1.3, 0.5],
   ];
   for (let idx = 0; idx < masts.length; idx++) {
     const [mz, mh, sw] = masts[idx];
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.048, mh, 6), mastMat);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.046, mh, 6), mastMat);
     mast.position.set(0, 0.38 + mh / 2, mz);
     mast.castShadow = true;
     hull.add(mast);
@@ -314,45 +230,45 @@ function buildCaravel3D(isHero: boolean, isEnemy = false): ShipRig {
       sp.setZ(i, -(1 - sx * sx * 0.4) * (1 - sy * sy * 0.65) * 0.25);
     }
     sGeo.computeVertexNormals();
-    const sTex = idx === 1 && isHero ? mats.heroMainSail : isHero ? mats.creamSail : mats.npcSail;
+    const sTex = idx === 1 && isHero ? a.heroMainSail : isHero ? a.creamSail : a.npcSail;
     const sail = new THREE.Mesh(
       sGeo,
-      new THREE.MeshStandardMaterial({ map: sTex, roughness: 0.96, metalness: 0.0, side: THREE.DoubleSide }),
+      new THREE.MeshToonMaterial({ map: sTex, gradientMap: a.toonRamp, side: THREE.DoubleSide }),
     );
     sail.position.set(0, 0.52 + mh * 0.54, mz - 0.07);
     sail.castShadow = true;
     hull.add(sail);
   }
 
-  // Pennant flag
+  // Terracotta pennant flag
   const penGeo = new THREE.PlaneGeometry(0.58, 0.14, 3, 1);
   penGeo.translate(0.29, 0, 0);
   const pennant = new THREE.Mesh(
     penGeo,
     new THREE.MeshBasicMaterial({ color: isHero ? 0xa46a5a : isEnemy ? 0x7c443c : 0x607382, side: THREE.DoubleSide }),
   );
-  pennant.position.set(0, 2.52, 0.04);
+  pennant.position.set(0, 2.48, 0.04);
   hull.add(pennant);
 
-  // Warm stern lantern
-  const lanternGlow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffd07a }));
-  lanternGlow.position.set(0, 0.82, 1.04);
+  // Subtle warm stern lantern
+  const lanternGlow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: 0xf4c878 }));
+  lanternGlow.position.set(0, 0.8, 1.04);
   hull.add(lanternGlow);
   let lantern: THREE.PointLight | null = null;
   if (isHero) {
-    lantern = new THREE.PointLight(0xffbe66, 0.0, 10.0, 1.5);
+    lantern = new THREE.PointLight(0xffcb7a, 0.0, 10.0, 1.4);
     lantern.position.set(0, 1.2, 1.15);
     hull.add(lantern);
   }
 
-  // Soft V-shaped wake
+  // Soft parchment V-shaped wake
   const wakeGeo = new THREE.PlaneGeometry(1.5, 2.4);
   wakeGeo.rotateX(-Math.PI / 2);
   const wCanvas = document.createElement("canvas"); wCanvas.width = 64; wCanvas.height = 64;
   const wctx = wCanvas.getContext("2d")!;
   const grad = wctx.createLinearGradient(0, 0, 0, 64);
-  grad.addColorStop(0, "rgba(235,227,208,0.48)");
-  grad.addColorStop(1, "rgba(235,227,208,0.0)");
+  grad.addColorStop(0, "rgba(245,238,219,0.52)");
+  grad.addColorStop(1, "rgba(245,238,219,0.0)");
   wctx.strokeStyle = grad; wctx.lineWidth = 4;
   wctx.beginPath(); wctx.moveTo(32, 2); wctx.lineTo(5, 62); wctx.stroke();
   wctx.beginPath(); wctx.moveTo(32, 2); wctx.lineTo(59, 62); wctx.stroke();
@@ -363,52 +279,8 @@ function buildCaravel3D(isHero: boolean, isEnemy = false): ShipRig {
   wake.position.set(0, 0.05, 1.95);
   root.add(wake);
 
-  root.scale.setScalar(isHero ? 1.22 : 0.96);
+  root.scale.setScalar(isHero ? 1.2 : 0.96);
   return { root, hull, pennant, lantern, wake, yaw: 0, bank: 0 };
-}
-
-function buildPortBeacon3D(isMajor: boolean): THREE.Group {
-  const mats = getSharedMaterials();
-  const g = new THREE.Group();
-  const wallMat = new THREE.MeshStandardMaterial({
-    map: mats.stoneWall.map, bumpMap: mats.stoneWall.bump, bumpScale: 0.04, roughness: 0.92,
-  });
-  const towerMat = new THREE.MeshStandardMaterial({
-    map: mats.stonePlain.map, bumpMap: mats.stonePlain.bump, bumpScale: 0.05, roughness: 0.92,
-  });
-  const roofMat = new THREE.MeshStandardMaterial({
-    map: mats.roofTile.map, bumpMap: mats.roofTile.bump, bumpScale: 0.06, roughness: 0.88,
-  });
-
-  const th = isMajor ? 2.3 : 1.55;
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.46, th, 8), towerMat);
-  tower.position.y = th / 2; tower.castShadow = true;
-  addInkOutline(tower, 0x3b2d22, 1.05);
-  g.add(tower);
-
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.68, 8), roofMat);
-  roof.position.y = th + 0.34; roof.castShadow = true;
-  addInkOutline(roof, 0x3b2d22, 1.05);
-  g.add(roof);
-
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffd07a }));
-  lamp.position.y = th - 0.08;
-  g.add(lamp);
-
-  const houses: [number, number, number][] = isMajor
-    ? [[-0.9, 0.34, 0.45], [0.88, 0.36, 0.38], [-0.46, 0.3, -0.82], [0.74, 0.28, -0.7]]
-    : [[-0.75, 0.3, 0.38], [0.72, 0.3, -0.46]];
-  for (const [hx, hy, hz] of houses) {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, hy * 2, 0.52), wallMat);
-    body.position.set(hx, hy, hz); body.castShadow = true;
-    addInkOutline(body, 0x3b2d22, 1.05);
-    g.add(body);
-    const hr = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.38, 4), roofMat);
-    hr.rotation.y = Math.PI / 4;
-    hr.position.set(hx, hy * 2 + 0.18, hz); hr.castShadow = true;
-    g.add(hr);
-  }
-  return g;
 }
 
 class SeaDioramaEngine {
@@ -420,7 +292,7 @@ class SeaDioramaEngine {
   sunLight: THREE.DirectionalLight;
   seaGeo: THREE.PlaneGeometry;
   seaBasePos: Float32Array;
-  seaMat: THREE.MeshStandardMaterial;
+  seaMat: THREE.MeshToonMaterial;
   terrainGroup: THREE.Group;
   portsGroup: THREE.Group;
   npcsGroup: THREE.Group;
@@ -429,6 +301,7 @@ class SeaDioramaEngine {
   lastPatchKey = "";
   lastAnchorX = 0;
   lastAnchorY = 0;
+  heightSampler: ((dx: number, dz: number) => number) | null = null;
   camDist = 26;
   camPitch = 0.72;
   camYawOffset = 0.0;
@@ -437,7 +310,7 @@ class SeaDioramaEngine {
   lastPtrY = 0;
 
   constructor(host: HTMLElement) {
-    const mats = getSharedMaterials();
+    const a = getAssets();
     this.canvas = document.createElement("canvas");
     this.canvas.className = "uw2-sea-3d-canvas";
     this.canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:1;display:block;";
@@ -447,20 +320,22 @@ class SeaDioramaEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    // CRITICAL: NoToneMapping preserves exact approved MOONTOWN sunlit Morandi hex values!
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x627c88);
-    this.scene.fog = new THREE.FogExp2(0x627c88, 0.012);
+    this.scene.background = new THREE.Color(0x6e8b96);
+    this.scene.fog = new THREE.FogExp2(0x6e8b96, 0.011);
 
     this.camera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 220);
 
-    this.hemiLight = new THREE.HemisphereLight(0xf6eedb, 0x3b4d5a, 0.96);
+    // Bright warm parchment skylight so shadows stay soft & sunlit (MOONTOWN red line!)
+    this.hemiLight = new THREE.HemisphereLight(0xfbf4e4, 0x8ea0ab, 1.05);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff0d2, 1.48);
-    this.sunLight.position.set(22, 24, 14);
+    this.sunLight = new THREE.DirectionalLight(0xfff4df, 0.92);
+    this.sunLight.position.set(20, 26, 16);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 2;
@@ -473,15 +348,14 @@ class SeaDioramaEngine {
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight);
 
-    // Textured animated ocean using our real seamless crest-free MOONTOWN sea_tex.png!
+    // Textured animated Morandi ocean using our real seamless crest-free sea_tex.png!
     this.seaGeo = new THREE.PlaneGeometry(PATCH_HALF * 3.0, PATCH_HALF * 3.0, 64, 64);
     this.seaGeo.rotateX(-Math.PI / 2);
     this.seaBasePos = Float32Array.from(this.seaGeo.attributes.position.array as Float32Array);
-    this.seaMat = new THREE.MeshStandardMaterial({
-      map: mats.seaMap,
-      roughness: 0.72,
-      metalness: 0.08,
-      flatShading: true,
+    this.seaMat = new THREE.MeshToonMaterial({
+      color: 0xffffff,
+      map: a.seaMap,
+      gradientMap: a.toonRamp,
     });
     const seaMesh = new THREE.Mesh(this.seaGeo, this.seaMat);
     seaMesh.receiveShadow = true;
@@ -525,29 +399,33 @@ class SeaDioramaEngine {
   }
 
   applyAtmosphere(mode: SeaDioramaFrame["timeMode"]) {
-    let sky = 0x627c88; let seaTint = 0xdbe8ee; let hemiSky = 0xf5ecd9; let sunCol = 0xfff0d2; let sunInt = 1.48;
-    let sunPos: [number, number, number] = [22, 24, 14]; let fogDens = 0.012; let lanternInt = 0.0;
+    // Daylight-washed Morandi hues across ALL times — even night stays dusty twilight slate-blue!
+    let sky = 0x7b98a2; let seaTint = 0xffffff; let hemiSky = 0xfdf7ea; let hemiGnd = 0x9aaab2;
+    let sunCol = 0xfff5e0; let sunInt = 0.88; let sunPos: [number, number, number] = [20, 26, 16];
+    let fogDens = 0.010; let lanternInt = 0.0;
+
     if (mode === "dawn") {
-      sky = 0xa79589; seaTint = 0xccb8b0; hemiSky = 0xf5d6bd; sunCol = 0xffc899; sunInt = 1.15; sunPos = [28, 14, 10]; fogDens = 0.014; lanternInt = 1.5;
+      sky = 0xc5b2a4; seaTint = 0xe6d6cf; hemiSky = 0xfce7d6; sunCol = 0xffd7b5; sunInt = 0.82; sunPos = [28, 16, 12]; fogDens = 0.012; lanternInt = 0.9;
     } else if (mode === "dusk") {
-      sky = 0x8d7570; seaTint = 0xbda7a2; hemiSky = 0xebbda0; sunCol = 0xffab78; sunInt = 1.1; sunPos = [-28, 12, 12]; fogDens = 0.014; lanternInt = 2.4;
+      sky = 0xb4988f; seaTint = 0xd6c2bc; hemiSky = 0xf7dac6; sunCol = 0xffc49c; sunInt = 0.8; sunPos = [-28, 14, 12]; fogDens = 0.012; lanternInt = 1.4;
     } else if (mode === "night") {
-      sky = 0x263544; seaTint = 0x5c7288; hemiSky = 0x7f99b3; sunCol = 0xa8c2dd; sunInt = 0.65; sunPos = [-14, 24, -12]; fogDens = 0.015; lanternInt = 4.6;
+      // Soft dusty twilight slate-blue — readable like an illuminated night atlas, NEVER pitch black!
+      sky = 0x455c70; seaTint = 0x8ea6bc; hemiSky = 0xa9bfd4; hemiGnd = 0x52687c; sunCol = 0xcadbee; sunInt = 0.56; sunPos = [-14, 24, -12]; fogDens = 0.012; lanternInt = 2.8;
     } else if (mode === "storm" || mode === "overcast") {
-      sky = 0x52616a; seaTint = 0x8f9fa6; hemiSky = 0xc9d0d4; sunCol = 0xdce0e2; sunInt = 0.85; fogDens = 0.018; lanternInt = 2.0;
+      sky = 0x73848d; seaTint = 0xc2d0d6; hemiSky = 0xdde3e6; sunCol = 0xebeef0; sunInt = 0.65; fogDens = 0.016; lanternInt = 1.2;
     }
     (this.scene.background as THREE.Color).setHex(sky);
     (this.scene.fog as THREE.FogExp2).color.setHex(sky);
     (this.scene.fog as THREE.FogExp2).density = fogDens;
     this.seaMat.color.setHex(seaTint);
     this.hemiLight.color.setHex(hemiSky);
+    this.hemiLight.groundColor.setHex(hemiGnd);
     this.sunLight.color.setHex(sunCol);
     this.sunLight.intensity = sunInt;
     this.sunLight.position.set(sunPos[0], sunPos[1], sunPos[2]);
     if (this.heroRig.lantern) this.heroRig.lantern.intensity = lanternInt;
   }
 
-  // Smooth continuous UV-mapped low-poly terrain mesh textured with real MOONTOWN land_tex.png!
   rebuildTerrainPatch(frame: SeaDioramaFrame, ax: number, ay: number) {
     while (this.terrainGroup.children.length) {
       const ch = this.terrainGroup.children.pop() as THREE.Mesh;
@@ -555,7 +433,7 @@ class SeaDioramaEngine {
     }
     while (this.portsGroup.children.length) this.portsGroup.children.pop();
 
-    const mats = getSharedMaterials();
+    const a = getAssets();
     const span = PATCH_HALF * 2;
     const segs = span;
     const geo = new THREE.PlaneGeometry(span * TILE_SIZE, span * TILE_SIZE, segs, segs);
@@ -565,7 +443,6 @@ class SeaDioramaEngine {
     const colors = new Float32Array(pos.count * 3);
     const tmpCol = new THREE.Color();
 
-    // Sample land mask on grid + 2-pass smooth box blur for organic coastline slopes!
     const raw = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const dx = Math.round(pos.getX(i) / TILE_SIZE);
@@ -578,34 +455,32 @@ class SeaDioramaEngine {
     let hField = raw;
     for (let pass = 0; pass < 2; pass++) {
       const next = new Float32Array(pos.count);
-      for (let r = 0; r <= segs; r++) {
-        for (let c = 0; c <= segs; c++) {
-          let sum = 0, cnt = 0;
-          for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-            const rr = r + dr, cc = c + dc;
-            if (rr >= 0 && rr <= segs && cc >= 0 && cc <= segs) { sum += hField[rr * stride + cc]; cnt++; }
-          }
-          next[r * stride + c] = sum / cnt;
+      for (let r = 0; r <= segs; r++) for (let c = 0; c <= segs; c++) {
+        let sum = 0, cnt = 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr, cc = c + dc;
+          if (rr >= 0 && rr <= segs && cc >= 0 && cc <= segs) { sum += hField[rr * stride + cc]; cnt++; }
         }
+        next[r * stride + c] = sum / cnt;
       }
       hField = next;
     }
 
+    const heights = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i); const z = pos.getZ(i);
       const m = hField[i];
       const n = hash2(ax + Math.round(x), ay + Math.round(z));
-      let y = -0.75;
-      if (m > 0.06) {
-        y = -0.42 + m * 1.45 + Math.pow(m, 2.0) * (0.45 + n * 0.72);
-      }
+      let y = -0.65;
+      if (m > 0.05) y = -0.35 + m * 1.15 + Math.pow(m, 2.0) * (0.35 + n * 0.55);
+      heights[i] = y;
       pos.setY(i, y);
 
-      // Tint real land_tex.png smoothly: warm sand beach -> Morandi olive -> ochre hills
-      if (m < 0.28) tmpCol.setHex(0xdfd0ad);
-      else if (m < 0.58) tmpCol.setHex(0xc8cfb3);
-      else if (y > 1.35) tmpCol.setHex(0xbca98e);
-      else tmpCol.setHex(0xb5be9f);
+      // Keep land_tex.png PURE & sunlit! Gentle bright Morandi olive/limestone tints only!
+      if (m < 0.28) tmpCol.setHex(0xfcf4df);      // pale warm limestone shore
+      else if (m < 0.58) tmpCol.setHex(0xeef4e2); // sunlit meadow
+      else if (y > 1.05) tmpCol.setHex(0xede6d5); // warm ochre ridge
+      else tmpCol.setHex(0xe6eed6);               // olive-sage lowland
       colors[i * 3] = tmpCol.r;
       colors[i * 3 + 1] = tmpCol.g;
       colors[i * 3 + 2] = tmpCol.b;
@@ -613,19 +488,22 @@ class SeaDioramaEngine {
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
-    const terrainMat = new THREE.MeshStandardMaterial({
-      map: mats.landMap,
+    this.heightSampler = (dx: number, dz: number) => {
+      const c = Math.max(0, Math.min(segs, Math.round(dx + PATCH_HALF)));
+      const r = Math.max(0, Math.min(segs, Math.round(dz + PATCH_HALF)));
+      return Math.max(0.08, heights[r * stride + c]);
+    };
+
+    const terrainMat = new THREE.MeshToonMaterial({
+      map: a.landMap,
       vertexColors: true,
-      roughness: 0.94,
-      metalness: 0.0,
-      flatShading: true,
+      gradientMap: a.toonRamp,
     });
     const terrainMesh = new THREE.Mesh(geo, terrainMat);
-    terrainMesh.castShadow = true;
     terrainMesh.receiveShadow = true;
     this.terrainGroup.add(terrainMesh);
 
-    // Discovered port beacon clusters placed cleanly on terrain height
+    // Mount REAL approved MOONTOWN painted port_landmarks/port_XXX.png castles upright on exact terrain height!
     const model = frame.model;
     for (let id = 0; id < WorldConst.TOTAL_PORTS; id++) {
       const p = model.port(id);
@@ -633,17 +511,20 @@ class SeaDioramaEngine {
       const dx = wrapDelta(p.x - ax, SEA_WORLD_W);
       const dy = p.y - ay;
       if (Math.abs(dx) > PATCH_HALF - 2 || Math.abs(dy) > PATCH_HALF - 2) continue;
-      const eco = model.portEconomy(id);
-      const major = Math.max(eco.commerce, eco.industry) >= 500;
-      const beacon = buildPortBeacon3D(major);
-      beacon.position.set(dx * TILE_SIZE, 0.52, dy * TILE_SIZE);
-      this.portsGroup.add(beacon);
+      const tex = getPortLandmarkTex(id);
+      const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      const sp = new THREE.Sprite(spriteMat);
+      const py = this.heightSampler ? this.heightSampler(dx, dy) : 0.4;
+      sp.scale.set(4.2, 4.2, 1);
+      sp.center.set(0.5, 0.14);
+      sp.position.set(dx * TILE_SIZE, py + 0.05, dy * TILE_SIZE);
+      this.portsGroup.add(sp);
     }
   }
 
   render(frame: SeaDioramaFrame) {
     this.applyAtmosphere(frame.timeMode);
-    const mats = getSharedMaterials();
+    const a = getAssets();
 
     const ax = Math.floor(frame.heroWX);
     const ay = Math.floor(frame.heroWY);
@@ -653,14 +534,14 @@ class SeaDioramaEngine {
       this.rebuildTerrainPatch(frame, ax, ay);
     }
 
-    // Gentle scrolling UV drift + vertex wave swells on real sea_tex.png
+    // Gentle scrolling UV drift + smooth faceted vertex wave swells on real sea_tex.png
     const t = frame.timeSec;
-    mats.seaMap.offset.x = (t * 0.012) % 1;
-    mats.seaMap.offset.y = (t * 0.008) % 1;
+    a.seaMap.offset.x = (t * 0.01) % 1;
+    a.seaMap.offset.y = (t * 0.006) % 1;
     const pos = this.seaGeo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const bx = this.seaBasePos[i * 3]; const bz = this.seaBasePos[i * 3 + 2];
-      pos.setY(i, Math.sin(bx * 0.3 + t * 1.15) * 0.16 + Math.cos(bz * 0.35 - t * 0.92) * 0.13 + Math.sin((bx + bz) * 0.19 + t * 0.65) * 0.1);
+      pos.setY(i, Math.sin(bx * 0.28 + t * 1.05) * 0.12 + Math.cos(bz * 0.34 - t * 0.85) * 0.1);
     }
     pos.needsUpdate = true;
     this.seaGeo.computeVertexNormals();
@@ -681,36 +562,29 @@ class SeaDioramaEngine {
       this.heroRig.bank *= 0.92;
     }
     this.heroRig.root.rotation.y = this.heroRig.yaw;
-    this.heroRig.hull.rotation.z = this.heroRig.bank + Math.sin(t * 1.65) * 0.045;
-    this.heroRig.hull.rotation.x = Math.cos(t * 1.25) * 0.032;
-    this.heroRig.hull.position.y = Math.sin(t * 1.4) * 0.06;
+    this.heroRig.hull.rotation.z = this.heroRig.bank + Math.sin(t * 1.65) * 0.04;
+    this.heroRig.hull.rotation.x = Math.cos(t * 1.25) * 0.03;
+    this.heroRig.hull.position.y = Math.sin(t * 1.4) * 0.05;
     this.heroRig.wake.visible = !frame.heroStopped;
     this.heroRig.pennant.rotation.y = Math.sin(t * 5.5) * 0.22 + (frame.windDir * 0.18 - this.heroRig.yaw * 0.3);
 
-    // NPC ships (strictly skip any parked on land tiles!)
+    // NPC ships (strictly skip land tiles!)
     const aliveIds = new Set<number>();
     for (const nf of frame.npcFleets) {
       if (frame.isLand(Math.floor(nf.wx), Math.floor(nf.wy))) continue;
       aliveIds.add(nf.id);
       let rig = this.npcRigs.get(nf.id);
-      if (!rig) {
-        rig = buildCaravel3D(false, nf.isEnemy);
-        this.npcRigs.set(nf.id, rig);
-        this.npcsGroup.add(rig.root);
-      }
+      if (!rig) { rig = buildCaravel3D(false, nf.isEnemy); this.npcRigs.set(nf.id, rig); this.npcsGroup.add(rig.root); }
       const dx = wrapDelta(nf.wx - this.lastAnchorX, SEA_WORLD_W);
       const dz = nf.wy - this.lastAnchorY;
       rig.root.position.set(dx * TILE_SIZE, 0.04, dz * TILE_SIZE);
       rig.root.visible = Math.abs(dx) < PATCH_HALF && Math.abs(dz) < PATCH_HALF;
       if (nf.dir < 8) rig.root.rotation.y = dirToYaw(nf.dir);
-      rig.hull.rotation.z = Math.sin(t * 1.5 + nf.id) * 0.045;
-      rig.hull.position.y = Math.sin(t * 1.3 + nf.id) * 0.05;
+      rig.hull.rotation.z = Math.sin(t * 1.5 + nf.id) * 0.04;
+      rig.hull.position.y = Math.sin(t * 1.3 + nf.id) * 0.04;
     }
     for (const [id, rig] of this.npcRigs.entries()) {
-      if (!aliveIds.has(id)) {
-        this.npcsGroup.remove(rig.root);
-        this.npcRigs.delete(id);
-      }
+      if (!aliveIds.has(id)) { this.npcsGroup.remove(rig.root); this.npcRigs.delete(id); }
     }
 
     const tx = hdx * TILE_SIZE; const tz = hdz * TILE_SIZE;
