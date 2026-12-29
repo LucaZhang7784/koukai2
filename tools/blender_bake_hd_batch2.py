@@ -86,9 +86,9 @@ def _add_village(region: str):
     for i, (name, (hx, hy), rz, w, d, h) in enumerate(house_specs):
         hz = lb.hill_height(hx, hy) - 0.08
         if region == "med":
-            _add_clean_hipped_house(objs, name, (hx, hy, hz), rz, w, d, h, plasters[i % 3], med_roofs[i % 3], m["trim"], m["dark"])
+            objs += lb.add_house(name, (hx, hy, hz), rz, w, d, h, plasters[i % 3], med_roofs[i % 3], m["trim"], m["dark"])
         elif region == "india":
-            _add_clean_hipped_house(objs, name, (hx, hy, hz), rz, w, d, h, m["brick_red"] if i % 2 == 0 else m["cream_wall"], med_roofs[i % 3], m["trim"], m["dark"])
+            objs += lb.add_house(name, (hx, hy, hz), rz, w, d, h, m["brick_red"] if i % 2 == 0 else m["cream_wall"], med_roofs[i % 3], m["trim"], m["dark"])
         elif region == "islamic":
             s3.add_ottoman_house_hd(objs, name, (hx, hy, hz), w, d, h, plasters[i % 3], m["trim"], m["dome_patina"], m["dark"], rot_z=rz, with_dome=(i % 2 == 0))
         elif region == "north":
@@ -278,7 +278,13 @@ def build_085():
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.35, 2.75, m["drystone"], 1.65)
     objs.append(lb.add_box("nv", (2.68, 2.15, 1.98), (ox, oy + 0.22, bz + 0.99), m["brick_red"], bevel_w=0.024))
     objs.append(lb.add_box("fac", (2.82, 0.36, 2.88), (ox, oy - 0.88, bz + 1.44), m["cream_wall"], bevel_w=0.022))
-    objs.append(lb.add_box("dr", (0.62, 0.08, 0.98), (ox, oy - 1.08, bz + 0.52), m["dark"], bevel_w=0.008))
+    objs.append(_fit_quad_unit_uv(lb.add_box("dr", (0.62, 0.08, 0.98), (ox, oy - 1.08, bz + 0.52), m["door"], bevel_w=0.0)))
+    for wx in (-0.86, 0.86):
+        objs.append(_fit_quad_unit_uv(lb.add_box(f"gw_{wx:.2f}", (0.28, 0.06, 0.48), (ox + wx, oy - 1.08, bz + 1.56), m["glass"], bevel_w=0.0)))
+        objs.append(lb.add_box(f"gs_{wx:.2f}", (0.36, 0.10, 0.06), (ox + wx, oy - 1.09, bz + 1.30), m["stone"], bevel_w=0.01))
+    # Paired pilasters framing Baroque facade
+    for px in (-1.28, -0.58, 0.58, 1.28):
+        objs.append(lb.add_box(f"pl_{px:.2f}", (0.14, 0.12, 2.78), (ox + px, oy - 1.06, bz + 1.44), m["stone"], bevel_w=0.012))
     objs.append(_fit_quad_unit_uv(lb.add_box("rs", (0.58, 0.08, 0.58), (ox, oy - 1.08, bz + 1.78), m["rose"], bevel_w=0.0)))
     objs.append(lb.add_box("gb", (1.68, 0.34, 0.88), (ox, oy - 0.88, bz + 3.28), m["cream_wall"], bevel_w=0.02))
     objs.append(lb.add_box("crv", (0.08, 0.08, 0.52), (ox, oy - 0.88, bz + 3.92), m["dome_bronze"], bevel_w=0.008))
@@ -358,7 +364,9 @@ def build_010():
             objs.append(lb.add_box(f"cm_{tx:.1f}_{k}", (0.20, 0.14, 0.24), (tx + math.cos(ang) * 0.62, oy - 0.72 + math.sin(ang) * 0.62, bz + 2.76), m["stone"], rot=(0, 0, ang), bevel_w=0.012))
     # Pale-marble Renaissance triumphal arch squeezed heroically between the twin towers
     objs.append(lb.add_box("arc", (1.28, 0.36, 2.48), (ox, oy - 0.96, bz + 1.24), m["white_wall"], bevel_w=0.022))
-    objs.append(lb.add_box("dr", (0.58, 0.08, 1.02), (ox, oy - 1.15, bz + 0.54), m["dark"], bevel_w=0.008))
+    objs.append(lb.add_box("arc_corn", (1.42, 0.44, 0.16), (ox, oy - 0.96, bz + 2.52), m["stone"], bevel_w=0.016))
+    objs.append(_fit_quad_unit_uv(lb.add_box("dr", (0.58, 0.08, 1.02), (ox, oy - 1.15, bz + 0.54), m["door"], bevel_w=0.0)))
+    objs.append(_fit_quad_unit_uv(lb.add_box("aw_top", (0.34, 0.06, 0.46), (ox, oy - 1.15, bz + 1.88), m["glass"], bevel_w=0.0)))
     s3.bake_export_2k_ink(objs, OUT_DIR / "port_010.glb", TEX_DIR / "port_010_atlas.png", PREVIEW_DIR / "hd2_010.png")
 
 
@@ -370,8 +378,9 @@ def build_008():
     objs.append(lb.add_box("up", (3.38, 1.98, 1.18), (ox, oy, bz + 1.64), m["brick_red"], bevel_w=0.022))
     for i in range(5):
         ax = ox - 1.22 + i * 0.61
-        objs.append(lb.add_box(f"ar_{i}", (0.34, 0.08, 0.72), (ax, oy - 1.00, bz + 0.38), m["dark"], bevel_w=0.006))
-        objs.append(lb.add_box(f"uw_{i}", (0.28, 0.08, 0.54), (ax, oy - 1.00, bz + 1.64), m["dark"], bevel_w=0.006))
+        objs.append(_fit_quad_unit_uv(lb.add_box(f"ar_{i}", (0.34, 0.08, 0.72), (ax, oy - 1.00, bz + 0.38), m["door"] if i == 2 else m["glass"], bevel_w=0.0)))
+        objs.append(_fit_quad_unit_uv(lb.add_box(f"uw_{i}", (0.28, 0.08, 0.54), (ax, oy - 1.00, bz + 1.64), m["glass"], bevel_w=0.0)))
+        objs.append(lb.add_box(f"us_{i}", (0.36, 0.12, 0.06), (ax, oy - 1.01, bz + 1.35), m["stone"], bevel_w=0.01))
     import blender_bake_batch1_bespoke as b1
     objs.append(b1.add_hipped_roof("rf", 3.72, 2.28, 0.68, (ox, oy, bz + 2.23), m["lisbon_sienna"]))
     objs.append(lb.add_box("ct", (0.96, 0.96, 1.12), (ox, oy, bz + 2.98), m["cream_wall"], bevel_w=0.02))
