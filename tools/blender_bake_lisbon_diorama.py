@@ -43,9 +43,11 @@ def make_tex_mat(
     name: str,
     filename: str,
     tint=(1.0, 1.0, 1.0),
-    roughness=0.92,
+    roughness=1.0,
     nrm_filename: str | None = None,
-    nrm_str=0.45,
+    nrm_str=0.12,
+    sat=1.0,
+    val=1.0,
 ) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
@@ -56,7 +58,8 @@ def make_tex_mat(
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = 0.0
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.12
+        # Matte gouache pigment on rough watercolor paper: ZERO plastic specular sheen!
+        bsdf.inputs["Specular IOR Level"].default_value = 0.0
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     tex = nt.nodes.new("ShaderNodeTexImage")
@@ -64,18 +67,26 @@ def make_tex_mat(
     img.pack()
     tex.image = img
 
+    src_out = tex.outputs["Color"]
+    if sat != 1.0 or val != 1.0:
+        hsv = nt.nodes.new("ShaderNodeHueSaturation")
+        hsv.inputs["Saturation"].default_value = sat
+        hsv.inputs["Value"].default_value = val
+        nt.links.new(src_out, hsv.inputs["Color"])
+        src_out = hsv.outputs["Color"]
+
     if tint != (1.0, 1.0, 1.0):
         mix = nt.nodes.new("ShaderNodeMix")
         mix.data_type = "RGBA"
         mix.blend_type = "MULTIPLY"
         mix.inputs["Factor"].default_value = 1.0
         mix.inputs[7].default_value = (tint[0], tint[1], tint[2], 1.0)
-        nt.links.new(tex.outputs["Color"], mix.inputs[6])
+        nt.links.new(src_out, mix.inputs[6])
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
     else:
-        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(src_out, bsdf.inputs["Base Color"])
 
-    if nrm_filename and (TEX_DIR / nrm_filename).exists():
+    if nrm_filename and (TEX_DIR / nrm_filename).exists() and nrm_str > 0.0:
         n_tex = nt.nodes.new("ShaderNodeTexImage")
         n_img = bpy.data.images.load(str(TEX_DIR / nrm_filename))
         n_img.colorspace_settings.name = "Non-Color"
@@ -350,8 +361,8 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
         objs.append(obj)
         return obj
 
-    # Deep stone foundation tucked seamlessly into hillside slope
-    place(add_box(f"{name}_base", (w * 1.05, d * 1.05, 1.35), (0, 0, 0), mat_trim, uv_scale=0.55, bevel_w=0.015), 0, 0, -0.52)
+    # Deep stone foundation tucked seamlessly into hillside slope (warmer stone tint)
+    place(add_box(f"{name}_base", (w * 1.04, d * 1.04, 1.15), (0, 0, 0), mat_wall, uv_scale=0.52, bevel_w=0.015), 0, 0, -0.44)
     # Main stucco wall body
     place(add_box(f"{name}_body", (w, d, h), (0, 0, 0), mat_wall, uv_scale=0.45, bevel_w=0.022), 0, 0, h * 0.5 + 0.08)
     # Horizontal timber belt beam
@@ -645,11 +656,15 @@ def bake_and_export(all_objs: list[bpy.types.Object]) -> None:
     ao = np.array(img_ao.pixels[:], dtype=np.float32).reshape((res, res, 4))[:, :, 0:1]
 
     # Cool sepia-lavender AO tint in crevices (never muddy black!)
-    ao_tint = np.array([0.80, 0.77, 0.84], dtype=np.float32).reshape((1, 1, 3))
-    ao_mix = ao_tint + (1.0 - ao_tint) * np.clip(ao ** 0.85, 0.0, 1.0)
+    ao_tint = np.array([0.78, 0.74, 0.80], dtype=np.float32).reshape((1, 1, 3))
+    ao_mix = ao_tint + (1.0 - ao_tint) * np.clip(ao ** 0.88, 0.0, 1.0)
     out_rgb = np.clip(diff[:, :, :3] * ao_mix, 0.0, 1.0)
-    # Subtle warm highlights lift matching MOONTOWN sunlit watercolor feel
-    out_rgb = np.clip(out_rgb * 1.06 + 0.015, 0.0, 1.0)
+
+    # Subtle matte watercolor cotton-paper tooth + gentle gouache softening (kills plastic look!)
+    np_rng = np.random.default_rng(1522)
+    grain = np_rng.normal(0.0, 0.016, size=(res, res, 1)).astype(np.float32)
+    # Softly pull extreme bright highlights & deep darks slightly toward paper mid-tone
+    out_rgb = np.clip(out_rgb * 0.96 + 0.032 + grain, 0.0, 1.0)
 
     final_img = bpy.data.images.new("LisbonBakedFinal", width=res, height=res, alpha=False)
     rgba = np.ones((res, res, 4), dtype=np.float32)
@@ -707,22 +722,22 @@ def build_lisbon_diorama() -> None:
     clear_scene()
     setup_cycles_lighting()
 
-    mat_meadow = make_tex_mat("Meadow", "mt_meadow_real.png", tint=(0.64, 0.62, 0.44), roughness=0.98, nrm_str=0.20)
-    mat_cobble = make_tex_mat("Cobble", "mt_cobble_real.png", tint=(0.94, 0.88, 0.78), roughness=0.94, nrm_str=0.35)
-    mat_stone = make_tex_mat("Limestone", "mt_limestone_real.png", tint=(0.98, 0.92, 0.82), roughness=0.92, nrm_filename="mt_limestone_nrm.png", nrm_str=0.45)
-    mat_drystone = make_tex_mat("DryStone", "mt_drystone_real.png", tint=(0.90, 0.86, 0.76), roughness=0.95, nrm_filename="mt_drystone_nrm.png", nrm_str=0.55)
-    mat_wood = make_tex_mat("Wood", "ship_oak.png", tint=(0.72, 0.52, 0.34), roughness=0.92)
+    mat_meadow = make_tex_mat("Meadow", "mt_meadow_real.png", tint=(0.56, 0.56, 0.40), roughness=1.0, nrm_str=0.0, sat=0.82, val=0.95)
+    mat_cobble = make_tex_mat("Cobble", "mt_cobble_real.png", tint=(0.94, 0.88, 0.78), roughness=1.0, nrm_str=0.10, sat=0.84)
+    mat_stone = make_tex_mat("Limestone", "mt_limestone_real.png", tint=(0.98, 0.93, 0.84), roughness=1.0, nrm_filename="mt_limestone_nrm.png", nrm_str=0.14, sat=0.80)
+    mat_drystone = make_tex_mat("DryStone", "mt_drystone_real.png", tint=(0.90, 0.86, 0.78), roughness=1.0, nrm_filename="mt_drystone_nrm.png", nrm_str=0.18, sat=0.82)
+    mat_wood = make_tex_mat("Wood", "ship_oak.png", tint=(0.76, 0.56, 0.38), roughness=1.0, sat=0.84)
 
-    # Varied gouache-tinted plaster walls & terracotta roofs so cluster feels hand-painted!
+    # Powdery matte Morandi gouache plaster & terracotta palettes (ZERO glossy plastic!)
     plasters = [
-        make_tex_mat("PlasterCream", "mt_limestone_real.png", tint=(1.08, 1.03, 0.92), roughness=0.95, nrm_str=0.2),
-        make_tex_mat("PlasterPeach", "mt_limestone_real.png", tint=(1.06, 0.95, 0.82), roughness=0.95, nrm_str=0.2),
-        make_tex_mat("PlasterIvory", "mt_limestone_real.png", tint=(1.10, 1.07, 0.98), roughness=0.95, nrm_str=0.2),
+        make_tex_mat("PlasterCream", "mt_limestone_real.png", tint=(1.02, 0.98, 0.88), roughness=1.0, nrm_str=0.0, sat=0.68),
+        make_tex_mat("PlasterPeach", "mt_limestone_real.png", tint=(0.99, 0.90, 0.79), roughness=1.0, nrm_str=0.0, sat=0.72),
+        make_tex_mat("PlasterIvory", "mt_limestone_real.png", tint=(1.04, 1.01, 0.93), roughness=1.0, nrm_str=0.0, sat=0.60),
     ]
     roofs = [
-        make_tex_mat("RoofSienna", "mt_terracotta_real.png", tint=(1.06, 0.90, 0.78), roughness=0.92, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.45),
-        make_tex_mat("RoofClay", "mt_terracotta_real.png", tint=(0.98, 0.82, 0.68), roughness=0.92, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.45),
-        make_tex_mat("RoofRose", "mt_terracotta_real.png", tint=(1.04, 0.80, 0.74), roughness=0.92, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.45),
+        make_tex_mat("RoofSienna", "mt_terracotta_real.png", tint=(0.98, 0.80, 0.68), roughness=1.0, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.08, sat=0.62, val=0.90),
+        make_tex_mat("RoofClay", "mt_terracotta_real.png", tint=(0.90, 0.74, 0.62), roughness=1.0, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.08, sat=0.58, val=0.88),
+        make_tex_mat("RoofRose", "mt_terracotta_real.png", tint=(0.96, 0.74, 0.68), roughness=1.0, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.08, sat=0.60, val=0.89),
     ]
     mat_cypress = make_tex_mat("Cypress", "mt_olive_real.png", tint=(0.74, 0.84, 0.66), roughness=0.95)
     mat_olive = make_tex_mat("Olive", "mt_olive_real.png", tint=(0.96, 1.02, 0.78), roughness=0.95)
