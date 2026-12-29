@@ -130,6 +130,8 @@ export function buildPortLandmark3D(
             name: nm,
             color: baseCol,
             map: srcMat?.map || null,
+            normalMap: srcMat?.normalMap || null,
+            normalScale: new THREE.Vector2(1.35, 1.35),
             gradientMap: toonRamp,
           });
           const edges = new THREE.EdgesGeometry(obj.geometry, 42);

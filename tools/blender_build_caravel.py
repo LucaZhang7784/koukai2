@@ -26,7 +26,7 @@ def clear_scene() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_tex_mat(name: str, img_path: Path, tint=(1.0, 1.0, 1.0), roughness=0.82, double_sided=False) -> bpy.types.Material:
+def make_tex_mat(name: str, img_path: Path, nrm_path: Path | None = None, tint=(1.0, 1.0, 1.0), roughness=0.92, double_sided=False, nrm_str=0.85) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
     mat.use_backface_culling = not double_sided
@@ -51,6 +51,16 @@ def make_tex_mat(name: str, img_path: Path, tint=(1.0, 1.0, 1.0), roughness=0.82
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
     else:
         nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+    if nrm_path is not None and nrm_path.exists():
+        n_tex = nt.nodes.new("ShaderNodeTexImage")
+        n_tex.image = bpy.data.images.load(str(nrm_path))
+        n_tex.image.colorspace_settings.name = "Non-Color"
+        n_tex.image.pack()
+        n_map = nt.nodes.new("ShaderNodeNormalMap")
+        n_map.inputs["Strength"].default_value = nrm_str
+        nt.links.new(n_tex.outputs["Color"], n_map.inputs["Color"])
+        nt.links.new(n_map.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
@@ -86,12 +96,17 @@ def box_uv(obj: bpy.types.Object, sx=0.85, sy=1.1) -> None:
     bm.free()
 
 
-def add_box(name: str, size, loc, mat, rot=(0, 0, 0)) -> bpy.types.Object:
+def add_box(name: str, size, loc, mat, rot=(0, 0, 0), bevel_w=0.014) -> bpy.types.Object:
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
     obj = bpy.context.active_object
     obj.name = name
     obj.scale = size
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if bevel_w > 0:
+        bev = obj.modifiers.new("Bevel", "BEVEL")
+        bev.width = min(bevel_w, min(size) * 0.18)
+        bev.segments = 2
+        bpy.ops.object.modifier_apply(modifier="Bevel")
     obj.data.materials.append(mat)
     box_uv(obj)
     return obj
@@ -113,10 +128,10 @@ def add_rod(name: str, p0: Vector, p1: Vector, r1: float, r2: float, segs: int, 
 
 
 def build_hull(mat_oak, mat_dark, mat_deck) -> None:
-    """Loft a true curved 16th-century caravel hull (bow +X, stern -X, Z-up)."""
+    """Loft a high-res smooth curved 16th-century caravel hull (28x12 stations, bow +X, stern -X, Z-up)."""
     L, B, H = 1.32, 0.50, 0.46
-    us = [-1.00, -0.82, -0.56, -0.26, 0.0, 0.28, 0.56, 0.80, 1.00]
-    vs = [0.0, 0.34, 0.70, 1.0]
+    us = [(-1.0 + 2.0 * i / 27.0) for i in range(28)]
+    vs = [j / 11.0 for j in range(12)]
 
     def pt(u: float, v: float, side: float) -> Vector:
         x = u * L
@@ -192,7 +207,8 @@ def build_hull(mat_oak, mat_dark, mat_deck) -> None:
 
 def build_sail(name: str, center: Vector, w: float, h: float, billow: float, mat, yaw: float = 0.0) -> bpy.types.Object:
     """Thin-shell curved square sail with clean 0..1 UVs (NO inverted cross, NO puffy blob!)."""
-    nx, nz = 8, 6
+    # High-res smoothly curved double-sided sail with natural wind ripples
+    nx, nz = 20, 16
     bm = bmesh.new()
     uv = bm.loops.layers.uv.verify()
     cy, sy = math.cos(yaw), math.sin(yaw)
@@ -204,7 +220,7 @@ def build_sail(name: str, center: Vector, w: float, h: float, billow: float, mat
             tx = ix / nx
             ly = (tx * 2.0 - 1.0) * (w * 0.5)
             lz = (tz - 0.5) * h
-            dx = billow * math.sin(tx * math.pi) * math.sin(tz * math.pi)
+            dx = billow * math.sin(tx * math.pi) * math.sin(tz * math.pi) + 0.012 * math.sin(tx * math.pi * 5.0) * math.sin(tz * math.pi)
             rx = dx * cy - ly * sy
             ry = dx * sy + ly * cy
             row.append(bm.verts.new(center + Vector((rx, ry, lz))))
@@ -276,11 +292,11 @@ def build_pennant(name: str, mast_top: Vector, length: float, h: float, mat) -> 
 
 def build_caravel() -> None:
     clear_scene()
-    mat_oak = make_tex_mat("HullOak", TEX_OAK, tint=(0.76, 0.56, 0.35), roughness=0.82)
-    mat_deck = make_tex_mat("DeckOak", TEX_OAK, tint=(0.86, 0.70, 0.48), roughness=0.86)
-    mat_dark = make_tex_mat("TrimSepia", TEX_OAK, tint=(0.40, 0.28, 0.19), roughness=0.84)
-    mat_sail = make_tex_mat("SailLinen", TEX_SAIL, roughness=0.88, double_sided=True)
-    mat_cross = make_tex_mat("SailCross", TEX_CROSS, roughness=0.88, double_sided=True)
+    mat_oak = make_tex_mat("HullOak", TEX_OAK, TEX_OAK.with_name("ship_oak_nrm.png"), tint=(0.76, 0.56, 0.35), roughness=0.92, nrm_str=0.95)
+    mat_deck = make_tex_mat("DeckOak", TEX_OAK, TEX_OAK.with_name("ship_oak_nrm.png"), tint=(0.86, 0.70, 0.48), roughness=0.94, nrm_str=0.80)
+    mat_dark = make_tex_mat("TrimSepia", TEX_OAK, TEX_OAK.with_name("ship_oak_nrm.png"), tint=(0.40, 0.28, 0.19), roughness=0.92, nrm_str=0.65)
+    mat_sail = make_tex_mat("SailLinen", TEX_SAIL, TEX_SAIL.with_name("ship_sail_nrm.png"), roughness=0.96, double_sided=True, nrm_str=0.60)
+    mat_cross = make_tex_mat("SailCross", TEX_CROSS, TEX_SAIL.with_name("ship_sail_nrm.png"), roughness=0.96, double_sided=True, nrm_str=0.60)
     mat_flag = make_solid_mat("PennantRed", (0.72, 0.31, 0.22), roughness=0.84)
     mat_brass = make_solid_mat("Brass", (0.80, 0.62, 0.26), roughness=0.35, metallic=0.72)
     mat_glass = make_solid_mat("LanternGlow", (0.98, 0.86, 0.52), roughness=0.2, emission=(1.0, 0.78, 0.36))

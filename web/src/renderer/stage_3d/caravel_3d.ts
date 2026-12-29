@@ -248,6 +248,8 @@ export function buildDetailedCaravel3D(a: CaravelAssets, isHero: boolean, isEnem
               name: srcMat?.name || "",
               color: baseCol,
               map: srcMat?.map || null,
+              normalMap: srcMat?.normalMap || null,
+              normalScale: new THREE.Vector2(1.15, 1.15),
               gradientMap: a.toonRamp,
               side: isSail ? THREE.DoubleSide : THREE.FrontSide,
             });

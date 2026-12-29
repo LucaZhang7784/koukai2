@@ -37,7 +37,7 @@ def clear_scene() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_tex_mat(name: str, filename: str, roughness=0.92, tint=(1.0, 1.0, 1.0)) -> bpy.types.Material:
+def make_tex_mat(name: str, filename: str, nrm_filename: str | None = None, roughness=0.95, tint=(1.0, 1.0, 1.0), nrm_str=1.0) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -61,6 +61,16 @@ def make_tex_mat(name: str, filename: str, roughness=0.92, tint=(1.0, 1.0, 1.0))
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
     else:
         nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+    if nrm_filename and (TEX_DIR / nrm_filename).exists():
+        n_tex = nt.nodes.new("ShaderNodeTexImage")
+        n_tex.image = bpy.data.images.load(str(TEX_DIR / nrm_filename))
+        n_tex.image.colorspace_settings.name = "Non-Color"
+        n_tex.image.pack()
+        n_map = nt.nodes.new("ShaderNodeNormalMap")
+        n_map.inputs["Strength"].default_value = nrm_str
+        nt.links.new(n_tex.outputs["Color"], n_map.inputs["Color"])
+        nt.links.new(n_map.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
@@ -93,12 +103,17 @@ def box_uv(obj: bpy.types.Object, scale: float = 0.55) -> None:
     bm.free()
 
 
-def add_box(name: str, size, loc, mat, rot=(0, 0, 0), uv_scale=0.55) -> bpy.types.Object:
+def add_box(name: str, size, loc, mat, rot=(0, 0, 0), uv_scale=0.55, bevel_w=0.024) -> bpy.types.Object:
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
     obj = bpy.context.active_object
     obj.name = name
     obj.scale = size
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if bevel_w > 0:
+        bev = obj.modifiers.new("Bevel", "BEVEL")
+        bev.width = min(bevel_w, min(size) * 0.16)
+        bev.segments = 2
+        bpy.ops.object.modifier_apply(modifier="Bevel")
     obj.data.materials.append(mat)
     box_uv(obj, uv_scale)
     return obj
@@ -166,22 +181,42 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
 
 
 def add_cypress(name: str, loc, height: float, mat_foliage, mat_bark) -> None:
-    """Tall slender dark-olive Mediterranean cypress — signature MOONTOWN silhouette!"""
+    """High-res slender organic Mediterranean cypress with gentle foliage displacement."""
     x, y, z = loc
-    add_cyl(f"{name}_trunk", 0.08, 0.06, 0.65, 6, (x, y, z + 0.15), mat_bark)
-    # 3 layered tapered cones give organic slender cypress profile without looking puffy
-    add_cyl(f"{name}_c1", 0.28, 0.18, height * 0.42, 7, (x, y, z + 0.42 + height * 0.21), mat_foliage, uv_scale=0.8)
-    add_cyl(f"{name}_c2", 0.24, 0.11, height * 0.40, 7, (x, y, z + 0.42 + height * 0.52), mat_foliage, uv_scale=0.8)
-    add_cyl(f"{name}_c3", 0.14, 0.02, height * 0.30, 7, (x, y, z + 0.42 + height * 0.80), mat_foliage, uv_scale=0.8)
+    add_cyl(f"{name}_trunk", 0.08, 0.06, 0.65, 12, (x, y, z + 0.15), mat_bark)
+    for ti, (r1, r2, hh, zoff) in enumerate([
+        (0.30, 0.21, height * 0.42, 0.40 + height * 0.21),
+        (0.25, 0.13, height * 0.40, 0.40 + height * 0.50),
+        (0.16, 0.02, height * 0.34, 0.40 + height * 0.79),
+    ]):
+        c = add_cyl(f"{name}_c{ti}", r1, r2, hh, 18, (x, y, z + zoff), mat_foliage, uv_scale=0.85)
+        bm = bmesh.new()
+        bm.from_mesh(c.data)
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=1, use_grid_fill=True)
+        for v in bm.verts:
+            ang = math.atan2(v.co.y, v.co.x)
+            bump = 1.0 + 0.09 * math.sin(ang * 5.0 + v.co.z * 7.0 + x * 2.0)
+            v.co.x *= bump
+            v.co.y *= bump
+        bm.to_mesh(c.data)
+        bm.free()
+        box_uv(c, 0.85)
 
 
 def add_bush(name: str, loc, r: float, mat_foliage) -> None:
     x, y, z = loc
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=(x, y, z + r * 0.45))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=r, location=(x, y, z + r * 0.45))
     b = bpy.context.active_object
     b.name = name
-    b.scale = (1.15, 1.05, 0.72)
+    b.scale = (1.18, 1.06, 0.74)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bm = bmesh.new()
+    bm.from_mesh(b.data)
+    for v in bm.verts:
+        ripple = 1.0 + 0.10 * math.sin(v.co.x * 9.0 + x) * math.cos(v.co.y * 8.0 + y)
+        v.co *= ripple
+    bm.to_mesh(b.data)
+    bm.free()
     b.data.materials.append(mat_foliage)
     box_uv(b, 0.9)
 
@@ -189,22 +224,23 @@ def add_bush(name: str, loc, r: float, mat_foliage) -> None:
 def add_bartizan(name: str, loc, mat_stone, mat_trim, mat_roof, mat_gold, mat_dark, scale=0.85) -> None:
     x, y, z = loc
     s = scale
-    add_cyl(f"{name}_c1", 0.07 * s, 0.20 * s, 0.20 * s, 8, (x, y, z - 0.12 * s), mat_trim)
-    add_cyl(f"{name}_b", 0.21 * s, 0.21 * s, 0.52 * s, 8, (x, y, z + 0.24 * s), mat_stone)
-    add_cyl(f"{name}_r", 0.28 * s, 0.02 * s, 0.40 * s, 8, (x, y, z + 0.68 * s), mat_roof, uv_scale=0.95)
-    add_cyl(f"{name}_f", 0.03 * s, 0.01 * s, 0.14 * s, 6, (x, y, z + 0.94 * s), mat_gold)
-    add_box(f"{name}_s", (0.05 * s, 0.04 * s, 0.15 * s), (x, y - 0.20 * s, z + 0.24 * s), mat_dark)
+    add_cyl(f"{name}_c1", 0.07 * s, 0.21 * s, 0.22 * s, 20, (x, y, z - 0.12 * s), mat_trim)
+    add_cyl(f"{name}_b", 0.22 * s, 0.22 * s, 0.54 * s, 20, (x, y, z + 0.24 * s), mat_stone)
+    add_cyl(f"{name}_rim", 0.25 * s, 0.26 * s, 0.07 * s, 20, (x, y, z + 0.50 * s), mat_trim)
+    add_cyl(f"{name}_r", 0.30 * s, 0.02 * s, 0.42 * s, 20, (x, y, z + 0.72 * s), mat_roof, uv_scale=0.95)
+    add_cyl(f"{name}_f", 0.03 * s, 0.01 * s, 0.14 * s, 10, (x, y, z + 0.98 * s), mat_gold)
+    add_box(f"{name}_s", (0.05 * s, 0.04 * s, 0.16 * s), (x, y - 0.21 * s, z + 0.24 * s), mat_dark, bevel_w=0.005)
 
 
 def build_lisbon_village() -> None:
     clear_scene()
-    mat_stone = make_tex_mat("Limestone", "mt_limestone_real.png", roughness=0.92)
-    mat_plaster = make_tex_mat("Plaster", "mt_limestone_real.png", roughness=0.94, tint=(1.04, 1.01, 0.94))
-    mat_roof = make_tex_mat("Terracotta", "mt_terracotta_real.png", roughness=0.88)
-    mat_cobble = make_tex_mat("Cobble", "mt_cobble_real.png", roughness=0.94)
-    mat_drystone = make_tex_mat("DryStone", "mt_drystone_real.png", roughness=0.94)
-    mat_cypress = make_tex_mat("Cypress", "mt_olive_real.png", roughness=0.95, tint=(0.76, 0.80, 0.64))
-    mat_bush = make_tex_mat("Bush", "mt_olive_real.png", roughness=0.95, tint=(0.94, 0.96, 0.78))
+    mat_stone = make_tex_mat("Limestone", "mt_limestone_real.png", "mt_limestone_nrm.png", roughness=0.95, nrm_str=1.05)
+    mat_plaster = make_tex_mat("Plaster", "mt_limestone_real.png", "mt_limestone_nrm.png", roughness=0.96, tint=(1.04, 1.01, 0.94), nrm_str=0.85)
+    mat_roof = make_tex_mat("Terracotta", "mt_terracotta_real.png", "mt_terracotta_nrm.png", roughness=0.92, nrm_str=1.25)
+    mat_cobble = make_tex_mat("Cobble", "mt_cobble_real.png", "mt_cobble_nrm.png", roughness=0.96, nrm_str=1.10)
+    mat_drystone = make_tex_mat("DryStone", "mt_drystone_real.png", "mt_drystone_nrm.png", roughness=0.96, nrm_str=1.35)
+    mat_cypress = make_tex_mat("Cypress", "mt_olive_real.png", "mt_olive_nrm.png", roughness=0.96, tint=(0.76, 0.80, 0.64), nrm_str=0.90)
+    mat_bush = make_tex_mat("Bush", "mt_olive_real.png", "mt_olive_nrm.png", roughness=0.96, tint=(0.94, 0.96, 0.78), nrm_str=0.90)
     mat_wheat = make_tex_mat("WheatField", "mt_ochre_real.png", roughness=0.96, tint=(1.06, 0.98, 0.68))
     mat_soil = make_tex_mat("SoilField", "mt_terracotta_real.png", roughness=0.96, tint=(0.92, 0.84, 0.72))
     mat_trim = make_solid_mat("DarkBeam", (0.34, 0.26, 0.19), roughness=0.92)
