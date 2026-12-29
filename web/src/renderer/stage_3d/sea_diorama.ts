@@ -1,5 +1,6 @@
 // renderer/stage_3d/sea_diorama.ts — 航海 3D 微缩海图沙盘 (严格对齐 MOONTOWN 配色、贴图与钢笔排线)
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { SEA_WORLD_W, SEA_WORLD_H } from "../../data/sea_map.ts";
 import { PortRegion } from "../../model/flags.ts";
 import type { WorldModel } from "../../model/schema_views.ts";
@@ -49,11 +50,11 @@ function dirToYaw(dir: number): number {
   return -(((dir % 8) + 8) % 8) * (Math.PI / 4);
 }
 
-// 3-step matte Morandi gouache toon ramp (keeps shadows warm & luminous — NEVER black!)
+// 3-step matte Morandi gouache toon ramp (luminous floor prevents murky grey shadows!)
 function buildToonRamp(): THREE.DataTexture {
   const data = new Uint8Array([
-    182, 182, 182, 255,
-    224, 224, 224, 255,
+    218, 218, 218, 255,
+    240, 240, 240, 255,
     255, 255, 255, 255,
   ]);
   const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
@@ -191,8 +192,13 @@ class SeaDioramaEngine {
     a.landMap.anisotropy = maxAniso;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x6e8b96);
-    this.scene.fog = new THREE.FogExp2(0x6e8b96, 0.0095);
+    this.scene.background = new THREE.Color(0x5d899d);
+    this.scene.fog = new THREE.FogExp2(0x5d899d, 0.0085);
+
+    // Soft PBR IBL environment so loaded .glb MeshStandardMaterial assets read rich & tactile
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 240);
 
@@ -364,20 +370,20 @@ class SeaDioramaEngine {
   }
 
   applyAtmosphere(mode: SeaDioramaFrame["timeMode"]) {
-    // Daylight-washed Morandi hues across ALL times — even night stays dusty twilight slate-blue!
-    let sky = 0x7b98a2; let seaTint = 0xffffff; let hemiSky = 0xfdf7ea; let hemiGnd = 0x9aaab2;
-    let sunCol = 0xfff5e0; let sunInt = 0.88; let sunPos: [number, number, number] = [20, 26, 16];
-    let fogDens = 0.010; let lanternInt = 0.0;
+    // Daylight-washed MOONTOWN hues across ALL times — keep ocean luminous slate-cerulean, NEVER olive-grey!
+    let sky = 0x5d899d; let seaTint = 0x8cc2dc; let hemiSky = 0xfefaf0; let hemiGnd = 0x8daab8;
+    let sunCol = 0xfff8ea; let sunInt = 0.90; let sunPos: [number, number, number] = [20, 26, 16];
+    let fogDens = 0.0085; let lanternInt = 0.0;
 
     if (mode === "dawn") {
-      sky = 0xc5b2a4; seaTint = 0xc8dbe2; hemiSky = 0xfce7d6; sunCol = 0xffd7b5; sunInt = 0.82; sunPos = [28, 16, 12]; fogDens = 0.012; lanternInt = 0.9;
+      sky = 0xb9b0a8; seaTint = 0x8ec0d6; hemiSky = 0xfff0e2; sunCol = 0xffe4cc; sunInt = 0.86; sunPos = [28, 16, 12]; fogDens = 0.010; lanternInt = 0.9;
     } else if (mode === "dusk") {
-      sky = 0xb4988f; seaTint = 0xbfd2dc; hemiSky = 0xf7dac6; sunCol = 0xffc49c; sunInt = 0.8; sunPos = [-28, 14, 12]; fogDens = 0.012; lanternInt = 1.4;
+      sky = 0xa99690; seaTint = 0x80b2ca; hemiSky = 0xfde2cf; sunCol = 0xffcfa8; sunInt = 0.84; sunPos = [-28, 14, 12]; fogDens = 0.010; lanternInt = 1.4;
     } else if (mode === "night") {
       // Soft dusty twilight slate-blue — readable like an illuminated night atlas, NEVER pitch black!
-      sky = 0x455c70; seaTint = 0x8ea6bc; hemiSky = 0xa9bfd4; hemiGnd = 0x52687c; sunCol = 0xcadbee; sunInt = 0.56; sunPos = [-14, 24, -12]; fogDens = 0.012; lanternInt = 2.8;
+      sky = 0x456078; seaTint = 0x729ab8; hemiSky = 0xa9bfd4; hemiGnd = 0x52687c; sunCol = 0xcadbee; sunInt = 0.58; sunPos = [-14, 24, -12]; fogDens = 0.011; lanternInt = 2.8;
     } else if (mode === "storm" || mode === "overcast") {
-      sky = 0x73848d; seaTint = 0xc2d0d6; hemiSky = 0xdde3e6; sunCol = 0xebeef0; sunInt = 0.65; fogDens = 0.016; lanternInt = 1.2;
+      sky = 0x6b8390; seaTint = 0x8ab0c4; hemiSky = 0xe4eaed; sunCol = 0xf0f4f6; sunInt = 0.68; fogDens = 0.014; lanternInt = 1.2;
     }
     (this.scene.background as THREE.Color).setHex(sky);
     (this.scene.fog as THREE.FogExp2).color.setHex(sky);
