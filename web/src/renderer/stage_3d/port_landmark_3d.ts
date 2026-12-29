@@ -95,14 +95,14 @@ export function buildPortLandmark3D(
     side: THREE.DoubleSide,
   });
 
-  // For Lisbon (portId === 0): load the full storybook Lisbon Coastal Village diorama GLB!
+  // For Lisbon (portId === 0): Route A Cycles-baked GI+AO 3D diorama (1 draw call, unlit MeshBasicMaterial!)
   if (portId === 0) {
     const glbGroup = new THREE.Group();
-    glbGroup.position.set(0, -0.52, 0);
+    glbGroup.position.set(0, -0.10, 0);
 
-    const beaconMat = new THREE.MeshStandardMaterial({ color: 0xf7d882, emissive: 0xffb84c, emissiveIntensity: 0.25, roughness: 0.35 });
+    const beaconMat = new THREE.MeshStandardMaterial({ color: 0xf7d882, emissive: 0xffb84c, emissiveIntensity: 0.35, roughness: 0.35 });
     const beaconLight = new THREE.PointLight(0xffcb7a, 0.0, 12.0, 1.4);
-    beaconLight.position.set(-1.2, 1.8, 1.6);
+    beaconLight.position.set(-0.9, 1.2, 2.8);
     glbGroup.add(beaconLight);
 
     const flagGeo = new THREE.PlaneGeometry(0.01, 0.01);
@@ -110,35 +110,23 @@ export function buildPortLandmark3D(
     pennant.visible = false;
     glbGroup.add(pennant);
 
-    loadGlbModel("/assets/art/3d/glb/port_000_lisbon_village.glb", 7.8, true).then(glb => {
+    loadGlbModel("/assets/art/3d/glb/port_000_lisbon_baked.glb", 8.8, true).then(glb => {
       if (!glb) return;
       glb.traverse(obj => {
         if (obj instanceof THREE.Mesh) {
           const srcMat = (Array.isArray(obj.material) ? obj.material[0] : obj.material) as THREE.MeshStandardMaterial;
           if (srcMat?.map) {
             srcMat.map.colorSpace = THREE.SRGBColorSpace;
-            srcMat.map.anisotropy = 4;
+            srcMat.map.anisotropy = 8;
           }
-          const baseCol = srcMat?.color ? srcMat.color.clone() : new THREE.Color(0xffffff);
-          const nm = srcMat?.name || "";
-          // Bright airy sunlit MOONTOWN daylight mid-tones (crisp, luminous, translucent!)
-          if (nm.includes("Terracotta")) baseCol.multiplyScalar(1.04);
-          else if (nm.includes("Limestone") || nm.includes("Plaster")) baseCol.multiplyScalar(1.02);
-          else if (nm.includes("Cypress") || nm.includes("Bush")) baseCol.multiplyScalar(1.05);
-          else baseCol.multiplyScalar(1.0);
-          obj.material = new THREE.MeshToonMaterial({
-            name: nm,
-            color: baseCol,
+          // Preserve exact Blender Cycles GI + sky bounce + AO lighting untouched!
+          obj.material = new THREE.MeshBasicMaterial({
+            name: "LisbonBakedUnlit",
             map: srcMat?.map || null,
-            normalMap: srcMat?.normalMap || null,
-            normalScale: new THREE.Vector2(1.35, 1.35),
-            gradientMap: toonRamp,
+            toneMapped: false,
           });
-          // Fine delicate MOONTOWN sepia pen-and-ink linework on ALL roofs, ridges, merlons & timber frames!
-          const edges = new THREE.EdgesGeometry(obj.geometry, 32);
-          if (edges.attributes.position && edges.attributes.position.count > 0 && edges.attributes.position.count < 6000) {
-            obj.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: INK_COLOR, transparent: true, opacity: 0.40 })));
-          }
+          obj.castShadow = false;
+          obj.receiveShadow = false;
         }
       });
       glbGroup.add(glb);
