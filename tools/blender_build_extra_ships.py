@@ -68,12 +68,85 @@ def _add_square_sail(name: str, x: float, z_bot: float, z_top: float, half_w: fl
     return o
 
 
-def _add_gunports(x_start: float, x_end: float, z: float, n: int, y_side: float, mat_dark):
+def _add_stern_details(x_center: float, w: float, d: float, z_top: float, mat_oak, mat_dark, mat_brass, mat_win, has_lantern=True):
+    """Add overhanging cornice roof, cabin doorway, poop-deck railings & glowing brass stern lantern matching Caravel!"""
+    # Overhanging cornice trim
+    bc.add_box("stern_cornice", (w + 0.08, d + 0.08, 0.055), (x_center, 0.0, z_top + 0.02), mat_dark)
+    # Recessed front cabin doorway facing bow (+X)
+    bc.add_box("stern_door", (0.04, 0.18, 0.24), (x_center + w * 0.5 + 0.01, 0.0, z_top - 0.16), mat_win)
+    # Delicate wooden railing posts & top rail around poop deck
+    rz = z_top + 0.13
+    for px in (-w * 0.44, 0.0, w * 0.44):
+        for py in (-d * 0.44, d * 0.44):
+            bc.add_rod(f"rp_{px:.2f}_{py:.2f}", Vector((x_center + px, py, z_top + 0.04)), Vector((x_center + px, py, rz)), 0.013, 0.013, 6, mat_dark)
+    for py in (-d * 0.44, d * 0.44):
+        bc.add_rod(f"rr_{py:.2f}", Vector((x_center - w * 0.44, py, rz)), Vector((x_center + w * 0.44, py, rz)), 0.014, 0.014, 6, mat_dark)
+    bc.add_rod("rr_aft", Vector((x_center - w * 0.44, -d * 0.44, rz)), Vector((x_center - w * 0.44, d * 0.44, rz)), 0.014, 0.014, 6, mat_dark)
+    # Glowing warm brass stern lantern!
+    if has_lantern:
+        lx = x_center - w * 0.46
+        bc.add_rod("lant_pole", Vector((lx, 0.0, z_top + 0.04)), Vector((lx, 0.0, z_top + 0.22)), 0.016, 0.014, 8, mat_dark)
+        bc.add_rod("lant_base", Vector((lx, 0.0, z_top + 0.21)), Vector((lx, 0.0, z_top + 0.25)), 0.055, 0.068, 8, mat_brass)
+        glow_mat = bc.make_solid_mat("LanternGlow", (1.0, 0.90, 0.56), roughness=0.35)
+        if glow_mat.use_nodes:
+            bsdf = glow_mat.node_tree.nodes.get("Principled BSDF")
+            if bsdf and "Emission Color" in bsdf.inputs:
+                bsdf.inputs["Emission Color"].default_value = (1.0, 0.86, 0.48, 1.0)
+                bsdf.inputs["Emission Strength"].default_value = 3.2
+        bc.add_rod("lant_glass", Vector((lx, 0.0, z_top + 0.25)), Vector((lx, 0.0, z_top + 0.41)), 0.056, 0.062, 8, glow_mat)
+        bc.add_rod("lant_cap", Vector((lx, 0.0, z_top + 0.41)), Vector((lx, 0.0, z_top + 0.50)), 0.072, 0.012, 8, mat_brass)
+
+
+def _add_rigging(mast_tops, bow_tip: Vector, stern_pt: Vector, mat_rope):
+    """Add crisp diagonal forestays, backstays & inter-mast stays matching approved Caravel!"""
+    for i, top in enumerate(mast_tops):
+        if i == 0:
+            bc.add_rod(f"rig_bow_{i}", top, bow_tip, 0.011, 0.011, 6, mat_rope)
+        else:
+            prev_base = Vector((mast_tops[i - 1].x, 0.0, mast_tops[i - 1].z * 0.52))
+            bc.add_rod(f"rig_stay_{i}", top, prev_base, 0.010, 0.010, 6, mat_rope)
+        if i == len(mast_tops) - 1:
+            bc.add_rod(f"rig_aft_{i}", top, stern_pt, 0.010, 0.010, 6, mat_rope)
+        # Side shroud stays anchoring masthead to gunwales
+        for side in (-1.0, 1.0):
+            bc.add_rod(f"rig_sh_{i}_{side:.0f}", Vector((top.x, 0.0, top.z * 0.82)), Vector((top.x - 0.08, side * 0.36, 0.44)), 0.009, 0.009, 5, mat_rope)
+
+
+def _add_deck_hatch(x: float, mat_dark, mat_oak):
+    bc.add_box("deck_hatch_frame", (0.34, 0.32, 0.06), (x, 0.0, 0.45), mat_dark)
+    bc.add_box("deck_hatch_lid", (0.28, 0.26, 0.04), (x, 0.0, 0.49), mat_oak)
+
+
+def _add_crows_nest(x: float, z: float, mat_dark):
+    bc.add_rod(f"cn_{x:.2f}", Vector((x, 0.0, z)), Vector((x, 0.0, z + 0.16)), 0.10, 0.13, 10, mat_dark)
+
+
+def _hull_half_beam(x: float, z: float) -> float:
+    """Exact outer hull half-beam matching blender_build_caravel.build_hull()."""
+    L, B, H = 1.32, 0.50, 0.46
+    u = max(-1.0, min(1.0, x / L))
+    if u >= 0:
+        bf = max(0.0, (1.0 - (u ** 1.72))) ** 0.76
+    else:
+        bf = 0.60 + 0.40 * (1.0 - ((-u) ** 1.50))
+    sheer = H + 0.16 * (u ** 2) + (0.28 * ((-u - 0.32) / 0.68) ** 1.1 if u < -0.32 else 0.0)
+    if u > 0.52:
+        sheer += 0.14 * ((u - 0.52) / 0.48)
+    v = max(0.0, min(1.0, (z + 0.18) / (sheer + 0.18)))
+    yf = math.sin(v * math.pi * 0.52) if v < 1.0 else 0.96
+    return B * bf * yf
+
+
+def _add_gunports(x_start: float, x_end: float, z: float, n: int, y_side: float | None, mat_dark):
+    brass = bpy.data.materials.get("Brass") or bc.make_solid_mat("Brass", (0.82, 0.62, 0.22), roughness=0.38, metallic=0.65)
     for side in (-1.0, 1.0):
         for i in range(n):
             t = i / max(1, n - 1)
             x = x_start + (x_end - x_start) * t
-            bc.add_box(f"gp_{side:.0f}_{i}_{z:.2f}", (0.09, 0.06, 0.085), (x, side * y_side, z), mat_dark)
+            ys = _hull_half_beam(x, z) if y_side is None else y_side
+            # Flush brass rim + recessed dark cannon opening mounted cleanly on hull flank
+            bc.add_box(f"gp_rim_{side:.0f}_{i}_{z:.2f}", (0.105, 0.024, 0.092), (x, side * (ys + 0.008), z), brass)
+            bc.add_box(f"gp_{side:.0f}_{i}_{z:.2f}", (0.074, 0.030, 0.064), (x, side * (ys + 0.011), z), mat_dark)
 
 
 def _rich_mats(hull_rgb, sail_rgb=(0.94, 0.88, 0.74), flag_rgb=(0.74, 0.20, 0.18), trim_rgb=(0.24, 0.16, 0.10)):
@@ -164,10 +237,10 @@ def _render_preview(preview_name: str):
     sea.data.materials.append(sea_mat)
 
     cam_data = bpy.data.cameras.new("Cam")
-    cam_data.lens = 38
+    cam_data.lens = 32
     cam = bpy.data.objects.new("Cam", cam_data)
-    cam.location = Vector((3.35, -3.95, 2.25))
-    cam.rotation_euler = (Vector((0.0, 0.0, 1.05)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.location = Vector((3.85, -4.55, 2.55))
+    cam.rotation_euler = (Vector((0.0, 0.0, 1.25)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(cam)
     scene.camera = cam
     scene.render.filepath = str(PREVIEW_DIR / f"{preview_name}.png")
@@ -200,10 +273,13 @@ def build_hansa_cog():
     bc.build_hull(oak, dark, deck)
     # High boxy Northern European fore & aft fighting castles
     bc.add_box("fore_castle", (0.58, 0.62, 0.46), (0.78, 0.0, 0.72), oak)
+    bc.add_box("fore_cornice", (0.64, 0.68, 0.05), (0.78, 0.0, 0.96), dark)
     bc.add_box("aft_castle", (0.68, 0.72, 0.62), (-0.82, 0.0, 0.80), oak)
-    bc.add_box("aft_win", (0.08, 0.42, 0.16), (-1.16, 0.0, 0.90), win)
+    _add_stern_details(-0.82, 0.68, 0.72, 1.11, oak, dark, brass, win, has_lantern=True)
+    _add_deck_hatch(0.28, dark, oak)
     bc.add_rod("mast", Vector((0.0, 0, 0.42)), Vector((0.0, 0, 2.38)), 0.055, 0.030, 10, dark)
-    bc.add_rod("crow", Vector((0.0, 0, 2.02)), Vector((0.0, 0, 2.18)), 0.14, 0.11, 10, dark)
+    _add_crows_nest(0.0, 2.02, dark)
+    _add_rigging([Vector((0.0, 0, 2.32))], Vector((1.05, 0, 0.85)), Vector((-1.14, 0, 1.12)), dark)
     _add_square_sail("CogMain", 0.08, 0.78, 1.98, 0.78, 0.28, sail, dark)
     bc.build_pennant("Flag", Vector((0.0, 0, 2.36)), 0.48, 0.15, flag)
     _finish("ship_hansa_cog_blender.glb", "ship_hansa_cog")
@@ -211,12 +287,14 @@ def build_hansa_cog():
 
 def build_dhow():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, *_ = _rich_mats(hull_rgb=(0.52, 0.32, 0.17), sail_rgb=(0.96, 0.92, 0.80), flag_rgb=(0.14, 0.50, 0.34))
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.52, 0.32, 0.17), sail_rgb=(0.96, 0.92, 0.80), flag_rgb=(0.14, 0.50, 0.34))
     bc.build_hull(oak, dark, deck)
-    # Raised Arab stern deck & long sloping bowsprit stem
     bc.add_box("stern_dhow", (0.56, 0.60, 0.38), (-0.88, 0.0, 0.68), oak)
+    _add_stern_details(-0.88, 0.56, 0.60, 0.87, oak, dark, brass, win, has_lantern=True)
+    _add_deck_hatch(0.42, dark, oak)
     bc.add_rod("stem", Vector((0.95, 0, 0.42)), Vector((1.55, 0, 0.92)), 0.032, 0.018, 8, dark)
     bc.add_rod("mast", Vector((0.12, 0, 0.42)), Vector((-0.02, 0, 2.18)), 0.044, 0.024, 8, dark)
+    _add_rigging([Vector((-0.02, 0, 2.12))], Vector((1.52, 0, 0.90)), Vector((-1.14, 0, 0.88)), dark)
     bc.add_rod("yard", Vector((-0.92, 0, 0.96)), Vector((1.12, 0, 2.48)), 0.026, 0.018, 8, dark)
     rs.build_lateen_sail("DhowSail", Vector((1.10, 0, 2.46)), Vector((-0.88, 0, 0.98)), Vector((-0.10, 0, 0.68)), sail)
     bc.build_pennant("Flag", Vector((-0.02, 0, 2.16)), 0.44, 0.14, flag)
@@ -225,11 +303,14 @@ def build_dhow():
 
 def build_pinaza():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, *_ = _rich_mats(hull_rgb=(0.48, 0.30, 0.18), flag_rgb=(0.16, 0.36, 0.68))
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.48, 0.30, 0.18), flag_rgb=(0.16, 0.36, 0.68))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern_pin", (0.48, 0.56, 0.30), (-0.88, 0.0, 0.62), oak)
+    _add_stern_details(-0.88, 0.48, 0.56, 0.77, oak, dark, brass, win, has_lantern=True)
+    _add_deck_hatch(0.06, dark, oak)
     bc.add_rod("m_fore", Vector((0.42, 0, 0.42)), Vector((0.42, 0, 1.98)), 0.040, 0.022, 8, dark)
     bc.add_rod("m_aft", Vector((-0.42, 0, 0.42)), Vector((-0.42, 0, 1.72)), 0.036, 0.020, 8, dark)
+    _add_rigging([Vector((0.42, 0, 1.94)), Vector((-0.42, 0, 1.68))], Vector((1.05, 0, 0.68)), Vector((-1.10, 0, 0.78)), dark)
     bc.add_rod("y_fore", Vector((-0.18, 0, 1.02)), Vector((1.06, 0, 2.12)), 0.022, 0.016, 6, dark)
     bc.add_rod("y_aft", Vector((-1.02, 0, 0.92)), Vector((0.12, 0, 1.82)), 0.020, 0.014, 6, dark)
     rs.build_lateen_sail("PinFore", Vector((1.04, 0, 2.10)), Vector((-0.16, 0, 1.02)), Vector((0.36, 0, 0.72)), sail)
@@ -243,9 +324,13 @@ def build_barque():
     oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.42, 0.25, 0.14), flag_rgb=(0.74, 0.18, 0.14))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern", (0.62, 0.68, 0.48), (-0.86, 0.0, 0.72), oak)
+    _add_stern_details(-0.86, 0.62, 0.68, 0.96, oak, dark, brass, win, has_lantern=True)
+    _add_deck_hatch(0.28, dark, oak)
     bc.add_rod("bs", Vector((0.95, 0, 0.46)), Vector((1.72, 0, 0.88)), 0.032, 0.018, 8, dark)
     for nm, mx, mh in [("fore", 0.56, 2.15), ("main", -0.02, 2.52), ("miz", -0.68, 1.88)]:
         bc.add_rod(f"m_{nm}", Vector((mx, 0, 0.42)), Vector((mx, 0, mh)), 0.044, 0.022, 8, dark)
+    _add_crows_nest(-0.02, 1.56, dark)
+    _add_rigging([Vector((0.56, 0, 2.10)), Vector((-0.02, 0, 2.48)), Vector((-0.68, 0, 1.84))], Vector((1.70, 0, 0.87)), Vector((-1.14, 0, 0.98)), dark)
     _add_square_sail("ForeL", 0.62, 0.74, 1.38, 0.56, 0.20, sail, dark)
     _add_square_sail("ForeU", 0.62, 1.48, 2.02, 0.46, 0.16, sail, dark)
     _add_square_sail("MainL", 0.06, 0.76, 1.54, 0.70, 0.24, sail, dark)
@@ -261,10 +346,14 @@ def build_brig():
     oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.36, 0.22, 0.13), flag_rgb=(0.14, 0.30, 0.58))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern", (0.56, 0.62, 0.38), (-0.88, 0.0, 0.66), oak)
-    _add_gunports(-0.55, 0.55, 0.42, 4, 0.39, win)
+    _add_stern_details(-0.88, 0.56, 0.62, 0.85, oak, dark, brass, win, has_lantern=True)
+    _add_deck_hatch(0.04, dark, oak)
+    _add_gunports(-0.48, 0.48, 0.34, 4, None, win)
     bc.add_rod("bs", Vector((0.95, 0, 0.46)), Vector((1.68, 0, 0.82)), 0.032, 0.018, 8, dark)
     bc.add_rod("m_fore", Vector((0.40, 0, 0.42)), Vector((0.40, 0, 2.28)), 0.046, 0.022, 8, dark)
     bc.add_rod("m_main", Vector((-0.34, 0, 0.42)), Vector((-0.34, 0, 2.48)), 0.048, 0.022, 8, dark)
+    _add_crows_nest(-0.34, 1.50, dark)
+    _add_rigging([Vector((0.40, 0, 2.22)), Vector((-0.34, 0, 2.44))], Vector((1.66, 0, 0.81)), Vector((-1.14, 0, 0.86)), dark)
     _add_square_sail("BF1", 0.46, 0.72, 1.38, 0.60, 0.22, sail, dark)
     _add_square_sail("BF2", 0.46, 1.48, 2.12, 0.48, 0.17, sail, dark)
     _add_square_sail("BM1", -0.28, 0.74, 1.46, 0.66, 0.24, sail, dark)
@@ -277,13 +366,15 @@ def build_fluyte():
     bc.clear_scene()
     oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.54, 0.34, 0.18), flag_rgb=(0.86, 0.42, 0.12))
     bc.build_hull(oak, dark, deck)
-    # Pear-bellied wide Dutch merchant hull + tall narrow stern transom!
-    bc.add_box("belly", (1.38, 0.92, 0.36), (0.02, 0.0, 0.28), oak)
+    # Tall narrow Dutch merchant stern transom (no protruding boxy belly slab!)
     bc.add_box("stern_fl", (0.58, 0.54, 0.68), (-0.90, 0.0, 0.80), oak)
-    bc.add_box("stern_win", (0.08, 0.34, 0.20), (-1.20, 0.0, 0.92), win)
+    _add_stern_details(-0.90, 0.58, 0.54, 1.14, oak, dark, brass, win, has_lantern=True)
+    _add_deck_hatch(0.28, dark, oak)
     bc.add_rod("bs", Vector((0.95, 0, 0.46)), Vector((1.62, 0, 0.84)), 0.032, 0.018, 8, dark)
     for nm, mx, mh in [("fore", 0.56, 2.12), ("main", -0.02, 2.58), ("miz", -0.72, 1.72)]:
         bc.add_rod(f"m_{nm}", Vector((mx, 0, 0.42)), Vector((mx, 0, mh)), 0.048, 0.024, 8, dark)
+    _add_crows_nest(-0.02, 1.58, dark)
+    _add_rigging([Vector((0.56, 0, 2.08)), Vector((-0.02, 0, 2.54)), Vector((-0.72, 0, 1.68))], Vector((1.60, 0, 0.83)), Vector((-1.16, 0, 1.15)), dark)
     _add_square_sail("FF1", 0.62, 0.74, 1.38, 0.54, 0.20, sail, dark)
     _add_square_sail("FF2", 0.62, 1.48, 1.98, 0.42, 0.16, sail, dark)
     _add_square_sail("FM1", 0.06, 0.76, 1.56, 0.68, 0.24, sail, dark)
@@ -298,12 +389,16 @@ def build_frigate():
     oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.30, 0.19, 0.12), flag_rgb=(0.76, 0.14, 0.14))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern_fr", (0.64, 0.72, 0.56), (-0.88, 0.0, 0.76), oak)
+    _add_stern_details(-0.88, 0.64, 0.72, 1.04, oak, dark, brass, win, has_lantern=True)
+    _add_deck_hatch(0.28, dark, oak)
     bc.add_box("gal_trim", (0.08, 0.68, 0.08), (-1.21, 0.0, 0.88), brass)
     bc.add_box("gal_win", (0.08, 0.56, 0.18), (-1.20, 0.0, 0.74), win)
-    _add_gunports(-0.62, 0.62, 0.42, 6, 0.40, win)
+    _add_gunports(-0.58, 0.56, 0.35, 6, None, win)
     bc.add_rod("bs", Vector((0.95, 0, 0.48)), Vector((1.85, 0, 0.94)), 0.036, 0.018, 8, dark)
     for nm, mx, mh in [("fore", 0.58, 2.35), ("main", -0.02, 2.75), ("miz", -0.68, 2.08)]:
         bc.add_rod(f"m_{nm}", Vector((mx, 0, 0.42)), Vector((mx, 0, mh)), 0.048, 0.022, 8, dark)
+    _add_crows_nest(-0.02, 1.56, dark)
+    _add_rigging([Vector((0.58, 0, 2.30)), Vector((-0.02, 0, 2.70)), Vector((-0.68, 0, 2.04))], Vector((1.82, 0, 0.93)), Vector((-1.18, 0, 1.05)), dark)
     for prefix, x, s1, s2, w1, w2 in [("FRF", 0.64, 0.76, 1.48, 0.62, 0.48), ("FRM", 0.06, 0.78, 1.62, 0.74, 0.56), ("FRZ", -0.62, 0.88, 1.46, 0.48, 0.36)]:
         _add_square_sail(f"{prefix}1", x, s1, s2 - 0.08, w1, 0.22, sail, dark)
         _add_square_sail(f"{prefix}2", x, s2, s2 + 0.66, w2, 0.17, sail, dark)
@@ -315,17 +410,20 @@ def build_ship_of_line():
     bc.clear_scene()
     oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.28, 0.17, 0.10), flag_rgb=(0.82, 0.14, 0.12))
     bc.build_hull(oak, dark, deck)
-    # Massive double-deck battleship w/ gilded stern gallery & twin broadside gun rows!
-    bc.add_box("upper_hull", (1.88, 0.88, 0.34), (-0.04, 0.0, 0.62), oak)
-    bc.add_box("stern_sol", (0.72, 0.86, 0.78), (-0.88, 0.0, 0.90), oak)
+    # Sleek tucked upper gun deck matching hull curvature + gilded stern gallery & lantern!
+    bc.add_box("upper_hull", (1.62, 0.72, 0.28), (-0.06, 0.0, 0.56), oak)
+    bc.add_box("stern_sol", (0.70, 0.78, 0.74), (-0.88, 0.0, 0.88), oak)
+    _add_stern_details(-0.88, 0.70, 0.78, 1.25, oak, dark, brass, win, has_lantern=True)
     for gz in (0.72, 1.02):
-        bc.add_box(f"gold_b_{gz:.2f}", (0.10, 0.88, 0.06), (-1.25, 0.0, gz), brass)
-        bc.add_box(f"win_b_{gz:.2f}", (0.08, 0.72, 0.16), (-1.24, 0.0, gz + 0.12), win)
-    _add_gunports(-0.68, 0.68, 0.38, 7, 0.43, win)
-    _add_gunports(-0.64, 0.64, 0.62, 6, 0.45, win)
+        bc.add_box(f"gold_b_{gz:.2f}", (0.04, 0.74, 0.055), (-1.225, 0.0, gz), brass)
+        bc.add_box(f"win_b_{gz:.2f}", (0.04, 0.62, 0.15), (-1.228, 0.0, gz + 0.11), win)
+    _add_gunports(-0.62, 0.56, 0.34, 7, None, win)
+    _add_gunports(-0.64, 0.58, 0.58, 6, 0.368, win)
     bc.add_rod("bs", Vector((0.95, 0, 0.56)), Vector((1.95, 0, 1.04)), 0.040, 0.020, 8, dark)
     for nm, mx, mh in [("fore", 0.60, 2.55), ("main", -0.02, 2.98), ("miz", -0.68, 2.28)]:
         bc.add_rod(f"m_{nm}", Vector((mx, 0, 0.52)), Vector((mx, 0, mh)), 0.056, 0.024, 10, dark)
+    _add_crows_nest(-0.02, 1.56, dark)
+    _add_rigging([Vector((0.60, 0, 2.50)), Vector((-0.02, 0, 2.92)), Vector((-0.68, 0, 2.22))], Vector((1.92, 0, 1.02)), Vector((-1.20, 0, 1.26)), dark)
     for prefix, x, z0, h_s, w1, w2 in [("SF", 0.66, 0.88, 0.54, 0.66, 0.50), ("SM", 0.06, 0.92, 0.62, 0.80, 0.60), ("SZ", -0.62, 1.02, 0.46, 0.52, 0.38)]:
         _add_square_sail(f"{prefix}1", x, z0, z0 + h_s, w1, 0.24, sail, dark)
         _add_square_sail(f"{prefix}2", x, z0 + h_s + 0.08, z0 + h_s * 2.0 + 0.04, w2, 0.19, sail, dark)
@@ -339,12 +437,17 @@ def build_clipper():
     oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.22, 0.15, 0.11), sail_rgb=(0.96, 0.94, 0.86), flag_rgb=(0.14, 0.46, 0.68))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern_cl", (0.48, 0.56, 0.30), (-0.90, 0.0, 0.62), oak)
+    _add_stern_details(-0.90, 0.48, 0.56, 0.77, oak, dark, brass, win, has_lantern=True)
+    _add_deck_hatch(0.44, dark, oak)
     bc.add_rod("bs", Vector((0.95, 0, 0.48)), Vector((2.05, 0, 1.06)), 0.030, 0.016, 8, dark)
     # 4 tall slender raked ocean-clipper masts!
+    tops = []
     for idx, (mx, mh) in enumerate([(0.68, 2.28), (0.20, 2.68), (-0.28, 2.52), (-0.74, 2.02)]):
         bc.add_rod(f"m_{idx}", Vector((mx, 0, 0.42)), Vector((mx - 0.14, 0, mh)), 0.038, 0.018, 8, dark)
+        tops.append(Vector((mx - 0.14, 0, mh - 0.04)))
         _add_square_sail(f"CL{idx}1", mx + 0.04, 0.74, 1.32, 0.50 if idx in (1, 2) else 0.40, 0.19, sail, dark)
         _add_square_sail(f"CL{idx}2", mx + 0.00, 1.40, 1.92, 0.40 if idx in (1, 2) else 0.32, 0.15, sail, dark)
+    _add_rigging(tops, Vector((2.02, 0, 1.05)), Vector((-1.12, 0, 0.78)), dark)
     bc.build_pennant("Flag", Vector((0.06, 0, 2.66)), 0.52, 0.14, flag)
     _finish("ship_clipper_blender.glb", "ship_clipper")
 
