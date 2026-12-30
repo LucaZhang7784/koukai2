@@ -152,8 +152,12 @@ def build_080():
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.55, 2.65, m["dark_stone"], 1.70)
     objs.append(lb.add_box("rock", (3.32, 2.32, 1.16), (ox, oy, bz + 0.58), m["dark_stone"], bevel_w=0.024))
     objs.append(lb.add_box("fort", (2.82, 1.82, 1.46), (ox, oy + 0.12, bz + 1.76), m["stone_ochre"], bevel_w=0.022))
+    objs.append(h2._fit_quad_unit_uv(lb.add_box("dr", (0.54, 0.08, 0.84), (ox, oy - 0.81, bz + 1.50), m["door"], bevel_w=0.0)))
+    for wx in (-0.72, 0.72):
+        objs.append(h2._fit_quad_unit_uv(lb.add_box(f"fw_{wx:.2f}", (0.28, 0.06, 0.42), (ox + wx, oy - 0.81, bz + 1.86), m["glass"], bevel_w=0.0)))
     for tx in (ox - 1.24, ox + 1.24):
         objs.append(lb.add_cyl(f"t_{tx:.1f}", 0.48, 0.44, 2.12, 18, (tx, oy, bz + 2.00), m["stone_ochre"]))
+        objs.append(h2._fit_quad_unit_uv(lb.add_box(f"tw_{tx:.1f}", (0.22, 0.06, 0.34), (tx, oy - 0.46, bz + 2.36), m["glass"], bevel_w=0.0)))
     s3.bake_export_2k_ink(objs, OUT_DIR / "port_080.glb", TEX_DIR / "port_080_atlas.png", PREVIEW_DIR / "hd8_080.png")
 
 
@@ -162,9 +166,15 @@ def build_081():
     objs, m = h2._add_village("india"); m = _extra(m); ox, oy = -0.82, -0.25; bz = lb.hill_height(ox, oy)
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.65, 2.75, m["drystone"], 1.70)
     objs.append(lb.add_box("fort", (3.42, 2.52, 1.40), (ox, oy, bz + 0.70), m["stone_ochre"], bevel_w=0.024))
+    objs.append(h2._fit_quad_unit_uv(lb.add_box("dr", (0.56, 0.08, 0.84), (ox + 0.25, oy - 1.28, bz + 0.44), m["door"], bevel_w=0.0)))
+    for wx in (-0.64, 1.08):
+        objs.append(h2._fit_quad_unit_uv(lb.add_box(f"fw_{wx:.2f}", (0.28, 0.06, 0.42), (ox + wx, oy - 1.28, bz + 0.74), m["glass"], bevel_w=0.0)))
     objs.append(lb.add_cyl("bt", 0.34, 0.30, 0.94, 16, (ox - 1.52, oy - 1.12, bz + 1.54), m["stone_ochre"]))
     h2._seat_dome_finial(objs, "bc", ox - 1.52, oy - 1.12, bz + 2.00, 0.36, 0.72, m["stone"], m["dome_bronze"], segs=18)
     objs.append(lb.add_box("ch", (1.52, 0.94, 0.80), (ox + 0.34, oy + 0.06, bz + 1.76), m["white_wall"], bevel_w=0.018))
+    objs.append(h2._fit_quad_unit_uv(lb.add_box("cdr", (0.38, 0.08, 0.62), (ox + 0.34, oy - 0.42, bz + 1.66), m["door"], bevel_w=0.0)))
+    for wx in (-0.12, 0.80):
+        objs.append(h2._fit_quad_unit_uv(lb.add_box(f"cw_{wx:.2f}", (0.22, 0.06, 0.34), (ox + wx, oy - 0.42, bz + 1.78), m["glass"], bevel_w=0.0)))
     objs.append(b1.add_hipped_roof("cr", 1.74, 1.16, 0.56, (ox + 0.34, oy + 0.06, bz + 2.16), m["lisbon_sienna"], uv_scale=1.45))
     objs.append(lb.add_cyl("lh", 0.44, 0.36, 2.52, 12, (ox - 0.94, oy + 0.64, bz + 2.60), m["cream_wall"]))
     objs.append(lb.add_cyl("lg", 0.28, 0.28, 0.42, 12, (ox - 0.94, oy + 0.64, bz + 4.06), m["lantern"]))
