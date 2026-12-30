@@ -97,7 +97,7 @@ def _add_stern_details(x_center: float, w: float, d: float, z_top: float, mat_oa
         bc.add_rod("lant_cap", Vector((lx, 0.0, z_top + 0.41)), Vector((lx, 0.0, z_top + 0.50)), 0.072, 0.012, 8, mat_brass)
 
 
-def _add_rigging(mast_tops, bow_tip: Vector, stern_pt: Vector, mat_rope):
+def _add_rigging(mast_tops, bow_tip: Vector, stern_pt: Vector, mat_rope, shroud_y: float = 0.36, shroud_z: float = 0.44):
     """Add crisp diagonal forestays, backstays & inter-mast stays matching approved Caravel!"""
     for i, top in enumerate(mast_tops):
         if i == 0:
@@ -109,7 +109,7 @@ def _add_rigging(mast_tops, bow_tip: Vector, stern_pt: Vector, mat_rope):
             bc.add_rod(f"rig_aft_{i}", top, stern_pt, 0.010, 0.010, 6, mat_rope)
         # Side shroud stays anchoring masthead to gunwales
         for side in (-1.0, 1.0):
-            bc.add_rod(f"rig_sh_{i}_{side:.0f}", Vector((top.x, 0.0, top.z * 0.82)), Vector((top.x - 0.08, side * 0.36, 0.44)), 0.009, 0.009, 5, mat_rope)
+            bc.add_rod(f"rig_sh_{i}_{side:.0f}", Vector((top.x, 0.0, top.z * 0.82)), Vector((top.x - 0.08, side * shroud_y, shroud_z)), 0.009, 0.009, 5, mat_rope)
 
 
 def _add_deck_hatch(x: float, mat_dark, mat_oak):
@@ -256,14 +256,37 @@ def _finish(glb_name: str, preview_name: str):
 
 def build_balsa():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, *_ = _rich_mats(hull_rgb=(0.56, 0.36, 0.20), sail_rgb=(0.94, 0.86, 0.70), flag_rgb=(0.76, 0.36, 0.14))
-    # Tiny flat coastal timber skiff / raft hull
-    bc.add_box("hull", (1.65, 0.66, 0.22), (0.0, 0.0, 0.16), oak)
-    for lx in (-0.62, 0.0, 0.62):
-        bc.add_box(f"th_{lx:.2f}", (0.14, 0.68, 0.06), (lx, 0.0, 0.29), dark)
-    bc.add_rod("mast", Vector((0.05, 0, 0.20)), Vector((0.05, 0, 1.55)), 0.036, 0.022, 8, dark)
-    _add_square_sail("BalsaSail", 0.08, 0.56, 1.42, 0.56, 0.18, sail, dark)
-    bc.build_pennant("Flag", Vector((0.05, 0, 1.52)), 0.34, 0.11, flag)
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(
+        hull_rgb=(0.56, 0.36, 0.20),
+        sail_rgb=(0.95, 0.88, 0.74),
+        flag_rgb=(0.76, 0.36, 0.14),
+    )
+    # Proper small curved wooden coastal sailboat (uniformly scaled around world origin!)
+    from mathutils import Matrix
+    bc.build_hull(oak, dark, deck)
+    hull_objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    scale_mat = Matrix.Diagonal((0.78, 0.76, 0.74, 1.0))
+    for o in hull_objs:
+        o.data.transform(scale_mat @ o.matrix_world)
+        o.matrix_world = Matrix.Identity(4)
+        o.data.update()
+
+    # Low stern transom seat & wooden tiller/rudder
+    bc.add_box("balsa_stern_seat", (0.28, 0.42, 0.10), (-0.72, 0.0, 0.38), oak)
+    bc.add_box("balsa_rudder_blade", (0.14, 0.04, 0.30), (-1.04, 0.0, 0.18), dark)
+    bc.add_rod("balsa_tiller", Vector((-1.02, 0.0, 0.38)), Vector((-0.74, 0.0, 0.48)), 0.018, 0.014, 6, dark)
+
+    # Cross-thwart wooden benches + compact cargo hatch
+    for tx, tw in ((0.38, 0.48), (-0.34, 0.56)):
+        bc.add_box(f"balsa_bench_{tx:.2f}", (0.14, tw, 0.045), (tx, 0.0, 0.34), dark)
+    bc.add_box("balsa_hatch_frame", (0.24, 0.24, 0.045), (0.18, 0.0, 0.34), dark)
+    bc.add_box("balsa_hatch_lid", (0.19, 0.19, 0.03), (0.18, 0.0, 0.37), oak)
+
+    # Single stout mast + forestay, backstay & side shrouds + billowing stitched square sail
+    bc.add_rod("mast", Vector((0.02, 0, 0.28)), Vector((0.02, 0, 1.88)), 0.044, 0.024, 10, dark)
+    _add_rigging([Vector((0.02, 0, 1.82))], Vector((0.88, 0, 0.50)), Vector((-0.90, 0, 0.62)), dark, shroud_y=0.29, shroud_z=0.35)
+    _add_square_sail("BalsaSail", 0.07, 0.66, 1.56, 0.62, 0.24, sail, dark)
+    bc.build_pennant("Flag", Vector((0.02, 0, 1.86)), 0.40, 0.13, flag)
     _finish("ship_balsa_blender.glb", "ship_balsa")
 
 
