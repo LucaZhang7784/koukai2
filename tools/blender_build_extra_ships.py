@@ -49,10 +49,14 @@ def _add_square_sail(name: str, x: float, z_bot: float, z_top: float, half_w: fl
             bx = bulge * math.sin(tz * math.pi) * (1.0 - 0.55 * tx * tx)
             row.append(bm.verts.new((x + bx, y, z)))
         grid.append(row)
+    uv_layer = bm.loops.layers.uv.verify()
     for iz in range(nz):
         for ix in range(nx):
             f = bm.faces.new((grid[iz][ix], grid[iz][ix + 1], grid[iz + 1][ix + 1], grid[iz + 1][ix]))
             f.smooth = True
+            uvs = ((ix / nx, iz / nz), ((ix + 1) / nx, iz / nz), ((ix + 1) / nx, (iz + 1) / nz), (ix / nx, (iz + 1) / nz))
+            for lp, uv_val in zip(f.loops, uvs):
+                lp[uv_layer].uv = uv_val
     me = bpy.data.meshes.new(name + "_m")
     bm.to_mesh(me)
     bm.free()
@@ -72,32 +76,98 @@ def _add_gunports(x_start: float, x_end: float, z: float, n: int, y_side: float,
             bc.add_box(f"gp_{side:.0f}_{i}_{z:.2f}", (0.09, 0.06, 0.085), (x, side * y_side, z), mat_dark)
 
 
+def _rich_mats(hull_rgb, sail_rgb=(0.94, 0.88, 0.74), flag_rgb=(0.74, 0.20, 0.18), trim_rgb=(0.24, 0.16, 0.10)):
+    """Rich, saturated, matte MOONTOWN gouache ship materials (warm aged oak, stitched cream linen, deep walnut trim!)."""
+    oak = bc.make_tex_mat("HullOak", bc.TEX_OAK, bc.TEX_OAK.with_name("ship_oak_nrm.png"), tint=hull_rgb, roughness=0.92, double_sided=True, nrm_str=0.28)
+    deck = bc.make_tex_mat("DeckOak", bc.TEX_OAK, bc.TEX_OAK.with_name("ship_oak_nrm.png"), tint=(hull_rgb[0] * 1.18, hull_rgb[1] * 1.12, hull_rgb[2] * 1.02), roughness=0.95, double_sided=True, nrm_str=0.20)
+    dark = bc.make_tex_mat("TrimSepia", bc.TEX_OAK, bc.TEX_OAK.with_name("ship_oak_nrm.png"), tint=trim_rgb, roughness=0.92, double_sided=True, nrm_str=0.22)
+    sail = bc.make_tex_mat("SailLinen", bc.TEX_SAIL, bc.TEX_SAIL.with_name("ship_sail_nrm.png"), tint=sail_rgb, roughness=0.96, double_sided=True, nrm_str=0.20)
+    flag = bc.make_solid_mat("PennantFlag", flag_rgb, roughness=0.88)
+    iron = bc.make_solid_mat("IronPlate", (0.18, 0.20, 0.23), roughness=0.65, metallic=0.55)
+    brass = bc.make_solid_mat("Brass", (0.82, 0.62, 0.22), roughness=0.38, metallic=0.65)
+    win = bc.make_solid_mat("CabinDark", (0.09, 0.08, 0.07), roughness=0.92)
+    return oak, deck, dark, sail, flag, iron, brass, win
+
+
+def _upsample_ship_36k(target_tris: int = 36000):
+    def _cnt(o):
+        return sum(max(0, len(p.vertices) - 2) for p in o.data.polygons)
+
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    cur = sum(_cnt(o) for o in meshes)
+    ordered = sorted([o for o in meshes if _cnt(o) >= 4], key=_cnt, reverse=True)
+    for pass_idx in (1, 2, 3, 4):
+        if cur >= target_tris:
+            break
+        for o in ordered:
+            if cur >= target_tris:
+                break
+            cb = _cnt(o)
+            if cb == 0 or cb > 40000:
+                continue
+            sub = o.modifiers.new(f"SubShip36k_{pass_idx}", "SUBSURF")
+            sub.subdivision_type = "SIMPLE"
+            sub.levels = 1
+            sub.render_levels = 1
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.modifier_apply(modifier=sub.name)
+            cur += (_cnt(o) - cb)
+    if cur < target_tris:
+        raise RuntimeError(f"[REJECTED < {target_tris}] only {cur} tris!")
+    return cur
+
+
 def _render_preview(preview_name: str):
+    """Rich Cycles OptiX sunlit ocean render (warm golden key sun + cool cerulean sky + watercolor sea plane!)."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 16
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = "OPTIX"
+    prefs.get_devices()
+    for d in prefs.devices:
+        d.use = (d.type == "OPTIX")
+    scene.cycles.device = "GPU"
+    scene.cycles.samples = 32
+    scene.cycles.use_denoising = True
     scene.render.resolution_x = 960
     scene.render.resolution_y = 640
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = -0.35
+
     world = bpy.data.worlds.new("ShipWorld")
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs["Color"].default_value = (0.76, 0.84, 0.89, 1.0)
-        bg.inputs["Strength"].default_value = 0.9
-    sun_data = bpy.data.lights.new("Sun", type="SUN")
-    sun_data.energy = 2.8
-    sun_data.color = (1.0, 0.94, 0.84)
-    sun = bpy.data.objects.new("Sun", sun_data)
-    sun.rotation_euler = (math.radians(48), math.radians(12), math.radians(32))
+        bg.inputs["Color"].default_value = (0.58, 0.72, 0.82, 1.0)
+        bg.inputs["Strength"].default_value = 0.55
+
+    # Warm golden afternoon key sun casting crisp shadows across hull planks & billowing sails
+    sun_data = bpy.data.lights.new("KeySun", type="SUN")
+    sun_data.energy = 4.2
+    sun_data.color = (1.0, 0.90, 0.72)
+    sun_data.angle = math.radians(2.2)
+    sun = bpy.data.objects.new("KeySun", sun_data)
+    sun.rotation_euler = (math.radians(52), math.radians(14), math.radians(40))
     scene.collection.objects.link(sun)
 
+    # Cool cerulean water plane ONLY for the preview render (deleted before? No — exported BEFORE render!)
+    sea_tex_path = bc.ROOT / "web" / "assets" / "art" / "3d" / "sea_3d_tex.png"
+    bpy.ops.mesh.primitive_plane_add(size=18.0, location=(0.0, 0.0, 0.08))
+    sea = bpy.context.active_object
+    sea.name = "_PreviewSea"
+    if sea_tex_path.exists():
+        sea_mat = bc.make_tex_mat("PreviewSeaMat", sea_tex_path, None, tint=(0.68, 0.86, 0.94), roughness=0.45, double_sided=False, nrm_str=0.0)
+    else:
+        sea_mat = bc.make_solid_mat("PreviewSeaMat", (0.16, 0.34, 0.44), roughness=0.42)
+    sea.data.materials.append(sea_mat)
+
     cam_data = bpy.data.cameras.new("Cam")
-    cam_data.lens = 36
+    cam_data.lens = 38
     cam = bpy.data.objects.new("Cam", cam_data)
-    cam.location = Vector((3.2, -3.9, 2.35))
-    cam.rotation_euler = (Vector((0.0, 0.0, 1.10)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.location = Vector((3.35, -3.95, 2.25))
+    cam.rotation_euler = (Vector((0.0, 0.0, 1.05)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(cam)
     scene.camera = cam
     scene.render.filepath = str(PREVIEW_DIR / f"{preview_name}.png")
@@ -105,13 +175,15 @@ def _render_preview(preview_name: str):
 
 
 def _finish(glb_name: str, preview_name: str):
+    tris = _upsample_ship_36k(36000)
     rs.export_glb(glb_name)
+    print(f"[SHIP >=36K] {glb_name}: {tris} tris")
     _render_preview(preview_name)
 
 
 def build_balsa():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, *_ = rs.common_mats(oak_tint=(0.76, 0.62, 0.42), sail_tint=(0.95, 0.90, 0.78), flag_rgb=(0.68, 0.46, 0.24))
+    oak, deck, dark, sail, flag, *_ = _rich_mats(hull_rgb=(0.56, 0.36, 0.20), sail_rgb=(0.94, 0.86, 0.70), flag_rgb=(0.76, 0.36, 0.14))
     # Tiny flat coastal timber skiff / raft hull
     bc.add_box("hull", (1.65, 0.66, 0.22), (0.0, 0.0, 0.16), oak)
     for lx in (-0.62, 0.0, 0.62):
@@ -124,7 +196,7 @@ def build_balsa():
 
 def build_hansa_cog():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, iron, brass, win = rs.common_mats(oak_tint=(0.60, 0.44, 0.30), flag_rgb=(0.72, 0.24, 0.20))
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.44, 0.28, 0.16), flag_rgb=(0.78, 0.16, 0.16))
     bc.build_hull(oak, dark, deck)
     # High boxy Northern European fore & aft fighting castles
     bc.add_box("fore_castle", (0.58, 0.62, 0.46), (0.78, 0.0, 0.72), oak)
@@ -139,7 +211,7 @@ def build_hansa_cog():
 
 def build_dhow():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, *_ = rs.common_mats(oak_tint=(0.70, 0.48, 0.30), sail_tint=(0.98, 0.95, 0.86), flag_rgb=(0.24, 0.56, 0.42))
+    oak, deck, dark, sail, flag, *_ = _rich_mats(hull_rgb=(0.52, 0.32, 0.17), sail_rgb=(0.96, 0.92, 0.80), flag_rgb=(0.14, 0.50, 0.34))
     bc.build_hull(oak, dark, deck)
     # Raised Arab stern deck & long sloping bowsprit stem
     bc.add_box("stern_dhow", (0.56, 0.60, 0.38), (-0.88, 0.0, 0.68), oak)
@@ -153,7 +225,7 @@ def build_dhow():
 
 def build_pinaza():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, *_ = rs.common_mats(oak_tint=(0.66, 0.50, 0.34), flag_rgb=(0.24, 0.42, 0.68))
+    oak, deck, dark, sail, flag, *_ = _rich_mats(hull_rgb=(0.48, 0.30, 0.18), flag_rgb=(0.16, 0.36, 0.68))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern_pin", (0.48, 0.56, 0.30), (-0.88, 0.0, 0.62), oak)
     bc.add_rod("m_fore", Vector((0.42, 0, 0.42)), Vector((0.42, 0, 1.98)), 0.040, 0.022, 8, dark)
@@ -168,7 +240,7 @@ def build_pinaza():
 
 def build_barque():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, iron, brass, win = rs.common_mats(oak_tint=(0.64, 0.45, 0.30), flag_rgb=(0.64, 0.24, 0.20))
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.42, 0.25, 0.14), flag_rgb=(0.74, 0.18, 0.14))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern", (0.62, 0.68, 0.48), (-0.86, 0.0, 0.72), oak)
     bc.add_rod("bs", Vector((0.95, 0, 0.46)), Vector((1.72, 0, 0.88)), 0.032, 0.018, 8, dark)
@@ -186,7 +258,7 @@ def build_barque():
 
 def build_brig():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, iron, brass, win = rs.common_mats(oak_tint=(0.56, 0.40, 0.28), flag_rgb=(0.22, 0.36, 0.58))
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.36, 0.22, 0.13), flag_rgb=(0.14, 0.30, 0.58))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern", (0.56, 0.62, 0.38), (-0.88, 0.0, 0.66), oak)
     _add_gunports(-0.55, 0.55, 0.42, 4, 0.39, win)
@@ -203,7 +275,7 @@ def build_brig():
 
 def build_fluyte():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, iron, brass, win = rs.common_mats(oak_tint=(0.72, 0.50, 0.30), flag_rgb=(0.82, 0.44, 0.18))
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.54, 0.34, 0.18), flag_rgb=(0.86, 0.42, 0.12))
     bc.build_hull(oak, dark, deck)
     # Pear-bellied wide Dutch merchant hull + tall narrow stern transom!
     bc.add_box("belly", (1.38, 0.92, 0.36), (0.02, 0.0, 0.28), oak)
@@ -223,7 +295,7 @@ def build_fluyte():
 
 def build_frigate():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, iron, brass, win = rs.common_mats(oak_tint=(0.48, 0.36, 0.26), flag_rgb=(0.68, 0.20, 0.20))
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.30, 0.19, 0.12), flag_rgb=(0.76, 0.14, 0.14))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern_fr", (0.64, 0.72, 0.56), (-0.88, 0.0, 0.76), oak)
     bc.add_box("gal_trim", (0.08, 0.68, 0.08), (-1.21, 0.0, 0.88), brass)
@@ -241,7 +313,7 @@ def build_frigate():
 
 def build_ship_of_line():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, iron, brass, win = rs.common_mats(oak_tint=(0.44, 0.32, 0.22), flag_rgb=(0.76, 0.18, 0.16))
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.28, 0.17, 0.10), flag_rgb=(0.82, 0.14, 0.12))
     bc.build_hull(oak, dark, deck)
     # Massive double-deck battleship w/ gilded stern gallery & twin broadside gun rows!
     bc.add_box("upper_hull", (1.88, 0.88, 0.34), (-0.04, 0.0, 0.62), oak)
@@ -264,7 +336,7 @@ def build_ship_of_line():
 
 def build_clipper():
     bc.clear_scene()
-    oak, deck, dark, sail, flag, iron, brass, win = rs.common_mats(oak_tint=(0.34, 0.26, 0.22), sail_tint=(0.98, 0.96, 0.90), flag_rgb=(0.20, 0.48, 0.66))
+    oak, deck, dark, sail, flag, iron, brass, win = _rich_mats(hull_rgb=(0.22, 0.15, 0.11), sail_rgb=(0.96, 0.94, 0.86), flag_rgb=(0.14, 0.46, 0.68))
     bc.build_hull(oak, dark, deck)
     bc.add_box("stern_cl", (0.48, 0.56, 0.30), (-0.90, 0.0, 0.62), oak)
     bc.add_rod("bs", Vector((0.95, 0, 0.48)), Vector((2.05, 0, 1.06)), 0.030, 0.016, 8, dark)
