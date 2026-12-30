@@ -5,7 +5,13 @@ import { PortRegion } from "../../model/flags.ts";
 import type { WorldModel } from "../../model/schema_views.ts";
 import { WorldConst } from "../../model/world_helpers.ts";
 import { buildDetailedCaravel3D, type CaravelRig } from "./caravel_3d.ts";
-import { buildPortLandmark3D, type PortLandmarkRig } from "./port_landmark_3d.ts";
+import {
+  buildFeatheredDiorama3D,
+  buildPortLandmark3D,
+  resolveVillageGlb,
+  WORLD_WONDERS_3D,
+  type PortLandmarkRig,
+} from "./port_landmark_3d.ts";
 
 export interface SeaDioramaNpc {
   id: number;
@@ -522,6 +528,32 @@ class SeaDioramaEngine {
         this.seagulls[gullIdx].cz = pz * TILE_SIZE;
         gullIdx++;
       }
+    }
+
+    // Spawn famous 3D World Wonder landmarks on the sailing map (Pyramids, Stonehenge, Moai, etc.)
+    for (const w of WORLD_WONDERS_3D) {
+      const dx = wrapDelta(w.wx - ax, SEA_WORLD_W);
+      const dy = w.wy - ay;
+      if (Math.abs(dx) > PATCH_HALF - 2 || Math.abs(dy) > PATCH_HALF - 2) continue;
+      const py = this.heightSampler ? this.heightSampler(dx, dy) : 0.45;
+      const meshGroup = buildFeatheredDiorama3D(w.glb, w.size, 0);
+      meshGroup.position.set(dx * TILE_SIZE, Math.max(0.24, py * 0.90), dy * TILE_SIZE);
+      this.portsGroup.add(meshGroup);
+    }
+
+    // Spawn regional 3D Village dioramas at discovery/village sites (skipping overlap with ports/wonders)
+    const discs = (model as unknown as { raw?: { tables?: { discoveries?: Array<{ x: number; y: number }> } } }).raw?.tables?.discoveries ?? [];
+    for (const d of discs) {
+      const dx = wrapDelta(d.x - ax, SEA_WORLD_W);
+      const dy = d.y - ay;
+      if (Math.abs(dx) > PATCH_HALF - 3 || Math.abs(dy) > PATCH_HALF - 3) continue;
+      const overlapsWonder = WORLD_WONDERS_3D.some(w => Math.hypot(wrapDelta(d.x - w.wx, SEA_WORLD_W), d.y - w.wy) < 5);
+      if (overlapsWonder) continue;
+      const vGlb = resolveVillageGlb(d.x, d.y);
+      const py = this.heightSampler ? this.heightSampler(dx, dy) : 0.42;
+      const vGroup = buildFeatheredDiorama3D(vGlb, 6.2, ((d.x * 13 + d.y * 7) % 360) * (Math.PI / 180));
+      vGroup.position.set(dx * TILE_SIZE, Math.max(0.20, py * 0.88), dy * TILE_SIZE);
+      this.portsGroup.add(vGroup);
     }
   }
 

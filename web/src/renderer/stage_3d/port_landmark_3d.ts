@@ -60,33 +60,38 @@ function resolvePortGlbUrl(portId: number): string {
   return `/assets/art/3d/glb/port_region_${resolvePortArchStyle(portId)}.glb`;
 }
 
-export function buildPortLandmark3D(
-  portId: number,
-  _toonRamp: THREE.DataTexture,
-  seaAngleRad: number,
-  _isCapital = false,
-): PortLandmarkRig {
-  const glbUrl = resolvePortGlbUrl(portId);
-  const glbGroup = new THREE.Group();
-  glbGroup.position.set(0, -0.10, 0);
+export interface WorldWonderDef {
+  id: string;
+  glb: string;
+  wx: number;
+  wy: number;
+  size: number;
+}
 
-  const beaconMat = new THREE.MeshStandardMaterial({
-    color: 0xf7d882,
-    emissive: 0xffb84c,
-    emissiveIntensity: 0.35,
-    roughness: 0.35,
-  });
-  const beaconLight = new THREE.PointLight(0xffcb7a, 0.0, 12.0, 1.4);
-  beaconLight.position.set(-0.9, 1.2, 2.8);
-  glbGroup.add(beaconLight);
+/** Real UW2 sailing-map coordinates (2160 x 1080, Greenwich x=179, Equator y=640). */
+export const WORLD_WONDERS_3D: readonly WorldWonderDef[] = [
+  { id: "pyramids", glb: "landmark_pyramids.glb", wx: 368, wy: 432, size: 11.5 },       // Giza Pyramids & Sphinx (Egypt)
+  { id: "abu_simbel", glb: "landmark_abu_simbel.glb", wx: 382, wy: 536, size: 9.8 },    // Abu Simbel (Upper Nile / Red Sea)
+  { id: "stonehenge", glb: "landmark_stonehenge.glb", wx: 168, wy: 270, size: 9.0 },    // Stonehenge (SW England)
+  { id: "taj_mahal", glb: "landmark_taj_mahal.glb", wx: 646, wy: 468, size: 10.6 },     // Taj Mahal (India)
+  { id: "angkor", glb: "landmark_angkor.glb", wx: 814, wy: 562, size: 10.2 },           // Angkor Wat (SE Asia)
+  { id: "chichen_itza", glb: "landmark_chichen_itza.glb", wx: 1812, wy: 498, size: 9.8 }, // Chichén Itzá (Yucatan)
+  { id: "moai", glb: "landmark_moai.glb", wx: 1682, wy: 842, size: 9.5 },               // Easter Island Moai (S. Pacific)
+];
 
-  const flagGeo = new THREE.PlaneGeometry(0.01, 0.01);
-  const flagMat = new THREE.MeshBasicMaterial({ color: 0xb85946, side: THREE.DoubleSide });
-  const pennant = new THREE.Mesh(flagGeo, flagMat);
-  pennant.visible = false;
-  glbGroup.add(pennant);
+export function resolveVillageGlb(wx: number, wy: number): string {
+  // Approximate regional village style from world coordinates (2160 x 1080)
+  if (wx >= 740 && wx <= 1060 && wy >= 240 && wy <= 560) return "village_east_asia.glb";
+  if (wx >= 560 && wx < 740 && wy >= 420 && wy <= 640) return "village_india.glb";
+  if (wx >= 140 && wx <= 420 && wy < 310) return "village_north.glb";
+  if ((wx >= 280 && wx <= 560 && wy >= 380 && wy <= 620) || (wx >= 155 && wx <= 310 && wy >= 390 && wy <= 480)) {
+    return "village_islamic.glb";
+  }
+  if (wy >= 560 && wy <= 920 && (wx < 560 || wx > 1600)) return "village_tropical.glb";
+  return "village_med.glb";
+}
 
-  const targetSize = portId === 0 ? 8.8 : 8.2;
+function attachFeatheredBakedGlb(glbGroup: THREE.Group, glbUrl: string, targetSize: number): void {
   loadGlbModel(glbUrl, targetSize, true).then(glb => {
     if (!glb) return;
     glb.updateMatrixWorld(true);
@@ -205,7 +210,44 @@ export function buildPortLandmark3D(
     });
     glbGroup.add(glb);
   });
+}
 
+export function buildFeatheredDiorama3D(glbName: string, targetSize: number, rotY = 0): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(0, -0.08, 0);
+  g.rotation.y = rotY;
+  attachFeatheredBakedGlb(g, `/assets/art/3d/glb/${glbName}`, targetSize);
+  return g;
+}
+
+export function buildPortLandmark3D(
+  portId: number,
+  _toonRamp: THREE.DataTexture,
+  seaAngleRad: number,
+  _isCapital = false,
+): PortLandmarkRig {
+  const glbUrl = resolvePortGlbUrl(portId);
+  const glbGroup = new THREE.Group();
+  glbGroup.position.set(0, -0.10, 0);
+
+  const beaconMat = new THREE.MeshStandardMaterial({
+    color: 0xf7d882,
+    emissive: 0xffb84c,
+    emissiveIntensity: 0.35,
+    roughness: 0.35,
+  });
+  const beaconLight = new THREE.PointLight(0xffcb7a, 0.0, 12.0, 1.4);
+  beaconLight.position.set(-0.9, 1.2, 2.8);
+  glbGroup.add(beaconLight);
+
+  const flagGeo = new THREE.PlaneGeometry(0.01, 0.01);
+  const flagMat = new THREE.MeshBasicMaterial({ color: 0xb85946, side: THREE.DoubleSide });
+  const pennant = new THREE.Mesh(flagGeo, flagMat);
+  pennant.visible = false;
+  glbGroup.add(pennant);
+
+  const targetSize = portId === 0 ? 8.8 : 8.2;
+  attachFeatheredBakedGlb(glbGroup, glbUrl, targetSize);
   glbGroup.rotation.y = seaAngleRad;
   return { group: glbGroup, beaconLight, beaconMat, pennant };
 }
