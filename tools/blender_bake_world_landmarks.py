@@ -114,6 +114,113 @@ def _make_stone_mat(name: str, col_dark, col_light, grain_scale=34.0, pit_scale=
     return mat
 
 
+def _sculpt_pharaoh_head(name, loc, scale_xyz, mat_face, segs_u=192, segs_v=144, is_sphinx=False):
+    """True high-density micro-triangle sculpted Egyptian Pharaoh head (SINGLE dense bmesh, >50k tris!).
+    Evaluates anatomical brow, almond eye sockets, eyelids, kohl lines, cheekbones, nose, nostrils,
+    lips, chin, forehead band, pleated nemes headdress & uraeus cobra directly on vertices!
+    Facing SOUTH (-Y).
+    """
+    sx, sy, sz = scale_xyz
+    ox, oy, oz = loc
+    bm = bmesh.new()
+    rings = []
+    for iv in range(segs_v + 1):
+        # theta: 0 (top crown) -> pi (chin/neck base)
+        v = iv / segs_v
+        theta = 0.04 + v * (math.pi - 0.08)
+        st = math.sin(theta)
+        ct = math.cos(theta)
+        ring = []
+        for iu in range(segs_u):
+            u = iu / segs_u
+            phi = u * 2.0 * math.pi
+            # Unit direction; align front face toward SOUTH (-Y) => phi0 = -pi/2
+            dx = st * math.cos(phi)
+            dy = st * math.sin(phi)
+            dz = ct
+
+            # Base sculpted skull/face proportion (slightly narrower jaw, wider cheeks/headdress)
+            jaw_tap = 1.0 - 0.16 * max(0.0, -dz)
+            r = 1.0
+
+            # Front-face coordinates: fx in [-1, 1] (left-right), fz in [-1, 1] (chin-brow), f_mask > 0 on SOUTH face (-Y)
+            f_mask = max(0.0, -dy)
+            if f_mask > 0.05:
+                fx = dx
+                fz = dz
+                w_front = f_mask ** 1.35
+
+                # 1. Slightly flattened royal Egyptian facial plane
+                r -= 0.055 * w_front * math.exp(-((fx * 1.1) ** 2 + (fz * 0.95) ** 2))
+
+                # 2. Prominent sculpted cheekbones (zygomatic arches)
+                for side in (-1.0, 1.0):
+                    r += 0.058 * w_front * math.exp(-(((fx - side * 0.34) / 0.18) ** 2 + ((fz + 0.08) / 0.16) ** 2))
+
+                # 3. Sculpted arched brow ridge & forehead band (nemes headband)
+                r += 0.072 * w_front * math.exp(-(((fx) / 0.48) ** 2 + ((fz - 0.32) / 0.058) ** 2))
+                r += 0.048 * w_front * math.exp(-(((fz - 0.48) / 0.032) ** 2))
+
+                # 4. Deeply carved almond eye sockets + raised eyelids + outer kohl line
+                for side in (-1.0, 1.0):
+                    ex = (fx - side * 0.23) / 0.145
+                    ez = (fz - 0.16) / 0.082
+                    r -= 0.145 * w_front * math.exp(-(ex * ex + ez * ez))
+                    ex2 = (fx - side * 0.23) / 0.095
+                    ez2 = (fz - 0.16) / 0.038
+                    r += 0.078 * w_front * math.exp(-(ex2 * ex2 + ez2 * ez2))
+                    r += 0.036 * w_front * math.exp(-(((fx - side * 0.23) / 0.105) ** 2 + ((fz - 0.195) / 0.015) ** 2))
+                    r += 0.026 * w_front * math.exp(-(((fx - side * 0.37) / 0.075) ** 2 + ((fz - 0.15) / 0.014) ** 2))
+
+                # 5. Classic straight Egyptian nose bridge (weathered flat-tip on Sphinx) + nostrils
+                nose_w = 0.068 + 0.038 * max(0.0, 0.18 - fz)
+                nose_h = math.exp(-((fx / nose_w) ** 2)) * max(0.0, min(1.0, (0.26 - fz) / 0.12)) * max(0.0, min(1.0, (fz + 0.18) / 0.08))
+                nose_amp = 0.185 if not is_sphinx else 0.135
+                r += nose_amp * w_front * nose_h
+                for side in (-1.0, 1.0):
+                    r += 0.044 * w_front * math.exp(-(((fx - side * 0.085) / 0.042) ** 2 + ((fz + 0.145) / 0.038) ** 2))
+                    r -= 0.028 * w_front * math.exp(-(((fx - side * 0.055) / 0.024) ** 2 + ((fz + 0.175) / 0.020) ** 2))
+
+                # 6. Full sculpted upper & lower lips + crisp recessed mouth slit + serene smile corners
+                smile = 0.032 * (fx / 0.22) ** 2
+                mz = fz + 0.33 - smile
+                r += 0.068 * w_front * math.exp(-(((fx) / 0.18) ** 2 + ((mz - 0.038) / 0.028) ** 2))
+                r -= 0.072 * w_front * math.exp(-(((fx) / 0.20) ** 2 + ((mz) / 0.014) ** 2))
+                r += 0.074 * w_front * math.exp(-(((fx) / 0.17) ** 2 + ((mz + 0.046) / 0.034) ** 2))
+
+                # 7. Subtle chin dimple & rounded royal chin
+                r -= 0.024 * w_front * math.exp(-(((fx) / 0.12) ** 2 + ((fz + 0.48) / 0.035) ** 2))
+                r += 0.040 * w_front * math.exp(-(((fx) / 0.15) ** 2 + ((fz + 0.62) / 0.085) ** 2))
+
+                # 8. Raised Uraeus royal cobra hood centered on forehead!
+                r += 0.068 * w_front * math.exp(-(((fx) / 0.068) ** 2 + ((fz - 0.56) / 0.13) ** 2))
+
+            # 9. Sculpted flared nemes headdress wings with crisp pleated horizontal stripes!
+            side_mask = max(0.0, abs(dx) - 0.38)
+            if side_mask > 0.0 and dz > -0.68:
+                flare = 0.24 * (side_mask ** 0.72) * (1.0 - 0.32 * max(0.0, dz - 0.35))
+                pleat = 0.024 * math.sin(dz * 36.0)
+                r += flare + pleat * min(1.0, side_mask * 2.5)
+
+            # 10. Fine weathered ancient limestone micro-erosion
+            r += 0.008 * math.sin(dx * 27.0 + dz * 19.0) * math.cos(dy * 23.0 - dx * 15.0)
+
+            px = ox + dx * sx * jaw_tap * r
+            py = oy + dy * sy * r
+            pz = oz + dz * sz * r
+            ring.append(bm.verts.new((px, py, pz)))
+        rings.append(ring)
+
+    for j in range(len(rings) - 1):
+        for i in range(segs_u):
+            ni = (i + 1) % segs_u
+            f = bm.faces.new((rings[j][i], rings[j][ni], rings[j + 1][ni], rings[j + 1][i]))
+            f.smooth = True
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    return _bm_to_obj(bm, name, mat_face, smooth=True, uv_scale=1.6)
+
+
 def _add_carved_face(objs, prefix, cx, cy_front, cz, sc, mat_stone, mat_shadow):
     """Add crisp sculpted facial features facing SOUTH (-Y): brow, eye sockets, eyes, nose, lips & chin."""
     # Prominent overhanging brow ridge
@@ -394,27 +501,15 @@ def build_pyramids():
             (sx + px, sy - 1.24, sz + 0.07, 0.06, 0.04, 0.85),
         ]
         objs.append(_loft_stations(f"sp_paw_{px:.2f}", paw_st, 160, m["sand_smooth"], smooth=True, axis="Y"))
-    # Continuous sculpted royal pharaoh head + flared trapezoidal nemes headdress facing SOUTH (-Y)!
-    head_st = [
-        (sx, sy - 0.36, sz + 0.48, 0.19, 0.17, 0.76),
-        (sx, sy - 0.38, sz + 0.62, 0.21, 0.18, 0.70),
-        (sx, sy - 0.40, sz + 0.76, 0.24, 0.19, 0.68),
-        (sx, sy - 0.38, sz + 0.88, 0.20, 0.18, 0.72),
-        (sx, sy - 0.36, sz + 0.96, 0.12, 0.12, 0.80),
-        (sx, sy - 0.36, sz + 1.00, 0.04, 0.04, 0.88),
-    ]
-    objs.append(_loft_stations("sp_head_loft", head_st, 192, m["sand_smooth"], smooth=True, axis="Z"))
-    nemes_st = [
-        (sx, sy - 0.34, sz + 0.44, 0.28, 0.18, 0.66),
-        (sx, sy - 0.33, sz + 0.66, 0.32, 0.20, 0.64),
-        (sx, sy - 0.34, sz + 0.84, 0.26, 0.19, 0.66),
-        (sx, sy - 0.35, sz + 0.94, 0.16, 0.15, 0.74),
-    ]
-    objs.append(_loft_stations("sp_nemes_loft", nemes_st, 192, m["sand_stone"], smooth=True, axis="Z"))
-    # Carved royal facial features facing SOUTH (-Y) + uraeus cobra on forehead!
-    _add_carved_face(objs, "sp_f", sx, sy - 0.58, sz + 0.76, 1.35, m["sand_smooth"], m["face_shadow"])
-    objs.append(lb.add_box("sp_uraeus", (0.045, 0.04, 0.11), (sx, sy - 0.56, sz + 0.92), m["sand_stone"], bevel_w=0.004))
-    objs.append(lb.add_box("sp_beard", (0.075, 0.055, 0.14), (sx, sy - 0.56, sz + 0.58), m["sand_stone"], bevel_w=0.005))
+    # High-density micro-triangle sculpted Great Sphinx head & face (>55,000 tris on head alone!)
+    sp_head = _sculpt_pharaoh_head(
+        "sp_head_sculpt", (sx, sy - 0.38, sz + 0.74), (0.28, 0.24, 0.29),
+        m["sand_smooth"], segs_u=192, segs_v=144, is_sphinx=True,
+    )
+    objs.append(sp_head)
+    head_tris = sum(max(0, len(p.vertices) - 2) for p in sp_head.data.polygons)
+    print(f"[HEAD TRIS] Sphinx sculpted head: {head_tris} tris")
+    objs.append(lb.add_box("sp_beard", (0.068, 0.052, 0.14), (sx, sy - 0.54, sz + 0.52), m["sand_stone"], bevel_w=0.006))
     objs.append(_loft_stations("sp_plinth", [(sx, sy - 1.24, sz + 0.04, 0.34, 0.05, 0.60), (sx, sy + 0.88, sz + 0.04, 0.36, 0.05, 0.60)], 24, m["sand_stone"], smooth=False, axis="Y"))
     _finish("landmark_pyramids", ground_obj, objs)
 
@@ -756,17 +851,19 @@ def build_abu_simbel():
             (sx, -0.34, 0.82, 0.19, 0.14, 0.72),
             (sx, -0.34, 1.06, 0.17, 0.13, 0.74),
             (sx, -0.34, 1.36, 0.24, 0.15, 0.68),
-            (sx, -0.34, 1.50, 0.20, 0.14, 0.72),
-            (sx, -0.34, 1.62, 0.13, 0.12, 0.76),
-            (sx, -0.35, 1.74, 0.15, 0.13, 0.72),
-            (sx, -0.34, 1.88, 0.13, 0.12, 0.74),
-            (sx, -0.34, 1.98, 0.09, 0.09, 0.78),
-            (sx, -0.34, 2.22, 0.055, 0.055, 0.82),
+            (sx, -0.34, 1.54, 0.19, 0.14, 0.72),
+            (sx, -0.34, 1.66, 0.11, 0.10, 0.78),
         ]
-        objs.append(_loft_stations(f"col_{i}", body_st, 224, m["sand_smooth"], smooth=True))
-        # Carved royal facial features & false beard on all 4 Ramesses II colossi!
-        _add_carved_face(objs, f"rf_{i}", sx, -0.47, 1.76, 0.92, m["sand_smooth"], m["face_shadow"])
-        objs.append(lb.add_box(f"rb_{i}", (0.052, 0.042, 0.12), (sx, -0.46, 1.62), m["sand_stone"], bevel_w=0.004))
+        objs.append(_loft_stations(f"col_{i}", body_st, 128, m["sand_smooth"], smooth=True))
+        # High-density micro-triangle sculpted Ramesses II head & face (>13.8k tris EACH => >55k across all 4!)
+        rh = _sculpt_pharaoh_head(
+            f"rhead_{i}", (sx, -0.35, 1.79), (0.19, 0.17, 0.21),
+            m["sand_smooth"], segs_u=96, segs_v=72, is_sphinx=False,
+        )
+        objs.append(rh)
+        # Double Pschent royal crown crowning each head
+        objs.append(_loft_stations(f"rcr_{i}", [(sx, -0.35, 1.94, 0.11, 0.10, 0.76), (sx, -0.35, 2.08, 0.085, 0.08, 0.78), (sx, -0.35, 2.26, 0.05, 0.05, 0.84)], 48, m["sand_stone"], smooth=True))
+        objs.append(lb.add_box(f"rb_{i}", (0.048, 0.038, 0.12), (sx, -0.46, 1.60), m["sand_stone"], bevel_w=0.004))
     _finish("landmark_abu_simbel", ground_obj, objs)
 
 
