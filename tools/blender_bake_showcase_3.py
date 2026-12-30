@@ -337,7 +337,7 @@ def add_japanese_machiya_hd(objs, name: str, loc, w: float, d: float, h: float, 
     objs += add_curved_tile_roof_hd(f"{name}_rf", w + 0.46, d + 0.42, max(0.50, d * 0.56), place(0, 0, h + 0.08), m["roof_black"], m["trim"], rot_z=rot_z, upturned=True)
 
 
-def bake_export_2k_ink(all_objs, out_glb: Path, out_atlas: Path, preview_png: Path, cam_loc=(-8.8, -14.2, 6.8), cam_target=(0.0, 0.25, 2.35)):
+def bake_export_2k_ink(all_objs, out_glb: Path, out_atlas: Path, preview_png: Path, cam_loc=(-8.8, -14.2, 6.8), cam_target=(0.0, 0.25, 2.35), min_tris: int = 50001):
     scene = bpy.context.scene
     bpy.ops.object.select_all(action="DESELECT")
     mesh_objs = [o for o in all_objs if o.type == "MESH"]
@@ -493,9 +493,9 @@ def bake_export_2k_ink(all_objs, out_glb: Path, out_atlas: Path, preview_png: Pa
 
     bpy.ops.export_scene.gltf(filepath=str(out_glb), export_format="GLB", use_selection=True, export_materials="EXPORT")
     tris = sum(max(0, len(p.vertices) - 2) for p in me.polygons)
-    if tris < 45000:
-        raise RuntimeError(f"[REJECTED < 45k tris] {out_glb.name}: {tris} tris (must be >= 45000!)")
-    print(f"[GOLD >=45k OK] {out_glb.name} ({out_glb.stat().st_size // 1024} KB, {tris} tris)")
+    if tris < min_tris:
+        raise RuntimeError(f"[REJECTED < {min_tris} tris] {out_glb.name}: {tris} tris (must be >= {min_tris}!)")
+    print(f"[GOLD >={min_tris} OK] {out_glb.name} ({out_glb.stat().st_size // 1024} KB, {tris} tris)")
 
 
 def build_002_istanbul():
