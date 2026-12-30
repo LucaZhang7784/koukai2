@@ -139,8 +139,8 @@ def _sculpt_pharaoh_head(name, loc, scale_xyz, mat_face, segs_u=192, segs_v=144,
             dy = st * math.sin(phi)
             dz = ct
 
-            # Base sculpted skull/face proportion (slightly narrower jaw, wider cheeks/headdress)
-            jaw_tap = 1.0 - 0.16 * max(0.0, -dz)
+            # Leaner, regal sculpted Egyptian facial proportion (narrower jaw & temples, NOT chubby round moon-face!)
+            jaw_tap = 1.0 - 0.30 * max(0.0, -dz)
             r = 1.0
 
             # Front-face coordinates: fx in [-1, 1] (left-right), fz in [-1, 1] (chin-brow), f_mask > 0 on SOUTH face (-Y)
@@ -150,12 +150,14 @@ def _sculpt_pharaoh_head(name, loc, scale_xyz, mat_face, segs_u=192, segs_v=144,
                 fz = dz
                 w_front = f_mask ** 1.35
 
-                # 1. Slightly flattened royal Egyptian facial plane
-                r -= 0.055 * w_front * math.exp(-((fx * 1.1) ** 2 + (fz * 0.95) ** 2))
-
-                # 2. Prominent sculpted cheekbones (zygomatic arches)
+                # 1. Lean royal Egyptian facial plane + gentle buccal cheek hollowing below cheekbones
+                r -= 0.068 * w_front * math.exp(-((fx * 1.15) ** 2 + (fz * 0.95) ** 2))
                 for side in (-1.0, 1.0):
-                    r += 0.058 * w_front * math.exp(-(((fx - side * 0.34) / 0.18) ** 2 + ((fz + 0.08) / 0.16) ** 2))
+                    r -= 0.048 * w_front * math.exp(-(((fx - side * 0.36) / 0.16) ** 2 + ((fz + 0.28) / 0.15) ** 2))
+
+                # 2. Refined sculpted cheekbones (zygomatic arches — high & lean, NOT puffy!)
+                for side in (-1.0, 1.0):
+                    r += 0.042 * w_front * math.exp(-(((fx - side * 0.28) / 0.15) ** 2 + ((fz + 0.02) / 0.12) ** 2))
 
                 # 3. Sculpted arched brow ridge & forehead band (nemes headband)
                 r += 0.072 * w_front * math.exp(-(((fx) / 0.48) ** 2 + ((fz - 0.32) / 0.058) ** 2))
@@ -195,11 +197,12 @@ def _sculpt_pharaoh_head(name, loc, scale_xyz, mat_face, segs_u=192, segs_v=144,
                 # 8. Raised Uraeus royal cobra hood centered on forehead!
                 r += 0.068 * w_front * math.exp(-(((fx) / 0.068) ** 2 + ((fz - 0.56) / 0.13) ** 2))
 
-            # 9. Sculpted flared nemes headdress wings with crisp pleated horizontal stripes!
-            side_mask = max(0.0, abs(dx) - 0.38)
-            if side_mask > 0.0 and dz > -0.68:
-                flare = 0.24 * (side_mask ** 0.72) * (1.0 - 0.32 * max(0.0, dz - 0.35))
-                pleat = 0.024 * math.sin(dz * 36.0)
+            # 9. Sculpted flared nemes headdress wings set SLIGHTLY BEHIND the jawline (dy > -0.35)!
+            side_mask = max(0.0, abs(dx) - 0.44)
+            back_mask = max(0.0, min(1.0, (dy + 0.32) / 0.35))
+            if side_mask > 0.0 and dz > -0.72 and back_mask > 0.0:
+                flare = 0.24 * back_mask * (side_mask ** 0.72) * (1.0 - 0.32 * max(0.0, dz - 0.35))
+                pleat = 0.024 * back_mask * math.sin(dz * 36.0)
                 r += flare + pleat * min(1.0, side_mask * 2.5)
 
             # 10. Fine weathered ancient limestone micro-erosion
@@ -503,7 +506,7 @@ def build_pyramids():
         objs.append(_loft_stations(f"sp_paw_{px:.2f}", paw_st, 160, m["sand_smooth"], smooth=True, axis="Y"))
     # High-density micro-triangle sculpted Great Sphinx head & face (>55,000 tris on head alone!)
     sp_head = _sculpt_pharaoh_head(
-        "sp_head_sculpt", (sx, sy - 0.38, sz + 0.74), (0.28, 0.24, 0.29),
+        "sp_head_sculpt", (sx, sy - 0.38, sz + 0.76), (0.21, 0.23, 0.31),
         m["sand_smooth"], segs_u=192, segs_v=144, is_sphinx=True,
     )
     objs.append(sp_head)
@@ -857,7 +860,7 @@ def build_abu_simbel():
         objs.append(_loft_stations(f"col_{i}", body_st, 128, m["sand_smooth"], smooth=True))
         # High-density micro-triangle sculpted Ramesses II head & face (>13.8k tris EACH => >55k across all 4!)
         rh = _sculpt_pharaoh_head(
-            f"rhead_{i}", (sx, -0.35, 1.79), (0.19, 0.17, 0.21),
+            f"rhead_{i}", (sx, -0.35, 1.80), (0.145, 0.16, 0.225),
             m["sand_smooth"], segs_u=96, segs_v=72, is_sphinx=False,
         )
         objs.append(rh)
