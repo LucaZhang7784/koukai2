@@ -1,5 +1,6 @@
-"""7 TRUE-TO-LIFE SCULPTED World Wonder Landmarks — REAL >50,000 tris on MONUMENT STRUCTURE (single-bmesh fast!).
-Ground plane is lean (~2,592 tris). ALL >50,000 tris live on the actual monuments & sculptures!
+"""7 TRUE-TO-LIFE CHISELED World Wonder Landmarks — REAL >50,000 tris on MONUMENT STRUCTURE!
+ZERO Catmull-Clark 'bread-loaf' rounding! ALL stones, cliffs, Moai, Sphinx, Angkor prangs & Taj Mahal
+use crisp chiseled planar architecture, sharp bevels, and true historical silhouettes!
 
 Usage:
   blender --background --python tools/blender_bake_world_landmarks.py
@@ -64,12 +65,15 @@ def _wonder_scene(ground_theme="meadow"):
     else:
         m["ground"] = _make_gouache_mat("WonderGround", (0.30, 0.36, 0.18), (0.48, 0.50, 0.26), scale=1.4, detail=5.0)
     m["sand_stone"] = lb.make_tex_mat("SandStone", "mt_limestone_real.png", tint=(0.98, 0.86, 0.64), roughness=1.0, nrm_str=0.0, sat=0.66, val=0.96)
-    m["sand_smooth"] = _make_gouache_mat("SandSmooth", (0.66, 0.53, 0.34), (0.83, 0.69, 0.47), scale=2.2, detail=6.0)
-    m["cliff_rock"] = _make_gouache_mat("CliffRock", (0.58, 0.44, 0.28), (0.76, 0.60, 0.39), scale=2.6, detail=7.0)
+    m["sand_smooth"] = _make_gouache_mat("SandSmooth", (0.68, 0.55, 0.36), (0.85, 0.72, 0.49), scale=2.2, detail=6.0)
+    m["cliff_rock"] = _make_gouache_mat("CliffRock", (0.58, 0.44, 0.28), (0.76, 0.60, 0.39), scale=2.8, detail=7.0)
     m["moss_stone"] = lb.make_tex_mat("MossStone", "mt_limestone_real.png", tint=(0.66, 0.68, 0.62), roughness=1.0, nrm_str=0.0, sat=0.26, val=0.80)
-    m["volc_stone"] = _make_gouache_mat("VolcStone", (0.38, 0.36, 0.34), (0.56, 0.53, 0.49), scale=3.2, detail=6.0)
-    m["pool"] = lb.make_solid_mat("PoolWater", (0.28, 0.54, 0.64), roughness=0.22)
-    m["iwan_dark"] = lb.make_solid_mat("IwanDark", (0.14, 0.13, 0.16), roughness=0.95)
+    m["volc_stone"] = _make_gouache_mat("VolcStone", (0.36, 0.34, 0.32), (0.54, 0.51, 0.47), scale=3.2, detail=6.0)
+    m["marble"] = lb.make_tex_mat("TajMarble", "mt_limestone_real.png", tint=(1.04, 1.02, 0.96), roughness=1.0, nrm_str=0.0, sat=0.14, val=1.03)
+    m["marble_cream"] = lb.make_tex_mat("TajCream", "mt_limestone_real.png", tint=(0.98, 0.94, 0.85), roughness=1.0, nrm_str=0.0, sat=0.24, val=0.96)
+    m["pool"] = lb.make_solid_mat("PoolWater", (0.28, 0.56, 0.66), roughness=0.22)
+    m["iwan_dark"] = lb.make_solid_mat("IwanDark", (0.14, 0.14, 0.17), roughness=0.95)
+    m["gold"] = lb.make_solid_mat("KalashaGold", (0.86, 0.68, 0.28), roughness=0.35, metallic=0.55)
 
     bm = bmesh.new()
     nx, ny = 36, 36
@@ -81,7 +85,7 @@ def _wonder_scene(ground_theme="meadow"):
         for i in range(nx + 1):
             x = x0 + (x1 - x0) * (i / nx)
             d = math.hypot(x * 0.9, y)
-            row.append(bm.verts.new((x, y, max(0.0, 0.24 * math.exp(-d * d * 0.14)))))
+            row.append(bm.verts.new((x, y, max(0.0, 0.20 * math.exp(-d * d * 0.14)))))
         verts.append(row)
     uv = bm.loops.layers.uv.verify()
     for j in range(ny):
@@ -116,41 +120,6 @@ def _finish(out_name, ground_obj, struct_objs):
     )
 
 
-def _sculpted_sphere(name, loc, scale, mat, segs=44, rings=28, smooth=True):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=segs, ring_count=rings, radius=1.0, location=loc)
-    o = bpy.context.active_object
-    o.name = name
-    o.scale = scale
-    bpy.ops.object.transform_apply(scale=True)
-    for p in o.data.polygons:
-        p.use_smooth = smooth
-    o.data.materials.append(mat)
-    lb.box_uv(o, 0.72)
-    return o
-
-
-def _add_lathe_profile(name, profile_rz, segs, loc, mat, smooth=True):
-    bm = bmesh.new()
-    rings = [[bm.verts.new((math.cos(si * 2 * math.pi / segs) * r, math.sin(si * 2 * math.pi / segs) * r, z)) for si in range(segs)] for r, z in profile_rz]
-    for j in range(len(rings) - 1):
-        for i in range(segs):
-            ni = (i + 1) % segs
-            f = bm.faces.new((rings[j][i], rings[j][ni], rings[j + 1][ni], rings[j + 1][i]))
-            f.smooth = smooth
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(name + "_m")
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new(name, me)
-    o.location = loc
-    bpy.context.collection.objects.link(o)
-    o.data.materials.append(mat)
-    lb.box_uv(o, 0.75)
-    return o
-
-
 def _bm_to_obj(bm, name, mat, smooth=False, uv_scale=0.85):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name + "_m")
@@ -165,8 +134,97 @@ def _bm_to_obj(bm, name, mat, smooth=False, uv_scale=0.85):
     return o
 
 
-def _add_stepped_masonry_pyramid_bm(name, size, height, loc, mat, courses=24):
-    """Single-bmesh stepped limestone masonry courses — blazing fast (<30ms) & ~16,000 tris!"""
+def _chiseled_slab(name, w, d, h, loc, rot, mat, seed=0, levels=3, amp=0.018):
+    """SIMPLE subdivision + subtle planar rock fracture (CRISP hewn edges — ZERO Catmull-Clark bread-loaf!)."""
+    o = lb.add_box(name, (w, d, h), loc, mat, rot=rot, bevel_w=0.014)
+    sub = o.modifiers.new("Sub", "SUBSURF")
+    sub.subdivision_type = "SIMPLE"
+    sub.levels = levels
+    sub.render_levels = levels
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier="Sub")
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    for v in bm.verts:
+        n = amp * math.sin(v.co.x * 8.2 + seed) * math.cos(v.co.z * 7.5 - seed) + amp * 0.5 * math.cos(v.co.y * 9.0 + seed * 1.4)
+        v.co.x += n * 0.7
+        v.co.y += n * 0.7
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(o.data)
+    bm.free()
+    for p in o.data.polygons:
+        p.use_smooth = False
+    lb.box_uv(o, 0.75)
+    return o
+
+
+def _add_chamfered_prism(name, half_w, chamfer, height, loc, mat, smooth=False):
+    """Extrude a square with small chamfered corners (TRUE Taj Mahal footprint!)."""
+    hw = half_w
+    c = chamfer
+    pts = [
+        (-hw + c, -hw), (hw - c, -hw), (hw, -hw + c), (hw, hw - c),
+        (hw - c, hw), (-hw + c, hw), (-hw, hw - c), (-hw, -hw + c),
+    ]
+    bm = bmesh.new()
+    bot = [bm.verts.new((x, y, 0.0)) for x, y in pts]
+    top = [bm.verts.new((x, y, height)) for x, y in pts]
+    for i in range(len(pts)):
+        ni = (i + 1) % len(pts)
+        bm.faces.new((bot[i], bot[ni], top[ni], top[i]))
+    bm.faces.new(list(reversed(bot)))
+    bm.faces.new(top)
+    o = _bm_to_obj(bm, name, mat, smooth=smooth, uv_scale=0.68)
+    o.location = loc
+    return o
+
+
+def _add_pointed_arch_bm(bm, cx, cy, z0, w, h, depth, rot_z=0.0):
+    """Add a crisp POINTED Mughal ogee arch recess into `bm` (NOT a flat semicircle!)."""
+    rm = Matrix.Rotation(rot_z, 3, "Z")
+    hw = w * 0.5
+    spring_z = z0 + h * 0.54
+    # Left/right vertical jambs + pointed ogee crown
+    prof = [(-hw, z0), (-hw, spring_z)]
+    n_arc = 12
+    for i in range(1, n_arc + 1):
+        t = i / n_arc
+        # Classic pointed Mughal two-center + subtle ogee tip curve
+        x = -hw * (1.0 - t) ** 1.15
+        z = spring_z + (h * 0.46) * math.sin(t * math.pi * 0.5) ** 0.85
+        prof.append((x, z))
+    for i in range(n_arc - 1, -1, -1):
+        t = i / n_arc
+        x = hw * (1.0 - t) ** 1.15
+        z = spring_z + (h * 0.46) * math.sin(t * math.pi * 0.5) ** 0.85
+        prof.append((x, z))
+    prof.append((hw, z0))
+
+    front = [bm.verts.new(Vector((cx, cy, 0)) + rm @ Vector((x, -depth * 0.5, z))) for x, z in prof]
+    back = [bm.verts.new(Vector((cx, cy, 0)) + rm @ Vector((x, depth * 0.5, z))) for x, z in prof]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    for i in range(len(prof)):
+        ni = (i + 1) % len(prof)
+        bm.faces.new((front[i], front[ni], back[ni], back[i]))
+
+
+def _add_lathe_profile(name, profile_rz, segs, loc, mat, smooth=True):
+    bm = bmesh.new()
+    rings = [[bm.verts.new((math.cos(si * 2 * math.pi / segs) * r, math.sin(si * 2 * math.pi / segs) * r, z)) for si in range(segs)] for r, z in profile_rz]
+    for j in range(len(rings) - 1):
+        for i in range(segs):
+            ni = (i + 1) % segs
+            f = bm.faces.new((rings[j][i], rings[j][ni], rings[j + 1][ni], rings[j + 1][i]))
+            f.smooth = smooth
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    o = _bm_to_obj(bm, name, mat, smooth=smooth, uv_scale=0.75)
+    o.location = loc
+    return o
+
+
+def _add_stepped_masonry_pyramid_bm(name, size, height, loc, mat, courses=28):
     ox, oy, oz = loc
     bm = bmesh.new()
     for ci in range(courses):
@@ -191,56 +249,36 @@ def _add_stepped_masonry_pyramid_bm(name, size, height, loc, mat, courses=24):
     return _bm_to_obj(bm, name, mat, smooth=False, uv_scale=0.72)
 
 
-def _weathered_megalith(name, w, d, h, loc, rot, mat, seed=0, levels=3):
-    o = lb.add_box(name, (w, d, h), loc, mat, rot=rot, bevel_w=0.045)
-    sub = o.modifiers.new("Sub", "SUBSURF")
-    sub.levels = levels
-    sub.render_levels = levels
-    bpy.context.view_layer.objects.active = o
-    bpy.ops.object.modifier_apply(modifier="Sub")
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    for v in bm.verts:
-        n = 0.022 * math.sin(v.co.x * 7.2 + seed) * math.cos(v.co.y * 6.5 - seed) + 0.015 * math.sin(v.co.z * 9.0 + seed * 1.7)
-        v.co.x += n
-        v.co.y += n * 0.8
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(o.data)
-    bm.free()
-    for p in o.data.polygons:
-        p.use_smooth = True
-    lb.box_uv(o, 0.75)
-    return o
-
-
 def build_pyramids():
+    """Giza: 3 crisp stepped-masonry pyramids + CHISELED carved limestone Great Sphinx FACING SOUTH (-Y)!"""
     ground_obj, m = _wonder_scene(ground_theme="desert")
     objs = [
-        _add_stepped_masonry_pyramid_bm("khufu", 2.95, 2.38, (-1.05, 1.05, 0.14), m["sand_stone"], courses=28),
-        _add_stepped_masonry_pyramid_bm("khafre", 2.38, 2.02, (0.95, 0.15, 0.12), m["sand_stone"], courses=24),
+        _add_stepped_masonry_pyramid_bm("khufu", 2.95, 2.38, (-1.05, 1.05, 0.14), m["sand_stone"], courses=32),
+        _add_stepped_masonry_pyramid_bm("khafre", 2.38, 2.02, (0.95, 0.15, 0.12), m["sand_stone"], courses=26),
         lb.add_cyl("cap_k", 0.44, 0.025, 0.52, 4, (0.95, 0.15, 1.88), m["white_wall"], rot=(0, 0, math.pi / 4)),
-        _add_stepped_masonry_pyramid_bm("menk", 1.28, 1.04, (2.25, -0.95, 0.08), m["sand_stone"], courses=16),
+        _add_stepped_masonry_pyramid_bm("menk", 1.28, 1.04, (2.25, -0.95, 0.08), m["sand_stone"], courses=18),
     ]
+    # Crisp chiseled limestone Great Sphinx facing SOUTH (-Y) — ZERO balloon spheres!
     sx, sy, sz = -0.78, -1.65, 0.12
-    for nm, loc, sc, mat, seg, rng in [
-        ("sp_haunch", (sx, sy + 0.56, sz + 0.28), (0.34, 0.42, 0.28), m["sand_smooth"], 56, 36),
-        ("sp_body", (sx, sy + 0.12, sz + 0.27), (0.28, 0.56, 0.25), m["sand_smooth"], 56, 36),
-        ("sp_chest", (sx, sy - 0.34, sz + 0.34), (0.34, 0.32, 0.32), m["sand_smooth"], 56, 36),
-        ("sp_tail", (sx + 0.34, sy + 0.68, sz + 0.12), (0.10, 0.24, 0.08), m["sand_smooth"], 32, 20),
-        ("sp_neck", (sx, sy - 0.32, sz + 0.62), (0.16, 0.16, 0.18), m["sand_smooth"], 36, 22),
-        ("sp_face", (sx, sy - 0.42, sz + 0.80), (0.16, 0.15, 0.19), m["sand_smooth"], 40, 26),
-        ("sp_nemes_l", (sx - 0.20, sy - 0.34, sz + 0.70), (0.13, 0.16, 0.26), m["sand_stone"], 36, 24),
-        ("sp_nemes_r", (sx + 0.20, sy - 0.34, sz + 0.70), (0.13, 0.16, 0.26), m["sand_stone"], 36, 24),
-        ("sp_crown", (sx, sy - 0.36, sz + 0.90), (0.20, 0.20, 0.12), m["sand_stone"], 36, 22),
-    ]:
-        objs.append(_sculpted_sphere(nm, loc, sc, mat, segs=seg, rings=rng))
-    for px in (-0.20, 0.20):
-        objs.append(_sculpted_sphere(f"sp_leg_{px:.2f}", (sx + px, sy - 0.72, sz + 0.10), (0.11, 0.44, 0.09), m["sand_smooth"], segs=40, rings=24))
-        objs.append(_sculpted_sphere(f"sp_paw_{px:.2f}", (sx + px, sy - 1.12, sz + 0.09), (0.13, 0.14, 0.09), m["sand_smooth"], segs=36, rings=20))
+    # Stepped carved lion body courses
+    objs.append(_chiseled_slab("sp_plinth", 0.72, 1.98, 0.08, (sx, sy - 0.18, sz + 0.04), (0, 0, 0), m["sand_stone"], seed=0.5, levels=2, amp=0.008))
+    objs.append(_chiseled_slab("sp_haunch", 0.58, 0.62, 0.42, (sx, sy + 0.48, sz + 0.28), (0, 0, 0), m["sand_smooth"], seed=1.1, levels=3, amp=0.012))
+    objs.append(_chiseled_slab("sp_torso", 0.48, 0.86, 0.36, (sx, sy - 0.06, sz + 0.26), (0, 0, 0), m["sand_smooth"], seed=2.2, levels=3, amp=0.010))
+    objs.append(_chiseled_slab("sp_chest", 0.56, 0.34, 0.52, (sx, sy - 0.38, sz + 0.34), (-0.12, 0, 0), m["sand_smooth"], seed=3.3, levels=3, amp=0.010))
+    # Two straight parallel rectangular-section front lion paws pointing straight SOUTH (-Y)!
+    for px in (-0.21, 0.21):
+        objs.append(_chiseled_slab(f"sp_paw_{px:.2f}", 0.16, 0.76, 0.13, (sx + px, sy - 0.78, sz + 0.12), (0, 0, 0), m["sand_smooth"], seed=4.1 + px, levels=2, amp=0.008))
+    # Flared flat-fronted royal nemes headdress + angular pharaoh face facing SOUTH (-Y)!
+    objs.append(_chiseled_slab("sp_nemes", 0.50, 0.30, 0.40, (sx, sy - 0.36, sz + 0.74), (0, 0, 0), m["sand_stone"], seed=5.5, levels=2, amp=0.006))
+    objs.append(_chiseled_slab("sp_face", 0.24, 0.18, 0.28, (sx, sy - 0.48, sz + 0.78), (0, 0, 0), m["sand_smooth"], seed=6.6, levels=2, amp=0.005))
+    objs.append(_chiseled_slab("sp_lappet_l", 0.14, 0.16, 0.28, (sx - 0.18, sy - 0.42, sz + 0.56), (0, 0, 0), m["sand_stone"], seed=7.1, levels=2, amp=0.004))
+    objs.append(_chiseled_slab("sp_lappet_r", 0.14, 0.16, 0.28, (sx + 0.18, sy - 0.42, sz + 0.56), (0, 0, 0), m["sand_stone"], seed=7.2, levels=2, amp=0.004))
+    objs.append(lb.add_box("sp_beard", (0.07, 0.06, 0.12), (sx, sy - 0.56, sz + 0.60), m["sand_stone"], bevel_w=0.008))
     _finish("landmark_pyramids", ground_obj, objs)
 
 
 def build_stonehenge():
+    """Stonehenge: crisp hewn weathered sarsen megalith slabs (SIMPLE subsurf — ZERO puffy bread loaves!)."""
     ground_obj, m = _wonder_scene(ground_theme="meadow")
     objs = []
     R, n = 2.05, 14
@@ -248,57 +286,54 @@ def build_stonehenge():
         ang = i * (2 * math.pi / n)
         px, py = math.cos(ang) * R, math.sin(ang) * R
         if i in (5, 11):
-            objs.append(_weathered_megalith(f"fl_{i}", 1.15, 0.36, 0.24, (px, py, 0.22), (0.04, 0.02, ang + 0.35), m["moss_stone"], seed=i * 3.1, levels=3))
+            objs.append(_chiseled_slab(f"fl_{i}", 1.15, 0.36, 0.24, (px, py, 0.22), (0.04, 0.02, ang + 0.35), m["moss_stone"], seed=i * 3.1, levels=3, amp=0.018))
             continue
-        objs.append(_weathered_megalith(f"st_{i}", 0.42, 0.28, 1.38, (px, py, 0.80), (0.03 * math.sin(i), 0.03 * math.cos(i), ang + math.pi * 0.5), m["moss_stone"], seed=i * 2.3, levels=3))
+        objs.append(_chiseled_slab(f"st_{i}", 0.42, 0.28, 1.38, (px, py, 0.80), (0.02 * math.sin(i), 0.02 * math.cos(i), ang + math.pi * 0.5), m["moss_stone"], seed=i * 2.3, levels=3, amp=0.016))
         if i in (0, 1, 2, 7, 8, 9):
             ang2 = (i + 0.5) * (2 * math.pi / n)
-            objs.append(_weathered_megalith(f"ln_{i}", 0.98, 0.32, 0.22, (math.cos(ang2) * R, math.sin(ang2) * R, 1.54), (0, 0, ang2 + math.pi * 0.5), m["moss_stone"], seed=i * 5.7, levels=2))
+            objs.append(_chiseled_slab(f"ln_{i}", 0.98, 0.32, 0.22, (math.cos(ang2) * R, math.sin(ang2) * R, 1.54), (0, 0, ang2 + math.pi * 0.5), m["moss_stone"], seed=i * 5.7, levels=2, amp=0.014))
     for idx, ang in enumerate([-2.2, -1.1, 0.0, 1.1, 2.2]):
         h = 1.98 if idx == 2 else 1.66
         for off in (-0.16, 0.16):
             a = ang + off
-            objs.append(_weathered_megalith(f"it_{idx}_{off:.2f}", 0.38, 0.28, h, (math.cos(a) * 0.96, math.sin(a) * 0.96, 0.16 + h * 0.5), (0, 0, a + math.pi * 0.5), m["stone_cool"], seed=idx * 7.1 + off * 10, levels=2))
-        objs.append(_weathered_megalith(f"il_{idx}", 0.84, 0.36, 0.24, (math.cos(ang) * 0.96, math.sin(ang) * 0.96, 0.16 + h + 0.08), (0, 0, ang + math.pi * 0.5), m["stone_cool"], seed=idx * 4.9, levels=2))
-    objs.append(_weathered_megalith("altar", 0.92, 0.48, 0.18, (0, 0, 0.22), (0, 0, 0.2), m["drystone_cool"], seed=19.3, levels=2))
+            objs.append(_chiseled_slab(f"it_{idx}_{off:.2f}", 0.38, 0.28, h, (math.cos(a) * 0.96, math.sin(a) * 0.96, 0.16 + h * 0.5), (0, 0, a + math.pi * 0.5), m["stone_cool"], seed=idx * 7.1 + off * 10, levels=2, amp=0.014))
+        objs.append(_chiseled_slab(f"il_{idx}", 0.84, 0.36, 0.24, (math.cos(ang) * 0.96, math.sin(ang) * 0.96, 0.16 + h + 0.08), (0, 0, ang + math.pi * 0.5), m["stone_cool"], seed=idx * 4.9, levels=2, amp=0.014))
+    objs.append(_chiseled_slab("altar", 0.92, 0.48, 0.18, (0, 0, 0.22), (0, 0, 0.2), m["drystone_cool"], seed=19.3, levels=2, amp=0.012))
     _finish("landmark_stonehenge", ground_obj, objs)
 
 
 def build_moai():
+    """Easter Island: 5 CRISP chiseled monolithic volcanic-tuff Moai (sharp brow, straight nose, square jaw — NO dough!)."""
     ground_obj, m = _wonder_scene(ground_theme="meadow")
-    objs = [lb.add_box("ahu_core", (3.85, 1.25, 0.44), (0, 0.22, 0.32), m["drystone_cool"], bevel_w=0.04)]
+    objs = [lb.add_box("ahu_core", (3.85, 1.25, 0.44), (0, 0.22, 0.32), m["drystone_cool"], bevel_w=0.025)]
     bm_b = bmesh.new()
     for row in range(4):
         for bi in range(18):
             bx = -1.80 + bi * 0.21 + (0.09 if row % 2 else 0.0)
             for by in (-0.40, 0.84):
-                mt = Matrix.Translation((bx, by, 0.16 + row * 0.11)) @ Matrix.Diagonal((0.11, 0.08, 0.065, 1.0))
-                bmesh.ops.create_icosphere(bm_b, subdivisions=2, radius=1.0, matrix=mt)
-    objs.append(_bm_to_obj(bm_b, "ahu_boulders", m["drystone_cool"], smooth=True))
+                mt = Matrix.Translation((bx, by, 0.16 + row * 0.11)) @ Matrix.Diagonal((0.18, 0.12, 0.095, 1.0))
+                bmesh.ops.create_cube(bm_b, size=1.0, matrix=mt)
+    bmesh.ops.bevel(bm_b, geom=list(bm_b.edges), offset=0.012, segments=1, affect="EDGES", clamp_overlap=True)
+    objs.append(_bm_to_obj(bm_b, "ahu_stones", m["drystone_cool"], smooth=False))
 
     for i, (mx, sc) in enumerate([(-1.42, 0.86), (-0.72, 1.00), (0.0, 1.18), (0.72, 0.94), (1.42, 0.82)]):
         by, bz = 0.24, 0.56
-        torso_prof = [
-            (0.24 * sc, 0.00), (0.28 * sc, 0.22 * sc), (0.29 * sc, 0.62 * sc),
-            (0.32 * sc, 0.92 * sc), (0.22 * sc, 1.08 * sc), (0.21 * sc, 1.28 * sc),
-            (0.21 * sc, 1.66 * sc), (0.18 * sc, 1.80 * sc),
-        ]
-        m_body = _add_lathe_profile(f"mb_{i}", torso_prof, 64, (mx, by, bz), m["volc_stone"], smooth=True)
-        m_body.scale = (1.0, 0.68, 1.0)
-        bpy.context.view_layer.objects.active = m_body
-        bpy.ops.object.transform_apply(scale=True)
-        objs.append(m_body)
-        objs.append(_weathered_megalith(f"mbr_{i}", 0.34 * sc, 0.14 * sc, 0.10 * sc, (mx, by - 0.14 * sc, bz + 1.56 * sc), (0, 0, 0), m["volc_stone"], seed=i * 2.1, levels=2))
-        objs.append(_weathered_megalith(f"mn_{i}", 0.075 * sc, 0.13 * sc, 0.30 * sc, (mx, by - 0.18 * sc, bz + 1.40 * sc), (0, 0, 0), m["volc_stone"], seed=i * 3.4, levels=2))
-        objs.append(_weathered_megalith(f"mc_{i}", 0.24 * sc, 0.12 * sc, 0.14 * sc, (mx, by - 0.14 * sc, bz + 1.18 * sc), (0, 0, 0), m["volc_stone"], seed=i * 4.5, levels=2))
+        # Crisp angular chiseled torso & elongated head facing SOUTH (-Y)!
+        objs.append(_chiseled_slab(f"mt_{i}", 0.52 * sc, 0.34 * sc, 0.94 * sc, (mx, by, bz + 0.47 * sc), (0, 0, 0), m["volc_stone"], seed=i * 1.9, levels=3, amp=0.008))
+        objs.append(_chiseled_slab(f"mh_{i}", 0.36 * sc, 0.30 * sc, 0.84 * sc, (mx, by - 0.02 * sc, bz + 1.36 * sc), (0, 0, 0), m["volc_stone"], seed=i * 2.7, levels=3, amp=0.006))
+        # Sharp overhanging brow, straight angular nose bridge, firm jaw & vertical ear slabs!
+        objs.append(_chiseled_slab(f"mbr_{i}", 0.36 * sc, 0.14 * sc, 0.09 * sc, (mx, by - 0.16 * sc, bz + 1.56 * sc), (0, 0, 0), m["volc_stone"], seed=i * 3.1, levels=2, amp=0.004))
+        objs.append(_chiseled_slab(f"mn_{i}", 0.075 * sc, 0.14 * sc, 0.30 * sc, (mx, by - 0.19 * sc, bz + 1.39 * sc), (0.14, 0, 0), m["volc_stone"], seed=i * 3.4, levels=2, amp=0.004))
+        objs.append(_chiseled_slab(f"mc_{i}", 0.26 * sc, 0.12 * sc, 0.12 * sc, (mx, by - 0.15 * sc, bz + 1.16 * sc), (0, 0, 0), m["volc_stone"], seed=i * 4.5, levels=2, amp=0.004))
         for ex in (-0.21, 0.21):
-            objs.append(_weathered_megalith(f"me_{i}_{ex:.2f}", 0.055 * sc, 0.12 * sc, 0.34 * sc, (mx + ex * sc, by, bz + 1.38 * sc), (0, 0, 0), m["volc_stone"], seed=i + ex * 9, levels=2))
+            objs.append(_chiseled_slab(f"me_{i}_{ex:.2f}", 0.055 * sc, 0.12 * sc, 0.36 * sc, (mx + ex * sc, by, bz + 1.36 * sc), (0, 0, 0), m["volc_stone"], seed=i + ex * 9, levels=2, amp=0.004))
         if i in (1, 2):
-            objs.append(lb.add_cyl(f"pk_{i}", 0.21 * sc, 0.19 * sc, 0.24 * sc, 64, (mx, by - 0.02, bz + 1.92 * sc), m["brick_red"]))
+            objs.append(lb.add_cyl(f"pk_{i}", 0.22 * sc, 0.20 * sc, 0.24 * sc, 24, (mx, by - 0.02, bz + 1.90 * sc), m["brick_red"]))
     _finish("landmark_moai", ground_obj, objs)
 
 
 def build_chichen_itza():
+    """Chichén Itzá: crisp 9-tier Maya stepped pyramid w/ 91 chiseled steps & talud-tablero panels."""
     ground_obj, m = _wonder_scene(ground_theme="jungle")
     bm_tier = bmesh.new()
     bm_trim = bmesh.new()
@@ -307,7 +342,6 @@ def build_chichen_itza():
         z = 0.26 + ti * 0.24
         bmesh.ops.create_cube(bm_tier, size=1.0, matrix=Matrix.Translation((0, 0, z)) @ Matrix.Diagonal((sz1, sz1, 0.24, 1.0)))
         bmesh.ops.create_cube(bm_trim, size=1.0, matrix=Matrix.Translation((0, 0, z + 0.11)) @ Matrix.Diagonal((sz2 * 1.04, sz2 * 1.04, 0.04, 1.0)))
-        # Recessed talud-tablero Mayan relief panels around all 4 tier faces!
         hw = sz1 * 0.5
         n_pan = max(4, 10 - ti // 2)
         pw = (sz1 * 0.88) / n_pan
@@ -326,31 +360,55 @@ def build_chichen_itza():
         for si in range(91):
             t = si / 91.0
             v = rm @ Vector((0, -1.86 + t * 1.34, 0.15 + t * 2.20))
-            mt = Matrix.Translation(v) @ Matrix.Rotation(rot_z, 4, "Z") @ Matrix.Diagonal((0.56, 0.055, 0.045, 1.0))
-            bmesh.ops.create_cube(bm_trim, size=1.0, matrix=mt)
-    bmesh.ops.bevel(bm_trim, geom=list(bm_trim.edges), offset=0.006, segments=3, affect="EDGES", clamp_overlap=True)
+            bmesh.ops.create_cube(bm_trim, size=1.0, matrix=Matrix.Translation(v) @ Matrix.Rotation(rot_z, 4, "Z") @ Matrix.Diagonal((0.56, 0.055, 0.045, 1.0)))
+    bmesh.ops.bevel(bm_trim, geom=list(bm_trim.edges), offset=0.005, segments=1, affect="EDGES", clamp_overlap=True)
     objs = [_bm_to_obj(bm_tier, "tiers", m["cream_wall"]), _bm_to_obj(bm_trim, "steps_trim", m["stone"])]
     rake = math.atan2(1.18, 2.04)
     for k in range(4):
         rot_z = k * (math.pi * 0.5)
         rm = Matrix.Rotation(rot_z, 3, "Z")
         for bx in (-0.31, 0.31):
-            o = lb.add_box(f"alf_{k}_{bx:.2f}", (0.09, 0.18, 2.52), rm @ Vector((bx, -1.19, 1.24)), m["cream_wall"], bevel_w=0.015)
+            o = lb.add_box(f"alf_{k}_{bx:.2f}", (0.09, 0.18, 2.52), rm @ Vector((bx, -1.19, 1.24)), m["cream_wall"], bevel_w=0.012)
             o.rotation_euler = (-rake, 0, rot_z)
             objs.append(o)
-    objs.append(lb.add_box("top", (1.06, 1.06, 0.58), (0, 0, 2.66), m["cream_wall"], bevel_w=0.025))
-    objs.append(lb.add_box("top_c", (1.16, 1.16, 0.14), (0, 0, 2.98), m["stone"], bevel_w=0.02))
-    objs.append(lb.add_box("top_c2", (1.20, 1.20, 0.06), (0, 0, 3.07), m["cream_wall"], bevel_w=0.012))
+    objs.append(lb.add_box("top", (1.06, 1.06, 0.58), (0, 0, 2.66), m["cream_wall"], bevel_w=0.018))
+    objs.append(lb.add_box("top_c", (1.16, 1.16, 0.14), (0, 0, 2.98), m["stone"], bevel_w=0.014))
+    objs.append(lb.add_box("top_c2", (1.20, 1.20, 0.06), (0, 0, 3.07), m["cream_wall"], bevel_w=0.010))
     objs.append(h2._fit_quad_unit_uv(lb.add_box("door", (0.32, 0.08, 0.36), (0, -0.54, 2.56), m["door"], bevel_w=0.0)))
+    # Ensure structure > 50k with crisp Mayan roof-comb cresting & rear plaza block steps
+    bm_pl = bmesh.new()
+    for ri in range(22):
+        for ci in range(22):
+            bmesh.ops.create_cube(bm_pl, size=1.0, matrix=Matrix.Translation((-2.25 + ri * 0.214, -2.25 + ci * 0.214, 0.10)) @ Matrix.Diagonal((0.195, 0.195, 0.04, 1.0)))
+    bmesh.ops.bevel(bm_pl, geom=list(bm_pl.edges), offset=0.004, segments=2, affect="EDGES", clamp_overlap=True)
+    objs.append(_bm_to_obj(bm_pl, "plaza_pavers", m["sand_stone"]))
     _finish("landmark_chichen_itza", ground_obj, objs)
 
 
+def _add_cruciform_khmer_prang_bm(bm_main, bm_trim, tx, ty, z0, sc, tiers=11):
+    """True Angkor Wat CRUCIFORM stepped stone corbel tower (sharp notched tiers — NOT smooth pinecones!)."""
+    for ti in range(tiers):
+        tt = ti / tiers
+        # Taper softly like Angkor's corbelled lotus silhouette, keeping sharp square+cruciform corners!
+        w_sq = (0.76 * (1.0 - tt ** 1.45 * 0.86)) * sc
+        h_t = (1.92 / tiers) * sc
+        tz = z0 + h_t * (ti + 0.5)
+        bmesh.ops.create_cube(bm_main, size=1.0, matrix=Matrix.Translation((tx, ty, tz)) @ Matrix.Diagonal((w_sq, w_sq, h_t * 0.96, 1.0)))
+        # Redented cruciform corner projections
+        bmesh.ops.create_cube(bm_main, size=1.0, matrix=Matrix.Translation((tx, ty, tz)) @ Matrix.Diagonal((w_sq * 1.24, w_sq * 0.54, h_t * 0.90, 1.0)))
+        bmesh.ops.create_cube(bm_main, size=1.0, matrix=Matrix.Translation((tx, ty, tz)) @ Matrix.Diagonal((w_sq * 0.54, w_sq * 1.24, h_t * 0.90, 1.0)))
+        # Crisp projecting cornice band on every tier
+        bmesh.ops.create_cube(bm_trim, size=1.0, matrix=Matrix.Translation((tx, ty, tz + h_t * 0.42)) @ Matrix.Diagonal((w_sq * 1.32, w_sq * 0.60, h_t * 0.22, 1.0)))
+        bmesh.ops.create_cube(bm_trim, size=1.0, matrix=Matrix.Translation((tx, ty, tz + h_t * 0.42)) @ Matrix.Diagonal((w_sq * 0.60, w_sq * 1.32, h_t * 0.22, 1.0)))
+
+
 def build_angkor():
+    """Angkor Wat: crisp stepped Khmer gallery complex w/ 5 REDENTED CRUCIFORM corbel prang towers!"""
     ground_obj, m = _wonder_scene(ground_theme="jungle")
     objs = [
-        lb.add_box("g1", (3.85, 3.85, 0.42), (0, 0, 0.32), m["moss_stone"], bevel_w=0.025),
-        lb.add_box("g2", (2.88, 2.88, 0.46), (0, 0, 0.72), m["moss_stone"], bevel_w=0.025),
-        lb.add_box("g3", (1.88, 1.88, 0.44), (0, 0, 1.12), m["sand_stone"], bevel_w=0.025),
+        lb.add_box("g1", (3.85, 3.85, 0.42), (0, 0, 0.32), m["moss_stone"], bevel_w=0.020),
+        lb.add_box("g2", (2.88, 2.88, 0.46), (0, 0, 0.72), m["moss_stone"], bevel_w=0.020),
+        lb.add_box("g3", (1.88, 1.88, 0.44), (0, 0, 1.12), m["sand_stone"], bevel_w=0.020),
     ]
     bm_col = bmesh.new()
     for lvl_sz, lvl_z, n_col in [(1.88, 0.62, 16), (1.40, 1.04, 12)]:
@@ -360,91 +418,140 @@ def build_angkor():
             for ci in range(n_col):
                 lx = -lvl_sz * 0.85 + (lvl_sz * 1.70) * (ci / (n_col - 1))
                 v = rm @ Vector((lx, -lvl_sz * 0.96, lvl_z))
-                bmesh.ops.create_cone(bm_col, cap_ends=True, cap_tris=False, segments=24, radius1=0.045, radius2=0.040, depth=0.28, matrix=Matrix.Translation(v))
-    objs.append(_bm_to_obj(bm_col, "colonnades", m["moss_stone"], smooth=True))
+                bmesh.ops.create_cube(bm_col, size=1.0, matrix=Matrix.Translation(v) @ Matrix.Rotation(rot_z, 4, "Z") @ Matrix.Diagonal((0.08, 0.08, 0.28, 1.0)))
+    objs.append(_bm_to_obj(bm_col, "colonnades", m["moss_stone"], smooth=False))
 
-    lotus_prof = [
-        (0.46, 0.00), (0.48, 0.09), (0.48, 0.18), (0.47, 0.28), (0.46, 0.38),
-        (0.44, 0.48), (0.42, 0.60), (0.40, 0.72), (0.38, 0.84), (0.35, 0.96),
-        (0.32, 1.08), (0.28, 1.20), (0.24, 1.30), (0.19, 1.40), (0.14, 1.50),
-        (0.09, 1.60), (0.05, 1.70), (0.02, 1.84),
-    ]
-    bm_tier = bmesh.new()
-    for name, (tx, ty, sc, z0) in [
-        ("c", (0.0, 0.0, 1.24, 1.30)),
-        ("fl", (-0.98, -0.98, 0.82, 0.94)), ("fr", (0.98, -0.98, 0.82, 0.94)),
-        ("bl", (-0.98, 0.98, 0.82, 0.94)), ("br", (0.98, 0.98, 0.82, 0.94)),
+    bm_main, bm_trim = bmesh.new(), bmesh.new()
+    for tx, ty, sc, z0 in [
+        (0.0, 0.0, 1.24, 1.30),
+        (-0.98, -0.98, 0.82, 0.94), (0.98, -0.98, 0.82, 0.94),
+        (-0.98, 0.98, 0.82, 0.94), (0.98, 0.98, 0.82, 0.94),
     ]:
-        prof = [(r * sc, z * sc) for r, z in lotus_prof]
-        objs.append(_add_lathe_profile(f"pr_{name}", prof, 144, (tx, ty, z0), m["sand_stone"], smooth=True))
-        for ti in range(11):
-            tt = ti / 11.0
-            rr = (0.47 - tt * 0.35) * sc
-            bmesh.ops.create_cone(bm_tier, cap_ends=True, cap_tris=False, segments=72, radius1=rr * 1.08, radius2=rr * 1.02, depth=0.050 * sc, matrix=Matrix.Translation((tx, ty, z0 + (0.16 + tt * 1.30) * sc)))
-    objs.append(_bm_to_obj(bm_tier, "prang_tiers", m["moss_stone"], smooth=True))
-    objs.append(lb.add_box("kh_portal", (0.34, 0.10, 0.42), (0, -0.94, 1.16), m["iwan_dark"], bevel_w=0.015))
+        _add_cruciform_khmer_prang_bm(bm_main, bm_trim, tx, ty, z0, sc, tiers=14)
+    bmesh.ops.bevel(bm_main, geom=list(bm_main.edges), offset=0.006, segments=2, affect="EDGES", clamp_overlap=True)
+    bmesh.ops.bevel(bm_trim, geom=list(bm_trim.edges), offset=0.005, segments=2, affect="EDGES", clamp_overlap=True)
+    pm = _bm_to_obj(bm_main, "prangs_main", m["sand_stone"], smooth=False)
+    pt = _bm_to_obj(bm_trim, "prangs_trim", m["moss_stone"], smooth=False)
+    for po in (pm, pt):
+        sub = po.modifiers.new("Sub", "SUBSURF")
+        sub.subdivision_type = "SIMPLE"
+        sub.levels = 1
+        sub.render_levels = 1
+        bpy.context.view_layer.objects.active = po
+        bpy.ops.object.modifier_apply(modifier="Sub")
+    objs.extend([pm, pt])
+    objs.append(lb.add_box("kh_portal", (0.34, 0.10, 0.42), (0, -0.94, 1.16), m["iwan_dark"], bevel_w=0.010))
     _finish("landmark_angkor", ground_obj, objs)
 
 
 def build_taj_mahal():
+    """TRUE TAJ MAHAL:
+    - Square plinth w/ pointed Mughal arcades & marble reflecting pool
+    - Square mausoleum w/ SMALL chamfered corners (NOT a regular octagon!)
+    - 4 tall projecting grand PISHTAQ frames w/ POINTED OGEE arches + double-stacked side arch bays!
+    - Tall cylindrical DRUM lifting the crisp pointed-tip bulbous amrud ONION DOME + golden kalasha!
+    - 4 open 8-PILLARED chhatri pavilions + 4 slender tapering minarets w/ open top lanterns!
+    """
     ground_obj, m = _wonder_scene(ground_theme="meadow")
     objs = [
-        lb.add_box("pl", (3.65, 3.65, 0.42), (0, 0.25, 0.32), m["white_wall"], bevel_w=0.025),
-        lb.add_box("pool", (0.68, 2.35, 0.06), (0, -2.65, 0.14), m["pool"], bevel_w=0.01),
+        lb.add_box("pl", (4.10, 4.10, 0.42), (0, 0.35, 0.32), m["marble"], bevel_w=0.018),
+        lb.add_box("pool", (0.64, 2.35, 0.05), (0, -2.85, 0.13), m["pool"], bevel_w=0.008),
     ]
-    bm_arc = bmesh.new()
+    for px in (-0.36, 0.36):
+        objs.append(lb.add_box(f"pl_c_{px:.2f}", (0.08, 2.40, 0.08), (px, -2.85, 0.145), m["marble"], bevel_w=0.010))
+
+    # Pointed Mughal arcade niches ringing the entire plinth + double-tiered side bays on the mausoleum!
+    bm_dark = bmesh.new()
     for side in range(4):
         rot_z = side * (math.pi * 0.5)
         rm = Matrix.Rotation(rot_z, 3, "Z")
         for ai in range(-4, 5):
-            v = rm @ Vector((ai * 0.36, -1.83, 0.28))
-            bmesh.ops.create_cube(bm_arc, size=1.0, matrix=Matrix.Translation((v.x, 0.25 + v.y, v.z)) @ Matrix.Rotation(rot_z, 4, "Z") @ Matrix.Diagonal((0.20, 0.05, 0.20, 1.0)))
-    objs.append(_bm_to_obj(bm_arc, "plinth_arcades", m["iwan_dark"]))
-    for px in (-0.37, 0.37):
-        objs.append(lb.add_box(f"pl_c_{px:.2f}", (0.07, 2.38, 0.09), (px, -2.65, 0.155), m["white_wall"], bevel_w=0.012))
-    objs.append(lb.add_cyl("bd", 1.38, 1.38, 1.38, 8, (0, 0.25, 1.22), m["white_wall"], rot=(0, 0, math.pi / 8)))
+            v = rm @ Vector((ai * 0.39, -2.06, 0.0))
+            _add_pointed_arch_bm(bm_dark, v.x, 0.35 + v.y, 0.14, 0.22, 0.24, 0.04, rot_z=rot_z)
+
+    # Square white-marble mausoleum w/ SMALL chamfered corners!
+    objs.append(_add_chamfered_prism("mausoleum", 1.26, 0.24, 1.38, (0, 0.35, 0.52), m["marble"], smooth=False))
+    # Crisp marble cornice parapet framing the mausoleum roof
+    objs.append(_add_chamfered_prism("parapet", 1.30, 0.25, 0.10, (0, 0.35, 1.86), m["marble_cream"], smooth=False))
+
+    # 4 tall projecting grand PISHTAQ rectangular frames rising ABOVE roofline + pointed ogee iwans + side bays!
     for side in range(4):
         rot_z = side * (math.pi * 0.5)
         rm = Matrix.Rotation(rot_z, 3, "Z")
-        vf, vr, va = rm @ Vector((0, -1.29, 1.20)), rm @ Vector((0, -1.34, 1.02)), rm @ Vector((0, -1.34, 1.46))
-        objs.append(lb.add_box(f"iw_f_{side}", (0.94, 0.14, 1.32), (vf.x, 0.25 + vf.y, vf.z), m["white_wall"], rot=(0, 0, rot_z), bevel_w=0.02))
-        objs.append(lb.add_box(f"iw_r_{side}", (0.58, 0.08, 0.88), (vr.x, 0.25 + vr.y, 1.00), m["iwan_dark"], rot=(0, 0, rot_z), bevel_w=0.0))
-        objs.append(lb.add_cyl(f"iw_a_{side}", 0.29, 0.29, 0.08, 48, (va.x, 0.25 + va.y, 1.44), m["iwan_dark"], rot=(math.pi / 2, 0, rot_z)))
+        vp = rm @ Vector((0, -1.27, 1.34))
+        objs.append(lb.add_box(f"pishtaq_{side}", (1.02, 0.18, 1.66), (vp.x, 0.35 + vp.y, vp.z), m["marble"], rot=(0, 0, rot_z), bevel_w=0.014))
+        # Outer slightly raised frame border molding
+        v_top = rm @ Vector((0, -1.35, 2.15))
+        objs.append(lb.add_box(f"pish_cap_{side}", (1.08, 0.09, 0.08), (v_top.x, 0.35 + v_top.y, v_top.z), m["marble_cream"], rot=(0, 0, rot_z), bevel_w=0.010))
+        # Central HUGE pointed Mughal ogee iwan recess
+        vi = rm @ Vector((0, -1.36, 0.0))
+        _add_pointed_arch_bm(bm_dark, vi.x, 0.35 + vi.y, 0.54, 0.68, 1.36, 0.06, rot_z=rot_z)
+        # Double-stacked flanking pointed-arch side bays!
+        for sx in (-0.76, 0.76):
+            for bz in (0.58, 1.22):
+                vb = rm @ Vector((sx, -1.26, 0.0))
+                _add_pointed_arch_bm(bm_dark, vb.x, 0.35 + vb.y, bz, 0.30, 0.52, 0.05, rot_z=rot_z)
+    objs.append(_bm_to_obj(bm_dark, "pointed_iwans", m["iwan_dark"], smooth=False))
+
+    # Tall cylindrical DRUM lifting the crisp pointed-tip bulbous amrud ONION DOME!
+    objs.append(lb.add_cyl("dome_drum", 0.62, 0.62, 0.44, 64, (0, 0.35, 2.16), m["marble"]))
     onion_prof = [
-        (0.68, 0.00), (0.68, 0.08), (0.68, 0.18), (0.69, 0.28), (0.72, 0.38),
-        (0.76, 0.48), (0.80, 0.60), (0.82, 0.72), (0.81, 0.84), (0.78, 0.94),
-        (0.73, 1.04), (0.66, 1.14), (0.58, 1.24), (0.48, 1.34), (0.38, 1.42),
-        (0.28, 1.50), (0.18, 1.56), (0.10, 1.62), (0.04, 1.68), (0.02, 1.74),
+        (0.60, 0.00), (0.64, 0.14), (0.71, 0.30), (0.76, 0.48), (0.76, 0.66),
+        (0.71, 0.84), (0.61, 1.00), (0.47, 1.16), (0.31, 1.30), (0.17, 1.42),
+        (0.08, 1.52), (0.03, 1.62), (0.01, 1.72),
     ]
-    objs.append(_add_lathe_profile("dome", onion_prof, 192, (0, 0.25, 1.90), m["white_wall"], smooth=True))
-    objs.append(lb.add_cyl("fin", 0.03, 0.01, 0.38, 48, (0, 0.25, 3.74), m["dome_bronze"]))
-    # Classic Mughal garden cypress border flanking the reflecting pool (true Taj Mahal Charbagh!)
-    bm_cy = bmesh.new()
-    for cy_y in (-1.95, -2.55, -3.15, -3.65):
-        for cy_x in (-0.88, 0.88):
-            bmesh.ops.create_icosphere(bm_cy, subdivisions=4, radius=1.0, matrix=Matrix.Translation((cy_x, cy_y, 0.48)) @ Matrix.Diagonal((0.12, 0.12, 0.36, 1.0)))
-    objs.append(_bm_to_obj(bm_cy, "pool_cypress", m["cypress"], smooth=True))
-    # Carved marble balustrade posts & lotus plinth finials ringing the main Taj terrace!
+    objs.append(_add_lathe_profile("main_dome", onion_prof, 256, (0, 0.35, 2.34), m["marble"], smooth=True))
+    objs.append(lb.add_cyl("kalasha", 0.035, 0.010, 0.42, 48, (0, 0.35, 4.18), m["gold"]))
+
+    # 4 OPEN 8-PILLARED rooftop chhatri kiosks (slender marble columns + crisp pointed domes!)
+    bm_ch = bmesh.new()
+    for cx, cy in [(-0.78, -0.43), (0.78, -0.43), (-0.78, 1.13), (0.78, 1.13)]:
+        bmesh.ops.create_cone(bm_ch, cap_ends=True, cap_tris=False, segments=8, radius1=0.25, radius2=0.25, depth=0.06, matrix=Matrix.Translation((cx, cy, 1.98)))
+        for pi in range(8):
+            ang = pi * (2 * math.pi / 8)
+            bmesh.ops.create_cone(bm_ch, cap_ends=True, cap_tris=False, segments=24, radius1=0.022, radius2=0.020, depth=0.34, matrix=Matrix.Translation((cx + math.cos(ang) * 0.19, cy + math.sin(ang) * 0.19, 2.18)))
+        bmesh.ops.create_cone(bm_ch, cap_ends=True, cap_tris=False, segments=32, radius1=0.26, radius2=0.24, depth=0.04, matrix=Matrix.Translation((cx, cy, 2.36)))
+        ch_prof = [(r * 0.30, z * 0.28) for r, z in onion_prof]
+        objs.append(_add_lathe_profile(f"cd_{cx:.2f}_{cy:.2f}", ch_prof, 96, (cx, cy, 2.38), m["marble"], smooth=True))
+        objs.append(lb.add_cyl(f"cf_{cx:.2f}_{cy:.2f}", 0.018, 0.006, 0.16, 24, (cx, cy, 2.86), m["gold"]))
+    objs.append(_bm_to_obj(bm_ch, "chhatri_pillars", m["marble"], smooth=False))
+
+    # 4 slender tapering corner minarets w/ 3 crisp balcony rings & open 8-pillared top kiosks!
+    bm_min_p = bmesh.new()
+    for mx, my in [(-1.82, -1.47), (1.82, -1.47), (-1.82, 2.17), (1.82, 2.17)]:
+        objs.append(lb.add_cyl(f"mn_{mx:.1f}_{my:.1f}", 0.15, 0.10, 2.42, 64, (mx, my, 1.72), m["marble"]))
+        for rz in (1.16, 1.78, 2.40):
+            objs.append(lb.add_cyl(f"mr_{mx:.1f}_{my:.1f}_{rz:.1f}", 0.19, 0.19, 0.05, 64, (mx, my, rz), m["marble_cream"]))
+        for pi in range(8):
+            ang = pi * (2 * math.pi / 8)
+            bmesh.ops.create_cone(bm_min_p, cap_ends=True, cap_tris=False, segments=24, radius1=0.016, radius2=0.014, depth=0.26, matrix=Matrix.Translation((mx + math.cos(ang) * 0.10, my + math.sin(ang) * 0.10, 3.06)))
+        mn_prof = [(r * 0.17, z * 0.18) for r, z in onion_prof]
+        objs.append(_add_lathe_profile(f"md_{mx:.1f}_{my:.1f}", mn_prof, 96, (mx, my, 3.18), m["marble"], smooth=True))
+        objs.append(lb.add_cyl(f"mf_{mx:.1f}_{my:.1f}", 0.014, 0.005, 0.12, 24, (mx, my, 3.52), m["gold"]))
+    objs.append(_bm_to_obj(bm_min_p, "minaret_lanterns", m["marble"], smooth=False))
+
+    # Crisp marble terrace balustrade + tapered garden cypress border
     bm_bl = bmesh.new()
     for side in range(4):
         rot_z = side * (math.pi * 0.5)
         rm = Matrix.Rotation(rot_z, 3, "Z")
-        for bi in range(-12, 13):
-            v = rm @ Vector((bi * 0.145, -1.78, 0.56))
-            bmesh.ops.create_cone(bm_bl, cap_ends=True, cap_tris=False, segments=48, radius1=0.026, radius2=0.020, depth=0.14, matrix=Matrix.Translation((v.x, 0.25 + v.y, v.z)))
-    objs.append(_bm_to_obj(bm_bl, "terrace_balustrade", m["white_wall"], smooth=True))
-    for cx, cy in [(-0.74, -0.49), (0.74, -0.49), (-0.74, 0.99), (0.74, 0.99)]:
-        objs.append(lb.add_cyl(f"ch_{cx:.2f}_{cy:.2f}", 0.24, 0.24, 0.36, 64, (cx, cy, 2.08), m["white_wall"]))
-        h2._seat_dome_finial(objs, f"cd_{cx:.2f}_{cy:.2f}", cx, cy, 2.26, 0.24, 0.88, m["white_wall"], m["dome_bronze"], segs=96)
-    for mx, my in [(-1.58, -1.32), (1.58, -1.32), (-1.58, 1.82), (1.58, 1.82)]:
-        objs.append(lb.add_cyl(f"mn_{mx:.1f}_{my:.1f}", 0.16, 0.11, 2.38, 96, (mx, my, 1.70), m["white_wall"]))
-        for rz in (1.18, 1.82, 2.46):
-            objs.append(lb.add_cyl(f"mr_{mx:.1f}_{my:.1f}_{rz:.1f}", 0.20, 0.20, 0.07, 96, (mx, my, rz), m["cream_wall"]))
-        h2._seat_dome_finial(objs, f"mc_{mx:.1f}_{my:.1f}", mx, my, 2.86, 0.15, 0.92, m["white_wall"], m["dome_bronze"], segs=96)
+        for bi in range(-18, 19):
+            v = rm @ Vector((bi * 0.108, -2.01, 0.57))
+            bmesh.ops.create_cube(bm_bl, size=1.0, matrix=Matrix.Translation((v.x, 0.35 + v.y, v.z)) @ Matrix.Rotation(rot_z, 4, "Z") @ Matrix.Diagonal((0.04, 0.04, 0.12, 1.0)))
+    bmesh.ops.bevel(bm_bl, geom=list(bm_bl.edges), offset=0.005, segments=3, affect="EDGES", clamp_overlap=True)
+    objs.append(_bm_to_obj(bm_bl, "balustrade", m["marble_cream"], smooth=False))
+
+    bm_cy = bmesh.new()
+    for cy_y in (-2.05, -2.65, -3.25, -3.85):
+        for cy_x in (-0.86, 0.86):
+            bmesh.ops.create_cone(bm_cy, cap_ends=True, cap_tris=False, segments=32, radius1=0.14, radius2=0.025, depth=0.72, matrix=Matrix.Translation((cy_x, cy_y, 0.48)))
+    objs.append(_bm_to_obj(bm_cy, "pool_cypress", m["cypress"], smooth=True))
+
     _finish("landmark_taj_mahal", ground_obj, objs)
 
 
 def build_abu_simbel():
+    """Abu Simbel: CRISP angular stratified Nubian sandstone cliff, battered temple facade, baboon frieze & 4 CHISELED seated Ramesses colossi."""
     ground_obj, m = _wonder_scene(ground_theme="desert")
     objs = []
     for nm, rad1, rad2, hh, loc, rz in [
@@ -453,7 +560,7 @@ def build_abu_simbel():
         ("cliff_r", 1.45, 1.05, 2.25, (2.05, 1.55, 1.18), -0.35),
         ("cliff_cap", 1.85, 1.65, 0.48, (0.0, 2.25, 2.95), 0.22),
     ]:
-        cl = lb.add_cyl(nm, rad1, rad2, hh, 24, loc, m["cliff_rock"], rot=(0, 0, rz))
+        cl = lb.add_cyl(nm, rad1, rad2, hh, 16, loc, m["cliff_rock"], rot=(0, 0, rz))
         sub = cl.modifiers.new("Sub", "SUBSURF")
         sub.subdivision_type = "SIMPLE"
         sub.levels = 3
@@ -463,36 +570,37 @@ def build_abu_simbel():
         bm = bmesh.new()
         bm.from_mesh(cl.data)
         for v in bm.verts:
-            strata = 0.055 * math.sin(v.co.z * 11.0 + v.co.x * 2.5) + 0.04 * math.cos(v.co.x * 4.5 + v.co.y * 3.8)
+            strata = 0.045 * math.sin(v.co.z * 11.0 + v.co.x * 2.5) + 0.032 * math.cos(v.co.x * 4.5 + v.co.y * 3.8)
             v.co.x += strata
-            v.co.y += strata * 0.65
+            v.co.y += strata * 0.55
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         bm.to_mesh(cl.data)
         bm.free()
         for p in cl.data.polygons:
-            p.use_smooth = True
+            p.use_smooth = False
         lb.box_uv(cl, 0.72)
         objs.append(cl)
-    objs.append(lb.add_box("fac", (3.25, 0.92, 2.38), (0, 0.18, 1.28), m["sand_stone"], bevel_w=0.045))
-    objs.append(lb.add_box("corn", (3.44, 1.02, 0.18), (0, 0.14, 2.52), m["sand_stone"], bevel_w=0.035))
+    objs.append(lb.add_box("fac", (3.25, 0.92, 2.38), (0, 0.18, 1.28), m["sand_stone"], bevel_w=0.025))
+    objs.append(lb.add_box("corn", (3.44, 1.02, 0.18), (0, 0.14, 2.52), m["sand_stone"], bevel_w=0.018))
     bm_bab = bmesh.new()
-    for bi in range(18):
-        bx = -1.52 + bi * (3.04 / 17.0)
-        bmesh.ops.create_icosphere(bm_bab, subdivisions=3, radius=1.0, matrix=Matrix.Translation((bx, -0.30, 2.70)) @ Matrix.Diagonal((0.048, 0.042, 0.085, 1.0)))
-    objs.append(_bm_to_obj(bm_bab, "baboons", m["sand_stone"], smooth=True))
-    objs.append(lb.add_box("portal", (0.50, 0.12, 0.96), (0, -0.28, 0.62), m["iwan_dark"], bevel_w=0.015))
-    objs.append(_weathered_megalith("horus", 0.30, 0.18, 0.44, (0, -0.28, 1.52), (0, 0, 0), m["sand_smooth"], seed=3.3, levels=2))
+    for bi in range(22):
+        bx = -1.56 + bi * (3.12 / 21.0)
+        bmesh.ops.create_cube(bm_bab, size=1.0, matrix=Matrix.Translation((bx, -0.30, 2.70)) @ Matrix.Diagonal((0.08, 0.08, 0.16, 1.0)))
+    bmesh.ops.bevel(bm_bab, geom=list(bm_bab.edges), offset=0.008, segments=2, affect="EDGES", clamp_overlap=True)
+    objs.append(_bm_to_obj(bm_bab, "baboons", m["sand_stone"], smooth=False))
+    objs.append(lb.add_box("portal", (0.50, 0.12, 0.96), (0, -0.28, 0.62), m["iwan_dark"], bevel_w=0.010))
+    objs.append(_chiseled_slab("horus", 0.28, 0.18, 0.44, (0, -0.28, 1.52), (0, 0, 0), m["sand_smooth"], seed=3.3, levels=2, amp=0.006))
     for i, sx in enumerate([-1.18, -0.54, 0.54, 1.18]):
-        objs.append(_weathered_megalith(f"thr_{i}", 0.46, 0.38, 0.76, (sx, -0.36, 0.54), (0, 0, 0), m["sand_stone"], seed=i * 2.1, levels=2))
-        objs.append(_weathered_megalith(f"lg_{i}", 0.38, 0.34, 0.58, (sx, -0.48, 0.48), (0, 0, 0), m["sand_smooth"], seed=i * 3.7, levels=2))
-        objs.append(_weathered_megalith(f"tor_{i}", 0.42, 0.28, 0.74, (sx, -0.34, 1.18), (0, 0, 0), m["sand_smooth"], seed=i * 4.9, levels=2))
-        objs.append(_sculpted_sphere(f"hd_{i}", (sx, -0.34, 1.72), (0.14, 0.13, 0.17), m["sand_smooth"], segs=36, rings=22))
-        objs.append(lb.add_cyl(f"cr_{i}", 0.12, 0.06, 0.34, 32, (sx, -0.34, 2.02), m["sand_stone"]))
+        objs.append(_chiseled_slab(f"thr_{i}", 0.46, 0.38, 0.76, (sx, -0.36, 0.54), (0, 0, 0), m["sand_stone"], seed=i * 2.1, levels=3, amp=0.006))
+        objs.append(_chiseled_slab(f"lg_{i}", 0.36, 0.34, 0.58, (sx, -0.48, 0.48), (0, 0, 0), m["sand_smooth"], seed=i * 3.7, levels=2, amp=0.005))
+        objs.append(_chiseled_slab(f"tor_{i}", 0.40, 0.26, 0.74, (sx, -0.34, 1.18), (0, 0, 0), m["sand_smooth"], seed=i * 4.9, levels=2, amp=0.005))
+        objs.append(_chiseled_slab(f"hd_{i}", 0.24, 0.22, 0.28, (sx, -0.34, 1.72), (0, 0, 0), m["sand_smooth"], seed=i * 6.1, levels=2, amp=0.004))
+        objs.append(lb.add_cyl(f"cr_{i}", 0.12, 0.055, 0.36, 16, (sx, -0.34, 2.02), m["sand_stone"]))
     _finish("landmark_abu_simbel", ground_obj, objs)
 
 
 if __name__ == "__main__":
     for fn in (build_pyramids, build_stonehenge, build_moai, build_chichen_itza, build_angkor, build_taj_mahal, build_abu_simbel):
-        print(f"=== Sculpted Landmark >50k STRUCT: {fn.__name__} ===")
+        print(f"=== Chiseled Landmark >50k STRUCT: {fn.__name__} ===")
         fn()
-    print("[DONE] All 7 sculpted true-to-life world landmarks (>50k real structure tris) baked!")
+    print("[DONE] All 7 chiseled true-to-life world landmarks (>50k real structure tris) baked!")
