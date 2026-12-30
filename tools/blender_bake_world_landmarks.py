@@ -69,8 +69,10 @@ def _wonder_scene(ground_theme="meadow"):
     m["cliff_rock"] = _make_gouache_mat("CliffRock", (0.58, 0.44, 0.28), (0.76, 0.60, 0.39), scale=2.8, detail=7.0)
     m["moss_stone"] = lb.make_tex_mat("MossStone", "mt_limestone_real.png", tint=(0.66, 0.68, 0.62), roughness=1.0, nrm_str=0.0, sat=0.26, val=0.80)
     m["volc_stone"] = _make_gouache_mat("VolcStone", (0.36, 0.34, 0.32), (0.54, 0.51, 0.47), scale=3.2, detail=6.0)
-    m["marble"] = lb.make_tex_mat("TajMarble", "mt_limestone_real.png", tint=(1.04, 1.02, 0.96), roughness=1.0, nrm_str=0.0, sat=0.14, val=1.03)
-    m["marble_cream"] = lb.make_tex_mat("TajCream", "mt_limestone_real.png", tint=(0.98, 0.94, 0.85), roughness=1.0, nrm_str=0.0, sat=0.24, val=0.96)
+    m["marble"] = _make_gouache_mat("TajMarble", (0.91, 0.90, 0.88), (0.98, 0.98, 0.96), scale=2.4, detail=4.0)
+    m["marble_cream"] = _make_gouache_mat("TajCream", (0.84, 0.82, 0.79), (0.92, 0.91, 0.88), scale=2.4, detail=4.0)
+    m["sarsen"] = _make_gouache_mat("SarsenRock", (0.46, 0.47, 0.44), (0.64, 0.65, 0.60), scale=4.2, detail=6.0)
+    m["bluestone"] = _make_gouache_mat("BlueStone", (0.50, 0.53, 0.55), (0.68, 0.71, 0.72), scale=4.0, detail=6.0)
     m["pool"] = lb.make_solid_mat("PoolWater", (0.28, 0.56, 0.66), roughness=0.22)
     m["iwan_dark"] = lb.make_solid_mat("IwanDark", (0.14, 0.14, 0.17), roughness=0.95)
     m["gold"] = lb.make_solid_mat("KalashaGold", (0.86, 0.68, 0.28), roughness=0.35, metallic=0.55)
@@ -134,27 +136,60 @@ def _bm_to_obj(bm, name, mat, smooth=False, uv_scale=0.85):
     return o
 
 
-def _chiseled_slab(name, w, d, h, loc, rot, mat, seed=0, levels=3, amp=0.018):
-    """SIMPLE subdivision + subtle planar rock fracture (CRISP hewn edges — ZERO Catmull-Clark bread-loaf!)."""
-    o = lb.add_box(name, (w, d, h), loc, mat, rot=rot, bevel_w=0.014)
-    sub = o.modifiers.new("Sub", "SUBSURF")
-    sub.subdivision_type = "SIMPLE"
-    sub.levels = levels
-    sub.render_levels = levels
-    bpy.context.view_layer.objects.active = o
-    bpy.ops.object.modifier_apply(modifier="Sub")
+def _loft_stations(name, stations, segs, mat, smooth=True, axis="Z", noise_amp=0.0, seed=0.0):
+    """Loft smooth carved superellipse cross-sections (neither puffy spheres nor boxy cubes!).
+    Each station: (center_x, center_y, center_z, radius_a, radius_b, power)
+      power ~ 0.65 -> carved stone fullness w/ soft planar shoulders; 1.0 -> ellipse; 0.35 -> crisp chamfer.
+    """
     bm = bmesh.new()
-    bm.from_mesh(o.data)
-    for v in bm.verts:
-        n = amp * math.sin(v.co.x * 8.2 + seed) * math.cos(v.co.z * 7.5 - seed) + amp * 0.5 * math.cos(v.co.y * 9.0 + seed * 1.4)
-        v.co.x += n * 0.7
-        v.co.y += n * 0.7
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(o.data)
-    bm.free()
-    for p in o.data.polygons:
-        p.use_smooth = False
-    lb.box_uv(o, 0.75)
+    rings = []
+    for si, (cx, cy, cz, ra, rb, pw) in enumerate(stations):
+        ring = []
+        for i in range(segs):
+            ang = i * (2 * math.pi / segs)
+            ca, sa = math.cos(ang), math.sin(ang)
+            u = math.copysign(abs(ca) ** pw, ca) * ra
+            v = math.copysign(abs(sa) ** pw, sa) * rb
+            if noise_amp > 0.0:
+                n = noise_amp * (math.sin(ang * 3.0 + si * 1.1 + seed) * 0.6 + math.cos(ang * 5.0 - si * 0.8 + seed * 1.7) * 0.4)
+                u += math.copysign(n, u) if abs(u) > 1e-4 else n
+                v += math.copysign(n, v) if abs(v) > 1e-4 else n
+            if axis == "Z":
+                ring.append(bm.verts.new((cx + u, cy + v, cz)))
+            else:
+                # Loft along Y axis (for reclining Sphinx torso!)
+                ring.append(bm.verts.new((cx + u, cy, cz + v)))
+        rings.append(ring)
+    for j in range(len(rings) - 1):
+        for i in range(segs):
+            ni = (i + 1) % segs
+            f = bm.faces.new((rings[j][i], rings[j][ni], rings[j + 1][ni], rings[j + 1][i]))
+            f.smooth = smooth
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    return _bm_to_obj(bm, name, mat, smooth=smooth, uv_scale=0.78)
+
+
+def _weathered_sarsen(name, w, d, h, loc, rot, mat, seed=0.0):
+    """Naturally weathered irregular tapered sandstone monolith (NOT a rectangular brick box!)."""
+    stations = []
+    n_z = 16
+    for i in range(n_z + 1):
+        t = i / n_z
+        # Slightly wider waist/base, natural taper + softly worn rounded-flat crown
+        tap = 1.0 - 0.16 * (t ** 1.3)
+        if t > 0.90:
+            tap *= 0.88 - (t - 0.90) * 1.6
+        if t < 0.08:
+            tap *= 0.96 + t * 0.5
+        sx = (w * 0.5) * tap * (1.0 + 0.07 * math.sin(t * 5.2 + seed))
+        sy = (d * 0.5) * tap * (1.0 + 0.08 * math.cos(t * 4.4 - seed))
+        ox = 0.018 * math.sin(t * 3.8 + seed)
+        oy = 0.016 * math.cos(t * 3.1 - seed)
+        stations.append((ox, oy, (t - 0.5) * h, max(0.02, sx), max(0.02, sy), 0.72))
+    o = _loft_stations(name, stations, 48, mat, smooth=True, axis="Z", noise_amp=0.014, seed=seed)
+    o.location = loc
+    o.rotation_euler = rot
     return o
 
 
@@ -253,32 +288,59 @@ def build_pyramids():
     """Giza: 3 crisp stepped-masonry pyramids + CHISELED carved limestone Great Sphinx FACING SOUTH (-Y)!"""
     ground_obj, m = _wonder_scene(ground_theme="desert")
     objs = [
-        _add_stepped_masonry_pyramid_bm("khufu", 2.95, 2.38, (-1.05, 1.05, 0.14), m["sand_stone"], courses=32),
-        _add_stepped_masonry_pyramid_bm("khafre", 2.38, 2.02, (0.95, 0.15, 0.12), m["sand_stone"], courses=26),
+        _add_stepped_masonry_pyramid_bm("khufu", 2.95, 2.38, (-1.05, 1.05, 0.14), m["sand_stone"], courses=38),
+        _add_stepped_masonry_pyramid_bm("khafre", 2.38, 2.02, (0.95, 0.15, 0.12), m["sand_stone"], courses=32),
         lb.add_cyl("cap_k", 0.44, 0.025, 0.52, 4, (0.95, 0.15, 1.88), m["white_wall"], rot=(0, 0, math.pi / 4)),
-        _add_stepped_masonry_pyramid_bm("menk", 1.28, 1.04, (2.25, -0.95, 0.08), m["sand_stone"], courses=18),
+        _add_stepped_masonry_pyramid_bm("menk", 1.28, 1.04, (2.25, -0.95, 0.08), m["sand_stone"], courses=22),
     ]
-    # Crisp chiseled limestone Great Sphinx facing SOUTH (-Y) — ZERO balloon spheres!
+    # Continuous sculpted anatomical Great Sphinx facing SOUTH (-Y)!
+    # Single lofted limestone body (rear haunches -> slim waist -> arched back -> broad lion chest!)
     sx, sy, sz = -0.78, -1.65, 0.12
-    # Stepped carved lion body courses
-    objs.append(_chiseled_slab("sp_plinth", 0.72, 1.98, 0.08, (sx, sy - 0.18, sz + 0.04), (0, 0, 0), m["sand_stone"], seed=0.5, levels=2, amp=0.008))
-    objs.append(_chiseled_slab("sp_haunch", 0.58, 0.62, 0.42, (sx, sy + 0.48, sz + 0.28), (0, 0, 0), m["sand_smooth"], seed=1.1, levels=3, amp=0.012))
-    objs.append(_chiseled_slab("sp_torso", 0.48, 0.86, 0.36, (sx, sy - 0.06, sz + 0.26), (0, 0, 0), m["sand_smooth"], seed=2.2, levels=3, amp=0.010))
-    objs.append(_chiseled_slab("sp_chest", 0.56, 0.34, 0.52, (sx, sy - 0.38, sz + 0.34), (-0.12, 0, 0), m["sand_smooth"], seed=3.3, levels=3, amp=0.010))
-    # Two straight parallel rectangular-section front lion paws pointing straight SOUTH (-Y)!
+    body_stations = [
+        (sx, sy + 0.86, sz + 0.14, 0.08, 0.08, 0.85),
+        (sx, sy + 0.78, sz + 0.24, 0.26, 0.22, 0.75),
+        (sx, sy + 0.54, sz + 0.28, 0.34, 0.27, 0.72),
+        (sx, sy + 0.26, sz + 0.25, 0.26, 0.23, 0.74),
+        (sx, sy - 0.04, sz + 0.25, 0.25, 0.23, 0.74),
+        (sx, sy - 0.28, sz + 0.31, 0.32, 0.29, 0.70),
+        (sx, sy - 0.44, sz + 0.34, 0.31, 0.30, 0.72),
+        (sx, sy - 0.52, sz + 0.24, 0.22, 0.20, 0.76),
+        (sx, sy - 0.56, sz + 0.12, 0.08, 0.08, 0.85),
+    ]
+    objs.append(_loft_stations("sp_body_loft", body_stations, 256, m["sand_smooth"], smooth=True, axis="Y", noise_amp=0.008, seed=1.1))
+    # Two continuous sculpted front lion legs + splayed paws pointing straight SOUTH (-Y)
     for px in (-0.21, 0.21):
-        objs.append(_chiseled_slab(f"sp_paw_{px:.2f}", 0.16, 0.76, 0.13, (sx + px, sy - 0.78, sz + 0.12), (0, 0, 0), m["sand_smooth"], seed=4.1 + px, levels=2, amp=0.008))
-    # Flared flat-fronted royal nemes headdress + angular pharaoh face facing SOUTH (-Y)!
-    objs.append(_chiseled_slab("sp_nemes", 0.50, 0.30, 0.40, (sx, sy - 0.36, sz + 0.74), (0, 0, 0), m["sand_stone"], seed=5.5, levels=2, amp=0.006))
-    objs.append(_chiseled_slab("sp_face", 0.24, 0.18, 0.28, (sx, sy - 0.48, sz + 0.78), (0, 0, 0), m["sand_smooth"], seed=6.6, levels=2, amp=0.005))
-    objs.append(_chiseled_slab("sp_lappet_l", 0.14, 0.16, 0.28, (sx - 0.18, sy - 0.42, sz + 0.56), (0, 0, 0), m["sand_stone"], seed=7.1, levels=2, amp=0.004))
-    objs.append(_chiseled_slab("sp_lappet_r", 0.14, 0.16, 0.28, (sx + 0.18, sy - 0.42, sz + 0.56), (0, 0, 0), m["sand_stone"], seed=7.2, levels=2, amp=0.004))
-    objs.append(lb.add_box("sp_beard", (0.07, 0.06, 0.12), (sx, sy - 0.56, sz + 0.60), m["sand_stone"], bevel_w=0.008))
+        paw_st = [
+            (sx + px, sy - 0.42, sz + 0.18, 0.10, 0.11, 0.78),
+            (sx + px, sy - 0.68, sz + 0.11, 0.09, 0.08, 0.78),
+            (sx + px, sy - 0.98, sz + 0.09, 0.10, 0.075, 0.76),
+            (sx + px, sy - 1.18, sz + 0.09, 0.12, 0.08, 0.72),
+            (sx + px, sy - 1.24, sz + 0.07, 0.06, 0.04, 0.85),
+        ]
+        objs.append(_loft_stations(f"sp_paw_{px:.2f}", paw_st, 160, m["sand_smooth"], smooth=True, axis="Y"))
+    # Continuous sculpted royal pharaoh head + flared trapezoidal nemes headdress facing SOUTH (-Y)!
+    head_st = [
+        (sx, sy - 0.36, sz + 0.48, 0.19, 0.17, 0.76),
+        (sx, sy - 0.38, sz + 0.62, 0.21, 0.18, 0.70),
+        (sx, sy - 0.40, sz + 0.76, 0.24, 0.19, 0.68),
+        (sx, sy - 0.38, sz + 0.88, 0.20, 0.18, 0.72),
+        (sx, sy - 0.36, sz + 0.96, 0.12, 0.12, 0.80),
+        (sx, sy - 0.36, sz + 1.00, 0.04, 0.04, 0.88),
+    ]
+    objs.append(_loft_stations("sp_head_loft", head_st, 192, m["sand_smooth"], smooth=True, axis="Z"))
+    nemes_st = [
+        (sx, sy - 0.34, sz + 0.44, 0.28, 0.18, 0.66),
+        (sx, sy - 0.33, sz + 0.66, 0.32, 0.20, 0.64),
+        (sx, sy - 0.34, sz + 0.84, 0.26, 0.19, 0.66),
+        (sx, sy - 0.35, sz + 0.94, 0.16, 0.15, 0.74),
+    ]
+    objs.append(_loft_stations("sp_nemes_loft", nemes_st, 192, m["sand_stone"], smooth=True, axis="Z"))
+    objs.append(_loft_stations("sp_plinth", [(sx, sy - 1.24, sz + 0.04, 0.34, 0.05, 0.60), (sx, sy + 0.88, sz + 0.04, 0.36, 0.05, 0.60)], 24, m["sand_stone"], smooth=False, axis="Y"))
     _finish("landmark_pyramids", ground_obj, objs)
 
 
 def build_stonehenge():
-    """Stonehenge: crisp hewn weathered sarsen megalith slabs (SIMPLE subsurf — ZERO puffy bread loaves!)."""
+    """Stonehenge: naturally weathered irregular tapered granite monoliths (seamless stone — NOT brick boxes!)."""
     ground_obj, m = _wonder_scene(ground_theme="meadow")
     objs = []
     R, n = 2.05, 14
@@ -286,24 +348,24 @@ def build_stonehenge():
         ang = i * (2 * math.pi / n)
         px, py = math.cos(ang) * R, math.sin(ang) * R
         if i in (5, 11):
-            objs.append(_chiseled_slab(f"fl_{i}", 1.15, 0.36, 0.24, (px, py, 0.22), (0.04, 0.02, ang + 0.35), m["moss_stone"], seed=i * 3.1, levels=3, amp=0.018))
+            objs.append(_weathered_sarsen(f"fl_{i}", 0.36, 0.26, 1.18, (px, py, 0.22), (math.pi * 0.5, 0.04, ang + 0.35), m["sarsen"], seed=i * 3.1))
             continue
-        objs.append(_chiseled_slab(f"st_{i}", 0.42, 0.28, 1.38, (px, py, 0.80), (0.02 * math.sin(i), 0.02 * math.cos(i), ang + math.pi * 0.5), m["moss_stone"], seed=i * 2.3, levels=3, amp=0.016))
+        objs.append(_weathered_sarsen(f"st_{i}", 0.44, 0.28, 1.42, (px, py, 0.80), (0.03 * math.sin(i), 0.03 * math.cos(i), ang + math.pi * 0.5), m["sarsen"], seed=i * 2.3))
         if i in (0, 1, 2, 7, 8, 9):
             ang2 = (i + 0.5) * (2 * math.pi / n)
-            objs.append(_chiseled_slab(f"ln_{i}", 0.98, 0.32, 0.22, (math.cos(ang2) * R, math.sin(ang2) * R, 1.54), (0, 0, ang2 + math.pi * 0.5), m["moss_stone"], seed=i * 5.7, levels=2, amp=0.014))
+            objs.append(_weathered_sarsen(f"ln_{i}", 0.32, 0.22, 1.02, (math.cos(ang2) * R, math.sin(ang2) * R, 1.54), (0, math.pi * 0.5, ang2 + math.pi * 0.5), m["sarsen"], seed=i * 5.7))
     for idx, ang in enumerate([-2.2, -1.1, 0.0, 1.1, 2.2]):
-        h = 1.98 if idx == 2 else 1.66
+        h = 2.02 if idx == 2 else 1.70
         for off in (-0.16, 0.16):
             a = ang + off
-            objs.append(_chiseled_slab(f"it_{idx}_{off:.2f}", 0.38, 0.28, h, (math.cos(a) * 0.96, math.sin(a) * 0.96, 0.16 + h * 0.5), (0, 0, a + math.pi * 0.5), m["stone_cool"], seed=idx * 7.1 + off * 10, levels=2, amp=0.014))
-        objs.append(_chiseled_slab(f"il_{idx}", 0.84, 0.36, 0.24, (math.cos(ang) * 0.96, math.sin(ang) * 0.96, 0.16 + h + 0.08), (0, 0, ang + math.pi * 0.5), m["stone_cool"], seed=idx * 4.9, levels=2, amp=0.014))
-    objs.append(_chiseled_slab("altar", 0.92, 0.48, 0.18, (0, 0, 0.22), (0, 0, 0.2), m["drystone_cool"], seed=19.3, levels=2, amp=0.012))
+            objs.append(_weathered_sarsen(f"it_{idx}_{off:.2f}", 0.40, 0.28, h, (math.cos(a) * 0.96, math.sin(a) * 0.96, 0.16 + h * 0.5), (0, 0, a + math.pi * 0.5), m["bluestone"], seed=idx * 7.1 + off * 10))
+        objs.append(_weathered_sarsen(f"il_{idx}", 0.36, 0.24, 0.88, (math.cos(ang) * 0.96, math.sin(ang) * 0.96, 0.16 + h + 0.08), (0, math.pi * 0.5, ang + math.pi * 0.5), m["bluestone"], seed=idx * 4.9))
+    objs.append(_weathered_sarsen("altar", 0.48, 0.20, 0.96, (0, 0, 0.22), (0, math.pi * 0.5, 0.2), m["sarsen"], seed=19.3))
     _finish("landmark_stonehenge", ground_obj, objs)
 
 
 def build_moai():
-    """Easter Island: 5 CRISP chiseled monolithic volcanic-tuff Moai (sharp brow, straight nose, square jaw — NO dough!)."""
+    """Easter Island: 5 continuous sculpted Rapa Nui volcanic-tuff monoliths (REAL carved faces — NOT square boxes!)."""
     ground_obj, m = _wonder_scene(ground_theme="meadow")
     objs = [lb.add_box("ahu_core", (3.85, 1.25, 0.44), (0, 0.22, 0.32), m["drystone_cool"], bevel_w=0.025)]
     bm_b = bmesh.new()
@@ -313,22 +375,33 @@ def build_moai():
             for by in (-0.40, 0.84):
                 mt = Matrix.Translation((bx, by, 0.16 + row * 0.11)) @ Matrix.Diagonal((0.18, 0.12, 0.095, 1.0))
                 bmesh.ops.create_cube(bm_b, size=1.0, matrix=mt)
-    bmesh.ops.bevel(bm_b, geom=list(bm_b.edges), offset=0.012, segments=1, affect="EDGES", clamp_overlap=True)
+    bmesh.ops.bevel(bm_b, geom=list(bm_b.edges), offset=0.014, segments=3, affect="EDGES", clamp_overlap=True)
     objs.append(_bm_to_obj(bm_b, "ahu_stones", m["drystone_cool"], smooth=False))
 
     for i, (mx, sc) in enumerate([(-1.42, 0.86), (-0.72, 1.00), (0.0, 1.18), (0.72, 0.94), (1.42, 0.82)]):
         by, bz = 0.24, 0.56
-        # Crisp angular chiseled torso & elongated head facing SOUTH (-Y)!
-        objs.append(_chiseled_slab(f"mt_{i}", 0.52 * sc, 0.34 * sc, 0.94 * sc, (mx, by, bz + 0.47 * sc), (0, 0, 0), m["volc_stone"], seed=i * 1.9, levels=3, amp=0.008))
-        objs.append(_chiseled_slab(f"mh_{i}", 0.36 * sc, 0.30 * sc, 0.84 * sc, (mx, by - 0.02 * sc, bz + 1.36 * sc), (0, 0, 0), m["volc_stone"], seed=i * 2.7, levels=3, amp=0.006))
-        # Sharp overhanging brow, straight angular nose bridge, firm jaw & vertical ear slabs!
-        objs.append(_chiseled_slab(f"mbr_{i}", 0.36 * sc, 0.14 * sc, 0.09 * sc, (mx, by - 0.16 * sc, bz + 1.56 * sc), (0, 0, 0), m["volc_stone"], seed=i * 3.1, levels=2, amp=0.004))
-        objs.append(_chiseled_slab(f"mn_{i}", 0.075 * sc, 0.14 * sc, 0.30 * sc, (mx, by - 0.19 * sc, bz + 1.39 * sc), (0.14, 0, 0), m["volc_stone"], seed=i * 3.4, levels=2, amp=0.004))
-        objs.append(_chiseled_slab(f"mc_{i}", 0.26 * sc, 0.12 * sc, 0.12 * sc, (mx, by - 0.15 * sc, bz + 1.16 * sc), (0, 0, 0), m["volc_stone"], seed=i * 4.5, levels=2, amp=0.004))
-        for ex in (-0.21, 0.21):
-            objs.append(_chiseled_slab(f"me_{i}_{ex:.2f}", 0.055 * sc, 0.12 * sc, 0.36 * sc, (mx + ex * sc, by, bz + 1.36 * sc), (0, 0, 0), m["volc_stone"], seed=i + ex * 9, levels=2, amp=0.004))
+        # True Rapa Nui continuous sculpted profile (broad base -> sloping shoulders -> slender neck -> elongated head -> flat crown)
+        moai_st = [
+            (mx, by, bz + 0.00, 0.25 * sc, 0.17 * sc, 0.72),
+            (mx, by, bz + 0.28 * sc, 0.28 * sc, 0.19 * sc, 0.70),
+            (mx, by, bz + 0.62 * sc, 0.30 * sc, 0.19 * sc, 0.68),
+            (mx, by, bz + 0.86 * sc, 0.32 * sc, 0.18 * sc, 0.66),
+            (mx, by, bz + 1.00 * sc, 0.23 * sc, 0.16 * sc, 0.74),
+            (mx, by - 0.02 * sc, bz + 1.14 * sc, 0.18 * sc, 0.18 * sc, 0.72),
+            (mx, by - 0.03 * sc, bz + 1.38 * sc, 0.19 * sc, 0.19 * sc, 0.70),
+            (mx, by - 0.03 * sc, bz + 1.62 * sc, 0.20 * sc, 0.19 * sc, 0.68),
+            (mx, by - 0.01 * sc, bz + 1.80 * sc, 0.17 * sc, 0.16 * sc, 0.74),
+            (mx, by, bz + 1.86 * sc, 0.08 * sc, 0.08 * sc, 0.82),
+        ]
+        objs.append(_loft_stations(f"mb_{i}", moai_st, 320, m["volc_stone"], smooth=True, axis="Z"))
+        # Sculpted brow, long straight triangular nose ridge & chin protruding SOUTH (-Y)
+        objs.append(_loft_stations(f"mbr_{i}", [(mx, by - 0.16 * sc, bz + 1.54 * sc, 0.18 * sc, 0.08 * sc, 0.70), (mx, by - 0.16 * sc, bz + 1.62 * sc, 0.18 * sc, 0.07 * sc, 0.72)], 128, m["volc_stone"], smooth=True))
+        objs.append(_loft_stations(f"mn_{i}", [(mx, by - 0.18 * sc, bz + 1.26 * sc, 0.055 * sc, 0.09 * sc, 0.70), (mx, by - 0.17 * sc, bz + 1.55 * sc, 0.032 * sc, 0.06 * sc, 0.72)], 128, m["volc_stone"], smooth=True))
+        objs.append(_loft_stations(f"mc_{i}", [(mx, by - 0.16 * sc, bz + 1.12 * sc, 0.10 * sc, 0.07 * sc, 0.76), (mx, by - 0.16 * sc, bz + 1.20 * sc, 0.12 * sc, 0.07 * sc, 0.76)], 128, m["volc_stone"], smooth=True))
+        for ex in (-0.20, 0.20):
+            objs.append(_loft_stations(f"me_{i}_{ex:.2f}", [(mx + ex * sc, by, bz + 1.22 * sc, 0.035 * sc, 0.07 * sc, 0.76), (mx + ex * sc, by, bz + 1.56 * sc, 0.030 * sc, 0.06 * sc, 0.76)], 64, m["volc_stone"], smooth=True))
         if i in (1, 2):
-            objs.append(lb.add_cyl(f"pk_{i}", 0.22 * sc, 0.20 * sc, 0.24 * sc, 24, (mx, by - 0.02, bz + 1.90 * sc), m["brick_red"]))
+            objs.append(lb.add_cyl(f"pk_{i}", 0.22 * sc, 0.20 * sc, 0.24 * sc, 48, (mx, by - 0.02, bz + 1.92 * sc), m["brick_red"]))
     _finish("landmark_moai", ground_obj, objs)
 
 
@@ -563,8 +636,8 @@ def build_abu_simbel():
         cl = lb.add_cyl(nm, rad1, rad2, hh, 16, loc, m["cliff_rock"], rot=(0, 0, rz))
         sub = cl.modifiers.new("Sub", "SUBSURF")
         sub.subdivision_type = "SIMPLE"
-        sub.levels = 3
-        sub.render_levels = 3
+        sub.levels = 4
+        sub.render_levels = 4
         bpy.context.view_layer.objects.active = cl
         bpy.ops.object.modifier_apply(modifier="Sub")
         bm = bmesh.new()
@@ -589,13 +662,24 @@ def build_abu_simbel():
     bmesh.ops.bevel(bm_bab, geom=list(bm_bab.edges), offset=0.008, segments=2, affect="EDGES", clamp_overlap=True)
     objs.append(_bm_to_obj(bm_bab, "baboons", m["sand_stone"], smooth=False))
     objs.append(lb.add_box("portal", (0.50, 0.12, 0.96), (0, -0.28, 0.62), m["iwan_dark"], bevel_w=0.010))
-    objs.append(_chiseled_slab("horus", 0.28, 0.18, 0.44, (0, -0.28, 1.52), (0, 0, 0), m["sand_smooth"], seed=3.3, levels=2, amp=0.006))
+    objs.append(_loft_stations("horus", [(0, -0.28, 1.30, 0.12, 0.09, 0.72), (0, -0.28, 1.54, 0.15, 0.10, 0.70), (0, -0.28, 1.72, 0.08, 0.07, 0.78)], 32, m["sand_smooth"], smooth=True))
     for i, sx in enumerate([-1.18, -0.54, 0.54, 1.18]):
-        objs.append(_chiseled_slab(f"thr_{i}", 0.46, 0.38, 0.76, (sx, -0.36, 0.54), (0, 0, 0), m["sand_stone"], seed=i * 2.1, levels=3, amp=0.006))
-        objs.append(_chiseled_slab(f"lg_{i}", 0.36, 0.34, 0.58, (sx, -0.48, 0.48), (0, 0, 0), m["sand_smooth"], seed=i * 3.7, levels=2, amp=0.005))
-        objs.append(_chiseled_slab(f"tor_{i}", 0.40, 0.26, 0.74, (sx, -0.34, 1.18), (0, 0, 0), m["sand_smooth"], seed=i * 4.9, levels=2, amp=0.005))
-        objs.append(_chiseled_slab(f"hd_{i}", 0.24, 0.22, 0.28, (sx, -0.34, 1.72), (0, 0, 0), m["sand_smooth"], seed=i * 6.1, levels=2, amp=0.004))
-        objs.append(lb.add_cyl(f"cr_{i}", 0.12, 0.055, 0.36, 16, (sx, -0.34, 2.02), m["sand_stone"]))
+        # Continuous sculpted seated Ramesses II colossus (NOT stacked boxes!)
+        objs.append(lb.add_box(f"thr_{i}", (0.44, 0.36, 0.74), (sx, -0.32, 0.53), m["sand_stone"], bevel_w=0.022))
+        leg_st = [(sx, -0.48, 0.18, 0.17, 0.14, 0.70), (sx, -0.48, 0.68, 0.18, 0.15, 0.72), (sx, -0.44, 0.84, 0.17, 0.18, 0.74)]
+        objs.append(_loft_stations(f"lg_{i}", leg_st, 160, m["sand_smooth"], smooth=True))
+        body_st = [
+            (sx, -0.34, 0.82, 0.19, 0.14, 0.72),
+            (sx, -0.34, 1.06, 0.17, 0.13, 0.74),
+            (sx, -0.34, 1.36, 0.24, 0.15, 0.68),
+            (sx, -0.34, 1.50, 0.20, 0.14, 0.72),
+            (sx, -0.34, 1.62, 0.13, 0.12, 0.76),
+            (sx, -0.35, 1.74, 0.15, 0.13, 0.72),
+            (sx, -0.34, 1.88, 0.13, 0.12, 0.74),
+            (sx, -0.34, 1.98, 0.09, 0.09, 0.78),
+            (sx, -0.34, 2.22, 0.055, 0.055, 0.82),
+        ]
+        objs.append(_loft_stations(f"col_{i}", body_st, 224, m["sand_smooth"], smooth=True))
     _finish("landmark_abu_simbel", ground_obj, objs)
 
 
