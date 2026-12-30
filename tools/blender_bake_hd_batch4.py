@@ -140,15 +140,34 @@ def build_023():
 
 
 def build_024():
-    """Tana: Stone base + overhanging timber gallery watchtower + hipped roof + cloth flag."""
+    """Tana: Stone base + corbeled medieval half-timbered gallery watchtower + hipped roof + cloth flag."""
     objs, m = h2._add_village("med"); ox, oy = -1.05, -0.35; bz = lb.hill_height(ox, oy)
-    wood_oak = _wood_oak()
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 2.35, 2.35, m["drystone"], 1.65)
     objs.append(lb.add_box("bs", (1.68, 1.68, 1.88), (ox, oy, bz + 0.94), m["cream_wall"], bevel_w=0.024))
     objs.append(h2._fit_quad_unit_uv(lb.add_box("dr", (0.52, 0.08, 0.88), (ox, oy - 0.86, bz + 0.46), m["door"], bevel_w=0.0)))
-    objs.append(lb.add_box("gal", (2.18, 2.18, 1.05), (ox, oy, bz + 2.40), wood_oak, bevel_w=0.02))
-    for wx in (-0.64, 0.0, 0.64):
-        objs.append(h2._fit_quad_unit_uv(lb.add_box(f"gw_{wx:.2f}", (0.28, 0.06, 0.34), (ox + wx, oy - 1.10, bz + 2.46), m["glass"], bevel_w=0.0)))
+    # Stepped stone/timber corbel brackets supporting the cantilevered upper gallery
+    objs.append(lb.add_box("g_belt", (2.26, 2.26, 0.11), (ox, oy, bz + 1.88), m["trim"], bevel_w=0.014))
+    for cx in (-0.82, -0.28, 0.28, 0.82):
+        objs.append(lb.add_box(f"crb_f_{cx:.2f}", (0.14, 0.30, 0.24), (ox + cx, oy - 0.92, bz + 1.74), m["trim"], bevel_w=0.010))
+        objs.append(lb.add_box(f"crb_b_{cx:.2f}", (0.14, 0.30, 0.24), (ox + cx, oy + 0.92, bz + 1.74), m["trim"], bevel_w=0.010))
+    for cy in (-0.82, -0.28, 0.28, 0.82):
+        objs.append(lb.add_box(f"crb_l_{cy:.2f}", (0.30, 0.14, 0.24), (ox - 0.92, oy + cy, bz + 1.74), m["trim"], bevel_w=0.010))
+        objs.append(lb.add_box(f"crb_r_{cy:.2f}", (0.30, 0.14, 0.24), (ox + 0.92, oy + cy, bz + 1.74), m["trim"], bevel_w=0.010))
+    # Matching limestone/plaster upper gallery framed with medieval dark-walnut half-timber beams
+    objs.append(lb.add_box("gal", (2.14, 2.14, 1.02), (ox, oy, bz + 2.40), m["cream_wall"], bevel_w=0.02))
+    objs.append(lb.add_box("g_top", (2.24, 2.24, 0.10), (ox, oy, bz + 2.90), m["trim"], bevel_w=0.012))
+    for sx in (-1.04, -0.35, 0.35, 1.04):
+        for sy in (-1.06, 1.06):
+            objs.append(lb.add_box(f"gp_{sx:.2f}_{sy:.2f}", (0.10, 0.08, 1.02), (ox + sx, oy + sy, bz + 2.40), m["trim"], bevel_w=0.008))
+    for sy in (-1.04, -0.35, 0.35, 1.04):
+        for sx in (-1.06, 1.06):
+            objs.append(lb.add_box(f"gps_{sx:.2f}_{sy:.2f}", (0.08, 0.10, 1.02), (ox + sx, oy + sy, bz + 2.40), m["trim"], bevel_w=0.008))
+    for wx in (-0.69, 0.0, 0.69):
+        objs.append(h2._fit_quad_unit_uv(lb.add_box(f"gw_{wx:.2f}", (0.28, 0.06, 0.36), (ox + wx, oy - 1.09, bz + 2.44), m["glass"], bevel_w=0.0)))
+        objs.append(lb.add_box(f"gws_{wx:.2f}", (0.36, 0.11, 0.06), (ox + wx, oy - 1.10, bz + 2.24), m["trim"], bevel_w=0.008))
+    for wy in (-0.69, 0.0, 0.69):
+        objs.append(h2._fit_quad_unit_uv(lb.add_box(f"gwe_{wy:.2f}", (0.06, 0.28, 0.36), (ox + 1.09, oy + wy, bz + 2.44), m["glass"], bevel_w=0.0)))
+        objs.append(lb.add_box(f"gwes_{wy:.2f}", (0.11, 0.36, 0.06), (ox + 1.10, oy + wy, bz + 2.24), m["trim"], bevel_w=0.008))
     objs.append(b1.add_hipped_roof("rf", 2.52, 2.52, 0.88, (ox, oy, bz + 2.92), m["lisbon_sienna"], uv_scale=1.45))
     _add_cloth_flag(objs, "fl", ox, oy, bz + 3.76, m["trim"], m["flag_red"])
     s3.bake_export_2k_ink(objs, OUT_DIR / "port_024.glb", TEX_DIR / "port_024_atlas.png", PREVIEW_DIR / "hd4_024.png")
