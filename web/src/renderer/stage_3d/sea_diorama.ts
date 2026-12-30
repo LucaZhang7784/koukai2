@@ -156,6 +156,7 @@ class SeaDioramaEngine {
   portRigs: PortLandmarkRig[] = [];
   foamOverlayMat: THREE.MeshBasicMaterial;
   cloudPuffs: { mesh: THREE.Mesh; baseX: number; baseZ: number; speed: number }[] = [];
+  cloudShadows: { mesh: THREE.Mesh; baseX: number; baseZ: number; speed: number }[] = [];
   seagulls: { group: THREE.Group; lw: THREE.Mesh; rw: THREE.Mesh; cx: number; cz: number; r: number; spd: number; phase: number; y: number }[] = [];
   windStreaks: { mesh: THREE.Mesh; ox: number; oz: number; spd: number }[] = [];
   heroRig: CaravelRig;
@@ -222,8 +223,8 @@ class SeaDioramaEngine {
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight);
 
-    // Finer 144x144 faceted ocean mesh with generous horizon skirt using 1024x1024 sea_3d_tex.png!
-    this.seaGeo = new THREE.PlaneGeometry(PATCH_HALF * 5.2, PATCH_HALF * 5.2, 144, 144);
+    // Finer 180x180 ocean mesh with generous horizon skirt using 1024x1024 sea_3d_tex.png!
+    this.seaGeo = new THREE.PlaneGeometry(PATCH_HALF * 5.2, PATCH_HALF * 5.2, 180, 180);
     this.seaGeo.rotateX(-Math.PI / 2);
     this.seaBasePos = Float32Array.from(this.seaGeo.attributes.position.array as Float32Array);
     this.seaMat = new THREE.MeshToonMaterial({
@@ -250,21 +251,31 @@ class SeaDioramaEngine {
       side: THREE.DoubleSide,
     });
 
-    // Subtle high-altitude translucent parchment clouds (adds atmosphere without blocking view)
+    // Subtle high-altitude translucent parchment clouds + soft drifting ocean cloud shadows
     const cloudMat = new THREE.MeshBasicMaterial({ color: 0xf7f1e3, transparent: true, opacity: 0.14, depthWrite: false });
-    for (let i = 0; i < 8; i++) {
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x3b5968, transparent: true, opacity: 0.085, depthWrite: false });
+    const shadowGeo = new THREE.CircleGeometry(1, 20);
+    shadowGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 10; i++) {
       const grp = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), cloudMat);
       const sx = 3.2 + (i % 3) * 1.4;
       const sz = 2.0 + (i % 2) * 1.1;
       grp.scale.set(sx, 0.35, sz);
-      const bx = (i - 3.5) * 9.5;
+      const bx = (i - 4.5) * 8.6;
       const bz = ((i * 17) % 44) - 22;
-      grp.position.set(bx, 11.5 + (i % 3) * 1.2, bz);
+      grp.position.set(bx, 11.8 + (i % 3) * 1.2, bz);
       this.detailGroup.add(grp);
-      this.cloudPuffs.push({ mesh: grp, baseX: bx, baseZ: bz, speed: 0.32 + (i % 3) * 0.12 });
+      const spd = 0.28 + (i % 3) * 0.11;
+      this.cloudPuffs.push({ mesh: grp, baseX: bx, baseZ: bz, speed: spd });
+
+      const sh = new THREE.Mesh(shadowGeo, shadowMat);
+      sh.scale.set(sx * 1.15, 1, sz * 1.15);
+      sh.position.set(bx + 2.2, 0.08, bz + 1.8);
+      this.detailGroup.add(sh);
+      this.cloudShadows.push({ mesh: sh, baseX: bx + 2.2, baseZ: bz + 1.8, speed: spd });
     }
 
-    // Tiny animated circling seagulls (delicate tapered triangular wings)
+    // Animated flock of 10 circling seagulls (delicate tapered triangular wings)
     const gullMat = new THREE.MeshBasicMaterial({ color: 0xf7f2e6, side: THREE.DoubleSide, transparent: true, opacity: 0.90 });
     const wingGeo = new THREE.BufferGeometry();
     wingGeo.setAttribute("position", new THREE.Float32BufferAttribute([
@@ -272,27 +283,27 @@ class SeaDioramaEngine {
       0.24, 0.0, 0.04,
       0.0, 0.0, 0.035,
     ], 3));
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       const g = new THREE.Group();
       const lw = new THREE.Mesh(wingGeo, gullMat);
       const rw = new THREE.Mesh(wingGeo, gullMat);
       lw.scale.x = -1;
       g.add(lw, rw);
       this.detailGroup.add(g);
-      this.seagulls.push({ group: g, lw, rw, cx: 0, cz: 0, r: 2.8 + (i % 3) * 1.1, spd: 0.48 + (i % 3) * 0.14, phase: i * 1.1, y: 3.9 + (i % 2) * 0.9 });
+      this.seagulls.push({ group: g, lw, rw, cx: 0, cz: 0, r: 2.8 + (i % 3) * 1.2, spd: 0.44 + (i % 3) * 0.14, phase: i * 0.95, y: 3.9 + (i % 3) * 0.75 });
     }
 
-    // Delicate wind-direction parchment streaks across water
-    const streakGeo = new THREE.PlaneGeometry(0.08, 1.85);
+    // Delicate wind-direction parchment streaks across water (24 streaks scaling with wind strength)
+    const streakGeo = new THREE.PlaneGeometry(0.085, 2.05);
     streakGeo.rotateX(-Math.PI / 2);
-    const streakMat = new THREE.MeshBasicMaterial({ color: 0xf2ece0, transparent: true, opacity: 0.18, depthWrite: false });
-    for (let i = 0; i < 16; i++) {
+    const streakMat = new THREE.MeshBasicMaterial({ color: 0xf4eee2, transparent: true, opacity: 0.21, depthWrite: false });
+    for (let i = 0; i < 24; i++) {
       const s = new THREE.Mesh(streakGeo, streakMat);
-      const ox = (hash2(i, 11) - 0.5) * 42;
-      const oz = (hash2(i, 23) - 0.5) * 42;
+      const ox = (hash2(i, 11) - 0.5) * 44;
+      const oz = (hash2(i, 23) - 0.5) * 44;
       s.position.set(ox, 0.14, oz);
       this.detailGroup.add(s);
-      this.windStreaks.push({ mesh: s, ox, oz, spd: 2.8 + (i % 4) * 0.9 });
+      this.windStreaks.push({ mesh: s, ox, oz, spd: 2.6 + (i % 4) * 0.9 });
     }
 
     this.heroRig = buildDetailedCaravel3D(a, true);
@@ -633,6 +644,10 @@ class SeaDioramaEngine {
       cp.mesh.position.x = cp.baseX + Math.sin(t * 0.08 * cp.speed) * 6.5;
       cp.mesh.position.z = cp.baseZ + ((t * cp.speed) % 44) - 22;
     }
+    for (const cs of this.cloudShadows) {
+      cs.mesh.position.x = cs.baseX + Math.sin(t * 0.08 * cs.speed) * 6.5;
+      cs.mesh.position.z = cs.baseZ + ((t * cs.speed) % 44) - 22;
+    }
     for (let gi = 0; gi < this.seagulls.length; gi++) {
       const g = this.seagulls[gi];
       const ang = t * g.spd + g.phase;
@@ -647,9 +662,10 @@ class SeaDioramaEngine {
     const wvz = Math.cos(windAng);
     for (let wi = 0; wi < this.windStreaks.length; wi++) {
       const ws = this.windStreaks[wi];
-      const shift = ((t * ws.spd * (0.5 + frame.windStr * 0.12) + wi * 3.1) % 42) - 21;
+      const shift = ((t * ws.spd * (0.5 + frame.windStr * 0.14) + wi * 3.1) % 44) - 22;
       ws.mesh.position.set(ws.ox + wvx * shift, 0.15, ws.oz + wvz * shift);
       ws.mesh.rotation.y = windAng;
+      ws.mesh.scale.z = 0.78 + frame.windStr * 0.09;
     }
 
     // Smooth keyboard camera controls (R/F or PageUp/PageDown raise/lower, Q/E orbit, +/- zoom, 0/Home reset)
