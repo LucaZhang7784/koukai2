@@ -54,6 +54,81 @@ def _make_gouache_mat(name: str, col_a, col_b, scale=1.4, detail=5.0):
     return mat
 
 
+def _make_stone_mat(name: str, col_dark, col_light, grain_scale=34.0, pit_scale=14.0, bump_str=0.26):
+    """Real matte porous carved stone shader (fine rock grain + Voronoi pitting + micro-bump, ZERO plastic!)."""
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 1.0
+    bsdf.inputs["Metallic"].default_value = 0.0
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.0
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    n_macro = nt.nodes.new("ShaderNodeTexNoise")
+    n_macro.inputs["Scale"].default_value = 4.5
+    n_macro.inputs["Detail"].default_value = 8.0
+    n_macro.inputs["Roughness"].default_value = 0.68
+    nt.links.new(tc.outputs["Object"], n_macro.inputs["Vector"])
+
+    n_grain = nt.nodes.new("ShaderNodeTexNoise")
+    n_grain.inputs["Scale"].default_value = grain_scale
+    n_grain.inputs["Detail"].default_value = 10.0
+    n_grain.inputs["Roughness"].default_value = 0.78
+    nt.links.new(tc.outputs["Object"], n_grain.inputs["Vector"])
+
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.inputs["Scale"].default_value = pit_scale
+    nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
+
+    mix_f = nt.nodes.new("ShaderNodeMix")
+    mix_f.data_type = "FLOAT"
+    mix_f.inputs["Factor"].default_value = 0.45
+    nt.links.new(n_macro.outputs["Fac"], mix_f.inputs[2])
+    nt.links.new(n_grain.outputs["Fac"], mix_f.inputs[3])
+
+    mix_p = nt.nodes.new("ShaderNodeMix")
+    mix_p.data_type = "FLOAT"
+    mix_p.inputs["Factor"].default_value = 0.28
+    nt.links.new(mix_f.outputs[0], mix_p.inputs[2])
+    nt.links.new(vor.outputs["Distance"], mix_p.inputs[3])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.22
+    ramp.color_ramp.elements[0].color = (col_dark[0], col_dark[1], col_dark[2], 1.0)
+    ramp.color_ramp.elements[1].position = 0.78
+    ramp.color_ramp.elements[1].color = (col_light[0], col_light[1], col_light[2], 1.0)
+    nt.links.new(mix_p.outputs[0], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+
+    if bump_str > 0.0:
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = bump_str
+        bump.inputs["Distance"].default_value = 0.015
+        nt.links.new(mix_p.outputs[0], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def _add_carved_face(objs, prefix, cx, cy_front, cz, sc, mat_stone, mat_shadow):
+    """Add crisp sculpted facial features facing SOUTH (-Y): brow, eye sockets, eyes, nose, lips & chin."""
+    # Prominent overhanging brow ridge
+    objs.append(lb.add_box(f"{prefix}_brow", (0.20 * sc, 0.06 * sc, 0.032 * sc), (cx, cy_front - 0.015 * sc, cz + 0.055 * sc), mat_stone, bevel_w=0.004))
+    # Deeply recessed eye sockets + carved eyeballs/lids
+    for ex in (-0.055, 0.055):
+        objs.append(lb.add_box(f"{prefix}_sock_{ex:.3f}", (0.055 * sc, 0.04 * sc, 0.032 * sc), (cx + ex * sc, cy_front - 0.006 * sc, cz + 0.025 * sc), mat_shadow, bevel_w=0.002))
+        objs.append(lb.add_box(f"{prefix}_eye_{ex:.3f}", (0.034 * sc, 0.03 * sc, 0.018 * sc), (cx + ex * sc, cy_front - 0.014 * sc, cz + 0.024 * sc), mat_stone, bevel_w=0.002))
+    # Straight carved nose bridge
+    objs.append(lb.add_box(f"{prefix}_nose", (0.042 * sc, 0.065 * sc, 0.095 * sc), (cx, cy_front - 0.022 * sc, cz - 0.005 * sc), mat_stone, bevel_w=0.004))
+    # Recessed mouth slit & carved lower lip/chin
+    objs.append(lb.add_box(f"{prefix}_mouth", (0.088 * sc, 0.04 * sc, 0.016 * sc), (cx, cy_front - 0.010 * sc, cz - 0.062 * sc), mat_shadow, bevel_w=0.001))
+    objs.append(lb.add_box(f"{prefix}_lip", (0.082 * sc, 0.04 * sc, 0.022 * sc), (cx, cy_front - 0.016 * sc, cz - 0.078 * sc), mat_stone, bevel_w=0.003))
+
+
 def _wonder_scene(ground_theme="meadow"):
     lb.clear_scene()
     lb.setup_cycles_lighting()
@@ -65,14 +140,15 @@ def _wonder_scene(ground_theme="meadow"):
     else:
         m["ground"] = _make_gouache_mat("WonderGround", (0.30, 0.36, 0.18), (0.48, 0.50, 0.26), scale=1.4, detail=5.0)
     m["sand_stone"] = lb.make_tex_mat("SandStone", "mt_limestone_real.png", tint=(0.98, 0.86, 0.64), roughness=1.0, nrm_str=0.0, sat=0.66, val=0.96)
-    m["sand_smooth"] = _make_gouache_mat("SandSmooth", (0.68, 0.55, 0.36), (0.85, 0.72, 0.49), scale=2.2, detail=6.0)
-    m["cliff_rock"] = _make_gouache_mat("CliffRock", (0.58, 0.44, 0.28), (0.76, 0.60, 0.39), scale=2.8, detail=7.0)
+    m["sand_smooth"] = _make_stone_mat("SandStoneCarved", (0.48, 0.36, 0.22), (0.72, 0.56, 0.36), grain_scale=32.0, pit_scale=15.0, bump_str=0.32)
+    m["cliff_rock"] = _make_stone_mat("CliffRock", (0.46, 0.34, 0.20), (0.68, 0.52, 0.32), grain_scale=18.0, pit_scale=9.0, bump_str=0.28)
     m["moss_stone"] = lb.make_tex_mat("MossStone", "mt_limestone_real.png", tint=(0.66, 0.68, 0.62), roughness=1.0, nrm_str=0.0, sat=0.26, val=0.80)
-    m["volc_stone"] = _make_gouache_mat("VolcStone", (0.36, 0.34, 0.32), (0.54, 0.51, 0.47), scale=3.2, detail=6.0)
-    m["marble"] = _make_gouache_mat("TajMarble", (0.91, 0.90, 0.88), (0.98, 0.98, 0.96), scale=2.4, detail=4.0)
-    m["marble_cream"] = _make_gouache_mat("TajCream", (0.84, 0.82, 0.79), (0.92, 0.91, 0.88), scale=2.4, detail=4.0)
-    m["sarsen"] = _make_gouache_mat("SarsenRock", (0.46, 0.47, 0.44), (0.64, 0.65, 0.60), scale=4.2, detail=6.0)
-    m["bluestone"] = _make_gouache_mat("BlueStone", (0.50, 0.53, 0.55), (0.68, 0.71, 0.72), scale=4.0, detail=6.0)
+    m["volc_stone"] = _make_stone_mat("VolcStone", (0.22, 0.21, 0.20), (0.42, 0.39, 0.35), grain_scale=42.0, pit_scale=18.0, bump_str=0.38)
+    m["face_shadow"] = lb.make_solid_mat("FaceShadow", (0.18, 0.14, 0.11), roughness=1.0)
+    m["marble"] = _make_gouache_mat("TajMarble", (0.68, 0.67, 0.65), (0.79, 0.78, 0.75), scale=2.4, detail=4.0)
+    m["marble_cream"] = _make_gouache_mat("TajCream", (0.60, 0.58, 0.55), (0.70, 0.68, 0.65), scale=2.4, detail=4.0)
+    m["sarsen"] = _make_stone_mat("SarsenRock", (0.28, 0.29, 0.26), (0.52, 0.52, 0.47), grain_scale=30.0, pit_scale=12.0, bump_str=0.38)
+    m["bluestone"] = _make_stone_mat("BlueStone", (0.30, 0.34, 0.36), (0.54, 0.58, 0.58), grain_scale=32.0, pit_scale=13.0, bump_str=0.36)
     m["pool"] = lb.make_solid_mat("PoolWater", (0.28, 0.56, 0.66), roughness=0.22)
     m["iwan_dark"] = lb.make_solid_mat("IwanDark", (0.14, 0.14, 0.17), roughness=0.95)
     m["gold"] = lb.make_solid_mat("KalashaGold", (0.86, 0.68, 0.28), roughness=0.35, metallic=0.55)
@@ -335,6 +411,10 @@ def build_pyramids():
         (sx, sy - 0.35, sz + 0.94, 0.16, 0.15, 0.74),
     ]
     objs.append(_loft_stations("sp_nemes_loft", nemes_st, 192, m["sand_stone"], smooth=True, axis="Z"))
+    # Carved royal facial features facing SOUTH (-Y) + uraeus cobra on forehead!
+    _add_carved_face(objs, "sp_f", sx, sy - 0.58, sz + 0.76, 1.35, m["sand_smooth"], m["face_shadow"])
+    objs.append(lb.add_box("sp_uraeus", (0.045, 0.04, 0.11), (sx, sy - 0.56, sz + 0.92), m["sand_stone"], bevel_w=0.004))
+    objs.append(lb.add_box("sp_beard", (0.075, 0.055, 0.14), (sx, sy - 0.56, sz + 0.58), m["sand_stone"], bevel_w=0.005))
     objs.append(_loft_stations("sp_plinth", [(sx, sy - 1.24, sz + 0.04, 0.34, 0.05, 0.60), (sx, sy + 0.88, sz + 0.04, 0.36, 0.05, 0.60)], 24, m["sand_stone"], smooth=False, axis="Y"))
     _finish("landmark_pyramids", ground_obj, objs)
 
@@ -398,6 +478,10 @@ def build_moai():
         objs.append(_loft_stations(f"mbr_{i}", [(mx, by - 0.16 * sc, bz + 1.54 * sc, 0.18 * sc, 0.08 * sc, 0.70), (mx, by - 0.16 * sc, bz + 1.62 * sc, 0.18 * sc, 0.07 * sc, 0.72)], 128, m["volc_stone"], smooth=True))
         objs.append(_loft_stations(f"mn_{i}", [(mx, by - 0.18 * sc, bz + 1.26 * sc, 0.055 * sc, 0.09 * sc, 0.70), (mx, by - 0.17 * sc, bz + 1.55 * sc, 0.032 * sc, 0.06 * sc, 0.72)], 128, m["volc_stone"], smooth=True))
         objs.append(_loft_stations(f"mc_{i}", [(mx, by - 0.16 * sc, bz + 1.12 * sc, 0.10 * sc, 0.07 * sc, 0.76), (mx, by - 0.16 * sc, bz + 1.20 * sc, 0.12 * sc, 0.07 * sc, 0.76)], 128, m["volc_stone"], smooth=True))
+        # Recessed dark eye sockets & mouth slit beneath the overhanging brow
+        for ex in (-0.075, 0.075):
+            objs.append(lb.add_box(f"mo_es_{i}_{ex:.3f}", (0.075 * sc, 0.04 * sc, 0.05 * sc), (mx + ex * sc, by - 0.21 * sc, bz + 1.48 * sc), m["face_shadow"], bevel_w=0.002))
+        objs.append(lb.add_box(f"mo_mo_{i}", (0.14 * sc, 0.04 * sc, 0.022 * sc), (mx, by - 0.21 * sc, bz + 1.22 * sc), m["face_shadow"], bevel_w=0.002))
         for ex in (-0.20, 0.20):
             objs.append(_loft_stations(f"me_{i}_{ex:.2f}", [(mx + ex * sc, by, bz + 1.22 * sc, 0.035 * sc, 0.07 * sc, 0.76), (mx + ex * sc, by, bz + 1.56 * sc, 0.030 * sc, 0.06 * sc, 0.76)], 64, m["volc_stone"], smooth=True))
         if i in (1, 2):
@@ -680,6 +764,9 @@ def build_abu_simbel():
             (sx, -0.34, 2.22, 0.055, 0.055, 0.82),
         ]
         objs.append(_loft_stations(f"col_{i}", body_st, 224, m["sand_smooth"], smooth=True))
+        # Carved royal facial features & false beard on all 4 Ramesses II colossi!
+        _add_carved_face(objs, f"rf_{i}", sx, -0.47, 1.76, 0.92, m["sand_smooth"], m["face_shadow"])
+        objs.append(lb.add_box(f"rb_{i}", (0.052, 0.042, 0.12), (sx, -0.46, 1.62), m["sand_stone"], bevel_w=0.004))
     _finish("landmark_abu_simbel", ground_obj, objs)
 
 
