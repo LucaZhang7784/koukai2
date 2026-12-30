@@ -112,11 +112,28 @@ function buildCrossSailTexture(baseHex: string, withCross: boolean): THREE.Canva
   return tex;
 }
 
+function buildSoftCloudShadowTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext("2d")!;
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0.0, "rgba(44, 68, 82, 0.22)");
+  grad.addColorStop(0.55, "rgba(48, 72, 86, 0.10)");
+  grad.addColorStop(1.0, "rgba(48, 72, 86, 0.0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 interface SharedAssets {
   toonRamp: THREE.DataTexture;
   seaMap: THREE.Texture;
   landMap: THREE.Texture;
   paperMosaic: THREE.Texture;
+  currentBrushMap: THREE.Texture;
+  cloudShadowMap: THREE.CanvasTexture;
   heroMainSail: THREE.CanvasTexture;
   creamSail: THREE.CanvasTexture;
   npcSail: THREE.CanvasTexture;
@@ -125,11 +142,16 @@ interface SharedAssets {
 let sharedAssets: SharedAssets | null = null;
 function getAssets(): SharedAssets {
   if (sharedAssets) return sharedAssets;
+  const currentBrushMap = new THREE.TextureLoader().load("/assets/art/3d/sea_current_brush.png");
+  currentBrushMap.colorSpace = THREE.SRGBColorSpace;
+  currentBrushMap.anisotropy = 4;
   sharedAssets = {
     toonRamp: buildToonRamp(),
     seaMap: loadTiledTexture("/assets/art/3d/sea_3d_tex.png", 13, 13),
     landMap: loadTiledTexture("/assets/art/3d/mt_meadow_real.png", 6, 6),
     paperMosaic: loadTiledTexture("/assets/art/ui/mt_mosaic_light.png", 2, 2),
+    currentBrushMap,
+    cloudShadowMap: buildSoftCloudShadowTexture(),
     heroMainSail: buildCrossSailTexture("#f2ead6", true),
     creamSail: buildCrossSailTexture("#ece3cc", false),
     npcSail: buildCrossSailTexture("#dfd7c4", false),
@@ -251,10 +273,10 @@ class SeaDioramaEngine {
       side: THREE.DoubleSide,
     });
 
-    // Subtle high-altitude translucent parchment clouds + soft drifting ocean cloud shadows
+    // Subtle high-altitude translucent parchment clouds + soft feathered watercolor ocean cloud shadows
     const cloudMat = new THREE.MeshBasicMaterial({ color: 0xf7f1e3, transparent: true, opacity: 0.14, depthWrite: false });
-    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x3b5968, transparent: true, opacity: 0.085, depthWrite: false });
-    const shadowGeo = new THREE.CircleGeometry(1, 20);
+    const shadowMat = new THREE.MeshBasicMaterial({ map: a.cloudShadowMap, transparent: true, opacity: 0.90, depthWrite: false });
+    const shadowGeo = new THREE.PlaneGeometry(2.2, 2.2);
     shadowGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 10; i++) {
       const grp = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), cloudMat);
@@ -293,17 +315,24 @@ class SeaDioramaEngine {
       this.seagulls.push({ group: g, lw, rw, cx: 0, cz: 0, r: 2.8 + (i % 3) * 1.2, spd: 0.44 + (i % 3) * 0.14, phase: i * 0.95, y: 3.9 + (i % 3) * 0.75 });
     }
 
-    // Delicate wind-direction parchment streaks across water (24 streaks scaling with wind strength)
-    const streakGeo = new THREE.PlaneGeometry(0.085, 2.05);
+    // Hand-painted watercolor/dry-brush sea-current ribbons (replaces flat vector bars!)
+    const streakGeo = new THREE.PlaneGeometry(1.15, 3.6);
     streakGeo.rotateX(-Math.PI / 2);
-    const streakMat = new THREE.MeshBasicMaterial({ color: 0xf4eee2, transparent: true, opacity: 0.21, depthWrite: false });
-    for (let i = 0; i < 24; i++) {
-      const s = new THREE.Mesh(streakGeo, streakMat);
+    for (let i = 0; i < 20; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: a.currentBrushMap,
+        transparent: true,
+        opacity: 0.52,
+        depthWrite: false,
+      });
+      const s = new THREE.Mesh(streakGeo, mat);
       const ox = (hash2(i, 11) - 0.5) * 44;
       const oz = (hash2(i, 23) - 0.5) * 44;
-      s.position.set(ox, 0.14, oz);
+      const sc = 0.78 + (i % 4) * 0.18;
+      s.scale.set(sc, 1, sc);
+      s.position.set(ox, 0.12, oz);
       this.detailGroup.add(s);
-      this.windStreaks.push({ mesh: s, ox, oz, spd: 2.6 + (i % 4) * 0.9 });
+      this.windStreaks.push({ mesh: s, ox, oz, spd: 2.2 + (i % 4) * 0.7 });
     }
 
     this.heroRig = buildDetailedCaravel3D(a, true);
@@ -662,10 +691,14 @@ class SeaDioramaEngine {
     const wvz = Math.cos(windAng);
     for (let wi = 0; wi < this.windStreaks.length; wi++) {
       const ws = this.windStreaks[wi];
-      const shift = ((t * ws.spd * (0.5 + frame.windStr * 0.14) + wi * 3.1) % 44) - 22;
-      ws.mesh.position.set(ws.ox + wvx * shift, 0.15, ws.oz + wvz * shift);
+      const cycle = ((t * ws.spd * (0.45 + frame.windStr * 0.12) + wi * 3.1) % 44) / 44;
+      const shift = cycle * 44 - 22;
+      const sway = Math.sin(t * 1.15 + wi * 1.7) * 0.35;
+      ws.mesh.position.set(ws.ox + wvx * shift - wvz * sway, 0.12, ws.oz + wvz * shift + wvx * sway);
       ws.mesh.rotation.y = windAng;
-      ws.mesh.scale.z = 0.78 + frame.windStr * 0.09;
+      ws.mesh.scale.z = (0.78 + (wi % 4) * 0.18) * (0.85 + frame.windStr * 0.08);
+      const fade = Math.sin(cycle * Math.PI);
+      (ws.mesh.material as THREE.MeshBasicMaterial).opacity = 0.62 * fade * fade;
     }
 
     // Smooth keyboard camera controls (R/F or PageUp/PageDown raise/lower, Q/E orbit, +/- zoom, 0/Home reset)
