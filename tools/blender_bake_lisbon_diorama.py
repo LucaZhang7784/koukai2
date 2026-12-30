@@ -395,13 +395,13 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
     bm.faces.new((v1, v2, v5))
     bm.faces.new((v3, v2, v1, v0))
 
-    # Build true 3D curved barrel-tile ridges running down BOTH slopes (5 stepped overlapping courses — >=45k Lisbon gold!)
+    # Build true 3D curved barrel-tile ridges running down BOTH slopes (cohesive even courses — ZERO dog-tooth!)
     slope_len = math.hypot(hd, rh)
     slope_ang = math.atan2(rh, hd)
-    n_cols = max(11, int((hw * 2.0) / 0.12))
+    n_cols = max(12, int((hw * 2.0) / 0.115))
     n_courses = 6
     rib_w = (hw * 2.0) / n_cols
-    rib_r = rib_w * 0.34
+    rib_r = rib_w * 0.24
     for side in (-1.0, 1.0):
         # Outward unit normal for this roof slope
         ny = side * rh / slope_len
@@ -411,24 +411,22 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
             for row in range(n_courses):
                 t0 = row / n_courses
                 t1 = (row + 1) / n_courses
-                # Slight step overlap: bottom edge of upper tile lifts slightly above lower tile!
+                # Clean cohesive overlapping step — even height, subtle crisp shadow lip!
                 y_top = side * hd * t0
                 z_top = rh * (1.0 - t0)
                 y_bot = side * hd * t1
                 z_bot = rh * (1.0 - t1)
-                lip_top = 0.012
-                lip_bot = 0.042
-                # Cross-section arch (3 verts across rib width: left trough, raised crest, right trough)
-                x_l = cx - rib_w * 0.44
-                x_r = cx + rib_w * 0.44
-                # Subtle organic variation per tile so roof feels hand-laid
-                h_var = 1.0 + 0.12 * math.sin(ci * 2.3 + row * 1.7 + ox * 3.1)
-                rt_l = bm.verts.new((x_l, y_top + ny * 0.008, z_top + nz * 0.008))
-                rt_m = bm.verts.new((cx, y_top + ny * (rib_r * 0.65 * h_var + lip_top), z_top + nz * (rib_r * 0.65 * h_var + lip_top)))
-                rt_r = bm.verts.new((x_r, y_top + ny * 0.008, z_top + nz * 0.008))
-                rb_l = bm.verts.new((x_l, y_bot + ny * 0.016, z_bot + nz * 0.016))
-                rb_m = bm.verts.new((cx, y_bot + ny * (rib_r * 0.85 * h_var + lip_bot), z_bot + nz * (rib_r * 0.85 * h_var + lip_bot)))
-                rb_r = bm.verts.new((x_r, y_bot + ny * 0.016, z_bot + nz * 0.016))
+                lip_top = 0.005
+                lip_bot = 0.020
+                x_l = cx - rib_w * 0.46
+                x_r = cx + rib_w * 0.46
+                h_var = 1.0
+                rt_l = bm.verts.new((x_l, y_top + ny * 0.005, z_top + nz * 0.005))
+                rt_m = bm.verts.new((cx, y_top + ny * (rib_r * 0.62 * h_var + lip_top), z_top + nz * (rib_r * 0.62 * h_var + lip_top)))
+                rt_r = bm.verts.new((x_r, y_top + ny * 0.005, z_top + nz * 0.005))
+                rb_l = bm.verts.new((x_l, y_bot + ny * 0.008, z_bot + nz * 0.008))
+                rb_m = bm.verts.new((cx, y_bot + ny * (rib_r * 0.72 * h_var + lip_bot), z_bot + nz * (rib_r * 0.72 * h_var + lip_bot)))
+                rb_r = bm.verts.new((x_r, y_bot + ny * 0.008, z_bot + nz * 0.008))
                 # Drop bottom cap to create crisp horizontal shadow lip!
                 rd_l = bm.verts.new((x_l, y_bot, z_bot))
                 rd_m = bm.verts.new((cx, y_bot, z_bot))
@@ -443,8 +441,8 @@ def add_house(name: str, loc, rot_z: float, w: float, d: float, h: float, mat_wa
                     f2 = bm.faces.new((rt_r, rb_r, rb_m, rt_m))
                     f3 = bm.faces.new((rb_m, rd_m, rd_l, rb_l))
                     f4 = bm.faces.new((rb_r, rd_r, rd_m, rb_m))
-                f1.smooth = True
-                f2.smooth = True
+                f1.smooth = False
+                f2.smooth = False
                 f3.smooth = False
                 f4.smooth = False
 

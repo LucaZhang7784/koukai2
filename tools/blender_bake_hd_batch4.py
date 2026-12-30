@@ -70,7 +70,7 @@ def build_012():
     objs, m = h2._add_village("med"); ox, oy = -1.05, -0.35; bz = lb.hill_height(ox, oy)
     b2.add_foundation_block(objs, "fnd", ox, oy, bz, 3.35, 3.15, m["drystone"], 1.65)
     objs.append(lb.add_cyl("ring", 1.32, 1.28, 1.48, 28, (ox - 0.15, oy, bz + 0.74), m["cream_wall"]))
-    objs.append(lb.add_cyl("rim", 1.36, 1.34, 0.14, 28, (ox - 0.15, oy, bz + 1.52), m["lisbon_sienna"]))
+    objs.append(lb.add_cyl("rim", 1.36, 1.34, 0.14, 28, (ox - 0.15, oy, bz + 1.52), m["stone"]))
     objs.append(h2._fit_quad_unit_uv(lb.add_box("dr", (0.50, 0.08, 0.80), (ox - 0.15, oy - 1.31, bz + 0.44), m["door"], bevel_w=0.0)))
     for k in range(3):
         ang = k * (2 * math.pi / 3) - 0.6
@@ -149,7 +149,7 @@ def build_024():
     objs.append(lb.add_box("gal", (2.18, 2.18, 1.05), (ox, oy, bz + 2.40), wood_oak, bevel_w=0.02))
     for wx in (-0.64, 0.0, 0.64):
         objs.append(h2._fit_quad_unit_uv(lb.add_box(f"gw_{wx:.2f}", (0.28, 0.06, 0.34), (ox + wx, oy - 1.10, bz + 2.46), m["glass"], bevel_w=0.0)))
-    objs.append(b1.add_hipped_roof("rf", 2.52, 2.52, 0.88, (ox, oy, bz + 2.92), m["lisbon_sienna"]))
+    objs.append(b1.add_hipped_roof("rf", 2.52, 2.52, 0.88, (ox, oy, bz + 2.92), m["lisbon_sienna"], uv_scale=1.45))
     _add_cloth_flag(objs, "fl", ox, oy, bz + 3.76, m["trim"], m["flag_red"])
     s3.bake_export_2k_ink(objs, OUT_DIR / "port_024.glb", TEX_DIR / "port_024_atlas.png", PREVIEW_DIR / "hd4_024.png")
 
@@ -176,7 +176,7 @@ def build_026():
     objs.append(lb.add_cyl("bt", 0.58, 0.54, 1.98, 18, (ox - 1.38, oy, bz + 0.99), m["cream_wall"]))
     h2._seat_dome_finial(objs, "bd", ox - 1.38, oy, bz + 1.98, 0.56, 0.78, m["dome_patina"], m["dome_bronze"], segs=20)
     objs.append(lb.add_box("kp", (1.28, 1.12, 1.05), (ox + 0.72, oy + 0.12, bz + 1.98), m["cream_wall"], bevel_w=0.02))
-    objs.append(b1.add_hipped_roof("kr", 1.52, 1.36, 0.52, (ox + 0.72, oy + 0.12, bz + 2.50), m["lisbon_sienna"]))
+    objs.append(b1.add_hipped_roof("kr", 1.52, 1.36, 0.52, (ox + 0.72, oy + 0.12, bz + 2.50), m["lisbon_sienna"], uv_scale=1.45))
     _add_cloth_flag(objs, "fl", ox + 0.72, oy + 0.12, bz + 2.98, m["trim"], m["flag_red"])
     s3.bake_export_2k_ink(objs, OUT_DIR / "port_026.glb", TEX_DIR / "port_026_atlas.png", PREVIEW_DIR / "hd4_026.png")
 

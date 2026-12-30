@@ -31,9 +31,13 @@ def _mats():
     m = s3.make_crisp_mats()
     m["brick_red"] = lb.make_tex_mat("BrickRed", "mt_limestone_real.png", tint=(0.82, 0.36, 0.26), roughness=1.0, nrm_str=0.0, sat=0.72, val=0.88)
     m["ochre"] = lb.make_tex_mat("Ochre", "mt_ochre_real.png", tint=(1.00, 0.92, 0.76), roughness=1.0, nrm_str=0.0, sat=0.80, val=1.00)
-    m["lisbon_sienna"] = lb.make_tex_mat("RoofSienna", "mt_terracotta_real.png", tint=(0.98, 0.80, 0.68), roughness=1.0, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.08, sat=0.62, val=0.90)
-    m["lisbon_clay"] = lb.make_tex_mat("RoofClay", "mt_terracotta_real.png", tint=(0.90, 0.74, 0.62), roughness=1.0, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.08, sat=0.58, val=0.88)
-    m["lisbon_rose"] = lb.make_tex_mat("RoofRose", "mt_terracotta_real.png", tint=(0.96, 0.74, 0.68), roughness=1.0, nrm_filename="mt_terracotta_nrm.png", nrm_str=0.08, sat=0.60, val=0.89)
+    m["lisbon_sienna"] = lb.make_tex_mat("RoofSienna", "mt_terracotta_real.png", tint=(0.86, 0.62, 0.50), roughness=1.0, nrm_str=0.0, sat=0.66, val=0.80)
+    m["lisbon_clay"] = lb.make_tex_mat("RoofClay", "mt_terracotta_real.png", tint=(0.78, 0.56, 0.46), roughness=1.0, nrm_str=0.0, sat=0.62, val=0.76)
+    m["lisbon_rose"] = lb.make_tex_mat("RoofRose", "mt_terracotta_real.png", tint=(0.84, 0.58, 0.52), roughness=1.0, nrm_str=0.0, sat=0.62, val=0.78)
+    # Matte dusty clay shader specifically for 3D-ribbed village roofs (NO double-stacked puffy tile texture!)
+    m["rib_sienna"] = lb.make_tex_mat("RibSienna", "mt_limestone_real.png", tint=(0.74, 0.36, 0.25), roughness=1.0, nrm_str=0.0, sat=0.70, val=0.76)
+    m["rib_clay"] = lb.make_tex_mat("RibClay", "mt_limestone_real.png", tint=(0.66, 0.34, 0.24), roughness=1.0, nrm_str=0.0, sat=0.64, val=0.72)
+    m["rib_rose"] = lb.make_tex_mat("RibRose", "mt_limestone_real.png", tint=(0.72, 0.35, 0.28), roughness=1.0, nrm_str=0.0, sat=0.64, val=0.74)
     m["clock"] = lb.make_tex_mat("Clock", "mt_clock_real.png", tint=(1.0, 1.0, 1.0), roughness=1.0, nrm_str=0.0, sat=1.0, val=1.0)
     m["rose"] = lb.make_tex_mat("Rose", "mt_window_rose_real.png", tint=(1.0, 1.0, 1.0), roughness=1.0, nrm_str=0.0, sat=1.0, val=1.0)
     m["dome_bronze"] = lb.make_tex_mat("DomeBronze", "mt_dome_real.png", tint=(1.04, 0.84, 0.46), roughness=0.78, nrm_str=0.0, sat=0.76, val=0.96)
@@ -82,7 +86,7 @@ def _add_village(region: str):
         ("h9", (1.60, 2.66), -0.08, 1.22, 0.92, 0.86),
     ]
     plasters = [m["cream_wall"], m["peach_wall"], m["white_wall"]]
-    med_roofs = [m["lisbon_sienna"], m["lisbon_clay"], m["lisbon_rose"]]
+    med_roofs = [m["rib_sienna"], m["rib_clay"], m["rib_rose"]]
     for i, (name, (hx, hy), rz, w, d, h) in enumerate(house_specs):
         hz = lb.hill_height(hx, hy) - 0.08
         if region == "med":
